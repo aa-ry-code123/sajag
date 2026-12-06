@@ -17,10 +17,10 @@ export function SettingsPage() {
           <h2>{tr('settings', lang)}</h2>
           <div className="field"><label htmlFor="sl">{tr('language', lang)}</label>
             <select id="sl" value={settings.lang} onChange={(e) => set({ lang: e.target.value as Lang })}>{LANGUAGES.map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}</select>
-            <span className="note">Each player profile also has its own language.</span></div>
+            <span className="note">{tr('profileLangNote', lang)}</span></div>
           <div className="field"><label>{tr('quality', lang)}</label>
-            <div className="seg">{(['low', 'medium', 'high'] as Quality[]).map((q) => <button key={q} className={settings.quality === q ? 'on' : ''} onClick={() => set({ quality: q })}>{q}</button>)}</div>
-            <span className="note">Use "low" on phones and older laptops.</span></div>
+            <div className="seg">{(['low', 'medium', 'high'] as Quality[]).map((q) => <button key={q} className={settings.quality === q ? 'on' : ''} onClick={() => set({ quality: q })}>{tr(`q_${q}`, lang)}</button>)}</div>
+            <span className="note">{tr('lowNote', lang)}</span></div>
           <div className="row">
             <label className="row"><input type="checkbox" checked={settings.music} onChange={(e) => set({ music: e.target.checked })} /> {tr('music', lang)}</label>
             <label className="row"><input type="checkbox" checked={settings.sound} onChange={(e) => set({ sound: e.target.checked })} /> {tr('sound', lang)}</label>
@@ -29,7 +29,7 @@ export function SettingsPage() {
         {account && <VaultSetup />}
         {account && <DangerZone />}
         <div className="row">
-          <button className="btn ghost" style={{ color: '#fbf3e4' }} onClick={() => store.set({ route: account ? 'profiles' : 'landing' })}>← Back</button>
+          <button className="btn ghost" style={{ color: '#fbf3e4' }} onClick={() => store.set({ route: account ? 'profiles' : 'landing' })}>{tr('back', lang)}</button>
           {account && <button className="btn ghost" style={{ color: '#fbf3e4' }} onClick={async () => { await backend.logout(); store.set({ account: null, players: [], player: null, route: 'landing' }); }}>{tr('logout', lang)}</button>}
         </div>
       </div>
@@ -47,45 +47,45 @@ function VaultSetup() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (vault !== vault2) { setMsg({ ok: false, text: 'The two Data Center passwords do not match.' }); return; }
+    if (vault !== vault2) { setMsg({ ok: false, text: tr('vaultMismatch', lang) }); return; }
     try {
       await backend.setVault({ accountPassword: acctPw, vaultPassword: vault });
       store.set({ account: { ...account, vaultConfigured: true } });
-      setMsg({ ok: true, text: 'Saved. Use this password at the Data Center door in the game, west of Gruham.' });
+      setMsg({ ok: true, text: tr('vaultSaved', lang) });
       setAcctPw(''); setVault(''); setVault2('');
     } catch (e2) { setMsg({ ok: false, text: (e2 as Error).message }); }
   };
   return (
     <form className="card" onSubmit={submit}>
-      <h3 style={{ fontSize: 24 }}>Parent area: {tr('datacenter', lang)}</h3>
+      <h3 style={{ fontSize: 24 }}>{tr('parentArea', lang)}: {tr('datacenter', lang)}</h3>
       <p className="note" style={{ marginTop: 0 }}>
-        The Data Center is a locked building inside the game where you can see your child's progress. Set a password only you know; it should differ from your account password.
-        {account.vaultConfigured ? ' A password is set; you can change it here.' : ' No password is set yet.'}
+        {tr('vaultIntro', lang)} {tr(account.vaultConfigured ? 'vaultIsSet' : 'vaultNotSet', lang)}
       </p>
       {msg && <div className={msg.ok ? 'explain ok' : 'error'}>{msg.text}</div>}
-      <div className="field"><label htmlFor="ap">Your account password (to confirm it's you)</label><input id="ap" type="password" required value={acctPw} onChange={(e) => setAcctPw(e.target.value)} autoComplete="current-password" /></div>
-      <div className="field"><label htmlFor="vp">New {tr('vaultPassword', lang)}</label><input id="vp" type="password" required minLength={6} value={vault} onChange={(e) => setVault(e.target.value)} autoComplete="new-password" /></div>
-      <div className="field"><label htmlFor="vp2">Repeat it</label><input id="vp2" type="password" required minLength={6} value={vault2} onChange={(e) => setVault2(e.target.value)} autoComplete="new-password" /></div>
-      <button className="btn">{account.vaultConfigured ? 'Change password' : 'Set password'}</button>
-      {backend.mode === 'server' && <p className="note">You can also add fingerprint or face unlock from inside the Data Center, on devices that support it.</p>}
+      <div className="field"><label htmlFor="ap">{tr('acctPwConfirm', lang)}</label><input id="ap" type="password" required value={acctPw} onChange={(e) => setAcctPw(e.target.value)} autoComplete="current-password" /></div>
+      <div className="field"><label htmlFor="vp">{tr('newVaultPw', lang)}</label><input id="vp" type="password" required minLength={6} value={vault} onChange={(e) => setVault(e.target.value)} autoComplete="new-password" /></div>
+      <div className="field"><label htmlFor="vp2">{tr('repeatIt', lang)}</label><input id="vp2" type="password" required minLength={6} value={vault2} onChange={(e) => setVault2(e.target.value)} autoComplete="new-password" /></div>
+      <button className="btn">{tr(account.vaultConfigured ? 'changePw' : 'setPw', lang)}</button>
+      {backend.mode === 'server' && <p className="note">{tr('bioNote', lang)}</p>}
     </form>
   );
 }
 
 function DangerZone() {
+  const lang = useLang();
   const backend = useStore((s) => s.backend)!;
   const [open, setOpen] = useState(false);
   const [pw, setPw] = useState('');
   const [err, setErr] = useState('');
   return (
     <div className="card">
-      <h3 style={{ fontSize: 22 }}>Delete account and all data</h3>
-      <p className="note" style={{ marginTop: 0 }}>Permanently removes the family account, every player profile, progress, assessment records and extension logs.</p>
-      {!open ? <button className="btn red small" onClick={() => setOpen(true)}>Delete account…</button> : (
+      <h3 style={{ fontSize: 22 }}>{tr('deleteTitle', lang)}</h3>
+      <p className="note" style={{ marginTop: 0 }}>{tr('deleteNote', lang)}</p>
+      {!open ? <button className="btn red small" onClick={() => setOpen(true)}>{tr('deleteBtn', lang)}</button> : (
         <form onSubmit={async (e) => { e.preventDefault(); try { await backend.deleteAccount(pw); store.set({ account: null, players: [], player: null, route: 'landing' }); } catch (e2) { setErr((e2 as Error).message); } }}>
           {err && <div className="error">{err}</div>}
-          <div className="field"><label htmlFor="dp">Type your account password to confirm</label><input id="dp" type="password" required value={pw} onChange={(e) => setPw(e.target.value)} /></div>
-          <div className="row"><button type="button" className="btn ghost small" onClick={() => setOpen(false)}>Cancel</button><button className="btn red small">Delete everything</button></div>
+          <div className="field"><label htmlFor="dp">{tr('deleteConfirmPw', lang)}</label><input id="dp" type="password" required value={pw} onChange={(e) => setPw(e.target.value)} /></div>
+          <div className="row"><button type="button" className="btn ghost small" onClick={() => setOpen(false)}>{tr('cancel', lang)}</button><button className="btn red small">{tr('deleteAll', lang)}</button></div>
         </form>
       )}
     </div>

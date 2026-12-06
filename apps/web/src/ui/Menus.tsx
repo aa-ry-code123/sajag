@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CHAPTERS, HOME_MISSIONS, LANGUAGES, LANGUAGE_NAMES, NPCS, loc, tr, type ChapterProgress, type Lang, type WorldState } from '@sajag/shared';
+import { CHAPTERS, HOME_MISSIONS, LANGUAGES, LANGUAGE_NAMES, NPCS, fmt, loc, tr, type ChapterProgress, type Lang, type WorldState } from '@sajag/shared';
 import type { Game, Quality } from '../game/Game';
 import { chapterUnlocked } from '../state/story';
 import { store, useStore } from '../state/store';
@@ -11,17 +11,17 @@ export function PauseMenu({ lang, onResume, onQuit, onLang }: { lang: Lang; onRe
   return (
     <div className="overlay">
       <div className="panel" style={{ width: 'min(460px, 100%)' }}>
-        <div className="panel-head"><h3>SAJAG</h3><button className="close-x" onClick={onResume} aria-label="Resume">×</button></div>
+        <div className="panel-head"><h3>SAJAG</h3><button className="close-x" onClick={onResume} aria-label={tr('resume', lang)}>×</button></div>
         <div className="panel-body">
           <div className="field"><label>{tr('language', lang)}</label>
             <select value={lang} onChange={(e) => onLang(e.target.value as Lang)}>{LANGUAGES.map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}</select></div>
           <div className="field"><label>{tr('quality', lang)}</label>
-            <div className="seg">{(['low', 'medium', 'high'] as Quality[]).map((q) => <button key={q} className={settings.quality === q ? 'on' : ''} onClick={() => set({ quality: q })}>{q}</button>)}</div></div>
+            <div className="seg">{(['low', 'medium', 'high'] as Quality[]).map((q) => <button key={q} className={settings.quality === q ? 'on' : ''} onClick={() => set({ quality: q })}>{tr(`q_${q}`, lang)}</button>)}</div></div>
           <div className="row" style={{ marginBottom: 16 }}>
             <label className="row"><input type="checkbox" checked={settings.music} onChange={(e) => set({ music: e.target.checked })} /> {tr('music', lang)}</label>
             <label className="row"><input type="checkbox" checked={settings.sound} onChange={(e) => set({ sound: e.target.checked })} /> {tr('sound', lang)}</label>
           </div>
-          <p className="note">Controls: WASD or arrow keys to move, Shift to run, Space to jump, E to interact, drag to look around, scroll to zoom.</p>
+          <p className="note">{tr('controlsNote', lang)}</p>
         </div>
         <div className="panel-foot"><button className="btn ghost" onClick={onQuit}>{tr('quit', lang)}</button><button className="btn" onClick={onResume}>{tr('resume', lang)}</button></div>
       </div>
@@ -34,7 +34,7 @@ export function MissionLog({ lang, progress, world, onClose, onTravel }: { lang:
   return (
     <div className="overlay">
       <div className="panel">
-        <div className="panel-head"><h3>{tr('missions', lang)}</h3><span className="sub">{progress.filter((p) => p.status === 'completed' && p.chapterId.startsWith('c')).length} / {CHAPTERS.length}</span><button className="close-x" onClick={onClose} aria-label="Close">×</button></div>
+        <div className="panel-head"><h3>{tr('missions', lang)}</h3><span className="sub">{progress.filter((p) => p.status === 'completed' && p.chapterId.startsWith('c')).length} / {CHAPTERS.length}</span><button className="close-x" onClick={onClose} aria-label={tr('close', lang)}>×</button></div>
         <div className="panel-body">
           <h4 style={{ fontSize: 20 }}>{tr('school', lang)}</h4>
           <div style={{ display: 'grid', gap: 8 }}>
@@ -48,10 +48,10 @@ export function MissionLog({ lang, progress, world, onClose, onTravel }: { lang:
                   <div style={{ flex: 1 }}>
                     <b>{loc(c.title, lang)}</b>
                     <div className="note">{c.summary} · {npc.name.replace(/ \(.*\)/, '')}</div>
-                    {!open && !p && <div className="note lock-why">{!world.flags.met_principal ? (world.flags.prologue ? 'Meet Principal Rao at reception first.' : 'Talk to Maa in the kitchen first.') : `Finish Chapter ${c.number - 1} first.`}</div>}
+                    {!open && !p && <div className="note lock-why">{!world.flags.met_principal ? tr(world.flags.prologue ? 'meetPrincipalFirst' : 'talkMaaFirst', lang) : fmt(tr('finishChapterFirst', lang), { n: c.number - 1 })}</div>}
                   </div>
-                  <span className="stars-mini" aria-label={p?.status === 'completed' ? `${p.stars} of 3 stars` : open ? 'available' : 'locked'}>{p?.status === 'completed' ? '★'.repeat(p.stars) + '☆'.repeat(3 - p.stars) : open ? '' : '🔒'}</span>
-                  {open && p?.status !== 'completed' && <button className="btn small" onClick={() => onTravel(c.location)}>Travel</button>}
+                  <span className="stars-mini" aria-label={p?.status === 'completed' ? fmt(tr('starsOf', lang), { n: p.stars }) : tr(open ? 'available' : 'locked', lang)}>{p?.status === 'completed' ? '★'.repeat(p.stars) + '☆'.repeat(3 - p.stars) : open ? '' : '🔒'}</span>
+                  {open && p?.status !== 'completed' && <button className="btn small" onClick={() => onTravel(c.location)}>{tr('travel', lang)}</button>}
                 </div>
               );
             })}
@@ -66,10 +66,10 @@ export function MissionLog({ lang, progress, world, onClose, onTravel }: { lang:
                 <div key={m.id} className={'mission-row' + (open ? '' : ' locked')}>
                   <div style={{ flex: 1 }}>
                     <b>{loc(m.title, lang)}</b>
-                    <div className="note">{open ? m.summary : `Unlocks after Chapter ${CHAPTERS.find((c) => c.id === m.unlockAfter)?.number}`}{failed ? ' · ⚠ consequences at home: replay to fix' : ''}</div>
+                    <div className="note">{open ? m.summary : fmt(tr('unlocksAfter', lang), { n: CHAPTERS.find((c) => c.id === m.unlockAfter)?.number ?? '' })}{failed ? tr('consequences', lang) : ''}</div>
                   </div>
                   <span style={{ color: 'var(--marigold)', letterSpacing: 2 }}>{p?.status === 'completed' ? '★'.repeat(p.stars) + '☆'.repeat(3 - p.stars) : open ? '' : '🔒'}</span>
-                  {open && (p?.status !== 'completed' || failed) && <button className="btn small" onClick={() => onTravel(m.location)}>Travel</button>}
+                  {open && (p?.status !== 'completed' || failed) && <button className="btn small" onClick={() => onTravel(m.location)}>{tr('travel', lang)}</button>}
                 </div>
               );
             })}
@@ -83,7 +83,7 @@ export function MissionLog({ lang, progress, world, onClose, onTravel }: { lang:
 export function AskTeacher({ npcId, backend, playerId, lang, ageBand, onClose }: { npcId: string; backend: Backend; playerId: string; lang: Lang; ageBand: '8-10' | '11-13' | '14-16'; onClose: () => void }) {
   const npc = NPCS.find((n) => n.id === npcId)!;
   const [q, setQ] = useState('');
-  const [log, setLog] = useState<{ who: 'me' | 'them'; text: string; ai?: boolean }[]>([{ who: 'them', text: `Ask me anything about staying safe online, scams, passwords, friends, AI or screen time.` }]);
+  const [log, setLog] = useState<{ who: 'me' | 'them'; text: string; ai?: boolean }[]>([{ who: 'them', text: tr('askIntro', lang) }]);
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { box.current?.scrollTo({ top: 1e6 }); }, [log]);
@@ -97,22 +97,22 @@ export function AskTeacher({ npcId, backend, playerId, lang, ageBand, onClose }:
       const r = await backend.ask({ playerId, npc: npcId, question: question.slice(0, 500), language: lang, ageBand });
       setLog((l) => [...l, { who: 'them', text: r.text, ai: r.source === 'ai' }]);
     } catch {
-      setLog((l) => [...l, { who: 'them', text: 'Sorry, I could not answer right now. Please ask a teacher or parent.' }]);
+      setLog((l) => [...l, { who: 'them', text: tr('askError', lang) }]);
     } finally { setBusy(false); }
   };
   return (
     <div className="overlay">
       <div className="panel" style={{ width: 'min(560px, 100%)' }}>
-        <div className="panel-head"><h3>{tr('ask', lang)}: {npc.name}</h3><button className="close-x" onClick={onClose} aria-label="Close">×</button></div>
+        <div className="panel-head"><h3>{tr('ask', lang)}: {npc.name}</h3><button className="close-x" onClick={onClose} aria-label={tr('close', lang)}>×</button></div>
         <div className="chat" ref={box} style={{ maxHeight: '50vh' }}>
-          {log.map((m, k) => <div key={k} className={'bubble ' + m.who}>{m.text}{m.ai && <span className="nm" style={{ marginTop: 4, color: '#7a8a8b', fontWeight: 400 }}>AI-assisted answer</span>}</div>)}
+          {log.map((m, k) => <div key={k} className={'bubble ' + m.who}>{m.text}{m.ai && <span className="nm" style={{ marginTop: 4, color: '#7a8a8b', fontWeight: 400 }}>{tr('aiAnswer', lang)}</span>}</div>)}
           {busy && <div className="bubble them">…</div>}
         </div>
         <form className="panel-foot" onSubmit={send}>
-          <input className="input" style={{ flex: 1, minHeight: 46, borderRadius: 12, border: '2px solid var(--line)', padding: '8px 12px', fontSize: 16 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type your question…" maxLength={500} aria-label="Your question" />
-          <button className="btn" disabled={busy || !q.trim()}>Ask</button>
+          <input className="input" style={{ flex: 1, minHeight: 46, borderRadius: 12, border: '2px solid var(--line)', padding: '8px 12px', fontSize: 16 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('typeQuestion', lang)} maxLength={500} aria-label={tr('yourQuestion', lang)} />
+          <button className="btn" disabled={busy || !q.trim()}>{tr('askBtn', lang)}</button>
         </form>
-        <p className="note" style={{ padding: '0 20px 12px', margin: 0 }}>Don't type personal details like your address, phone number or passwords.</p>
+        <p className="note" style={{ padding: '0 20px 12px', margin: 0 }}>{tr('noPersonal', lang)}</p>
       </div>
     </div>
   );

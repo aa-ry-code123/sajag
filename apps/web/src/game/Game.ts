@@ -2,7 +2,7 @@
 // React owns all UI; the engine reports focus/interact/zone events and accepts commands.
 import * as THREE from 'three';
 import { NPCS, type AvatarConfig } from '@sajag/shared';
-import { Humanoid } from './characters';
+import { Humanoid, NPC_EXTRAS } from './characters';
 import { buildWorld, type BuiltWorld, type Zone } from './world';
 import type { AABB } from './builders';
 
@@ -158,7 +158,7 @@ export class Game {
 
     // Player
     const a = this.opts.avatar;
-    this.player = new Humanoid({ skin: a.skin, hair: a.hair, hairStyle: a.hairStyle, top: '#f4f6fb', bottom: a.outfit, height: 0.9, shoes: '#1d1d22' });
+    this.player = new Humanoid({ skin: a.skin, hair: a.hair, hairStyle: a.hairStyle, top: '#f4f6fb', bottom: a.outfit, height: 0.9, shoes: '#1d1d22', extras: ['tie', 'idcard', 'bag'] });
     this.player.setLabel(this.opts.playerName, '#ffd27a');
     this.player.label!.visible = false;
     this.scene.add(this.player.root);
@@ -167,7 +167,7 @@ export class Game {
 
     // NPCs
     for (const n of NPCS) {
-      const h = new Humanoid({ ...n.look });
+      const h = new Humanoid({ ...n.look, extras: NPC_EXTRAS[n.id] });
       h.setLabel(n.name.replace(/ \(.*\)/, ''));
       const loc = this.world.locations[n.location];
       const p = new THREE.Vector3(loc.x, 0, loc.z);
@@ -191,7 +191,7 @@ export class Game {
     const spots: [number, number][] = [[-20, 33.5], [12, 33.5], [26, 33.5], [2, 42], [-4, 38], [14, 40], [10, 62], [24, 80], [20, 58], [-26, 90], [-2, 21.5], [30, 44]];
     spots.forEach(([x, z], i) => {
       const girl = i % 2 === 0;
-      const h = new Humanoid({ skin: skins[i % 4], hair: '#1b1512', hairStyle: girl ? (i % 4 ? 'long' : 'bun') : (i % 3 ? 'short' : 'curly'), top: '#f4f6fb', bottom: '#1f2c55', height: 0.84 + (i % 3) * 0.03 });
+      const h = new Humanoid({ skin: skins[i % 4], hair: '#1b1512', hairStyle: girl ? (i % 4 ? 'long' : 'bun') : (i % 3 ? 'short' : 'curly'), top: '#f4f6fb', bottom: '#1f2c55', height: 0.84 + (i % 3) * 0.03, extras: i % 3 === 0 ? ['tie', 'idcard', 'bag'] : ['tie', 'idcard'] });
       const p = new THREE.Vector3(x, 0, z);
       h.root.position.copy(p);
       this.scene.add(h.root);

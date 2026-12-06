@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CHAPTERS, HOME_MISSIONS, NPCS, chapterResult, rewardFor, tr, loc,
-  type AssessmentEvent, type ChapterProgress, type DialogueLine, type Lang, type PlayerState, type WorldState,
+  CHAPTERS, HOME_MISSIONS, NPCS, chapterResult, rewardFor, fmt, objectLabel, tr, loc,
+  type AssessmentEvent, type StrKey, type ChapterProgress, type DialogueLine, type Lang, type PlayerState, type WorldState,
 } from '@sajag/shared';
 import { Game, type FocusTarget, type GameEvent } from '../game/Game';
 import type { Zone } from '../game/world';
 import { store, useStore } from '../state/store';
-import { currentObjective, npcLocations, npcMarkers, npcOffer, npcReplays, TEACHERS, type Activity } from '../state/story';
+import { currentObjective, nextChapter, npcLocations, npcMarkers, npcOffer, npcReplays, openHomeMissions, TEACHERS, type Activity, type Objective } from '../state/story';
 import { sfx, unlockAudio } from '../audio/sound';
 import { DialogueBox, type Choice } from '../ui/Dialogue';
 import { ChallengeRunner, type RunResult } from '../ui/ChallengeRunner';
@@ -19,14 +19,25 @@ type UI =
   | { kind: 'play' }
   | { kind: 'dialogue'; lines: DialogueLine[]; choices?: Choice[]; onDone?: () => void }
   | { kind: 'activity'; activity: Activity }
-  | { kind: 'computer'; owner: string }
+  | { kind: 'computer'; owner: 'home' | 'lab' }
   | { kind: 'dc_lock' }
   | { kind: 'dc_dash' }
   | { kind: 'pause' }
   | { kind: 'log' }
   | { kind: 'ask'; npc: string };
 
-const ZONE_NAME: Record<Zone, string> = { home: 'home', school: 'school', datacenter: 'datacenter', town: '' };
+const ZONE_NAME: Record<Zone, StrKey | ''> = { home: 'home', school: 'school', datacenter: 'datacenter', town: '' };
+
+/** The objective text from story.ts is English; rebuild it in the player's language from the same rules. */
+function objectiveText(o: Objective, progress: PlayerState['progress'], world: WorldState, lang: Lang): string {
+  if (!world.flags.prologue) return tr('objTalkMaa', lang);
+  if (!world.flags.met_principal) return tr('objMeetPrincipal', lang);
+  const c = nextChapter(progress, world);
+  if (c) return fmt(tr('objChapter', lang), { n: c.number, name: (NPCS.find((n) => n.id === c.npc)?.name ?? '').replace(/ \(.*\)/, '') });
+  const h = openHomeMissions(progress)[0];
+  if (h) return fmt(tr('objHome', lang), { title: loc(h.title, lang) });
+  return o.text;
+}
 
 export function GamePage() {
   const backend = useStore((s) => s.backend)!;
@@ -58,8 +69,8 @@ export function GamePage() {
   // ---------- persistence helpers ----------
   const saveWorld = useCallback((world: WorldState) => {
     setPs((p) => ({ ...p, world }));
-    backend.saveWorld(player.id, world).catch(() => say('Could not save progress. It will retry on your next action.'));
-  }, [backend, player.id]);
+    backend.saveWorld(player.id, world).catch(() => say(tr('saveRetry', lang)));
+  }, [backend, player.id, lang]);
   const setFlag = (k: string, v: boolean | number | string | null) => {
     const w = psRef.current.world;
     const flags = { ...w.flags };
@@ -68,13 +79,13 @@ export function GamePage() {
   };
   const postEvents = useCallback(async (events: AssessmentEvent[]) => {
     if (!events.length) return;
-    try { await backend.postEvents(player.id, events); } catch { say('Could not sync your results right now.'); }
+    try { await backend.postEvents(player.id, events); } catch { say(tr('syncFail', lang)); }
     let xp = 0, coins = 0;
     for (const e of events) { const r = rewardFor(e); xp += r.xp; coins += r.coins; }
     const w = psRef.current.world;
     saveWorld({ ...w, xp: w.xp + xp, coins: w.coins + coins });
     setPs((p) => ({ ...p, recentEvents: [...events, ...p.recentEvents].slice(0, 50) }));
-  }, [backend, player.id, saveWorld]);
+  }, [backend, player.id, saveWorld, lang]);
 
   // ---------- engine lifecycle ----------
   useEffect(() => {
@@ -162,7 +173,7 @@ export function GamePage() {
           { speaker: 'maa', text: 'The school is just across the road. Look both ways at the zebra crossing!' },
           { speaker: 'maa', text: 'And that dark building with blue lights, west of our house? That\'s the Data Center. Only parents can go in there.' },
           { speaker: 'maa', text: 'Principal Rao is waiting for you at reception. Follow the golden light. Go, go, you\'ll be late!' },
-        ], undefined, () => { setFlag('prologue', true); setUi({ kind: 'play' }); say('New objective: meet Principal Rao at school'); }, 'maa');
+        ], undefined, () => { setFlag('prologue', true); setUi({ kind: 'play' }); say(tr('newObjPrincipal', lang)); }, 'maa');
         return;
       }
       if (id === 'principal' && world.flags.prologue && !world.flags.met_principal) {
@@ -182,10 +193,10 @@ export function GamePage() {
       const offer = npcOffer(id, progress, world);
       if (offer) {
         const isRetry = offer.kind === 'home' && progress.some((p) => p.chapterId === offer.item.id && p.status === 'completed');
-        const label = offer.kind === 'chapter' ? `Start Chapter ${offer.item.number}` : isRetry ? 'Fix it: replay mission' : 'Help out';
+        const label = offer.kind === 'chapter' ? fmt(tr('startChapter', lang), { n: offer.item.number }) : tr(isRetry ? 'replayFix' : 'helpOut', lang);
         openDialogue(offer.item.intro, [
           { label: label + ' ▸', action: () => startActivity(offer) },
-          { label: 'Not now', kind: 'ghost', action: () => closeToPlay(id) },
+          { label: tr('notNow', lang), kind: 'ghost', action: () => closeToPlay(id) },
         ], undefined, id);
         return;
       }
@@ -195,32 +206,32 @@ export function GamePage() {
           : id === 'papa' && world.flags.pc_infected ? 'The study computer is showing a scary red screen. Can you help me fix it?' : null;
       const line = consequence ?? npc.idle[Math.floor(Math.random() * npc.idle.length)];
       const choices: Choice[] = [];
-      for (const r of npcReplays(id, progress).slice(-2)) choices.push({ label: `Replay: ${loc(r.item.title, lang)}`, action: () => startActivity(r) });
+      for (const r of npcReplays(id, progress).slice(-2)) choices.push({ label: fmt(tr('replayTitle', lang), { title: loc(r.item.title, lang) }), action: () => startActivity(r) });
       if (TEACHERS.has(id)) choices.push({ label: tr('ask', lang), action: () => { gameRef.current?.faceNpc(id, false); setUi({ kind: 'ask', npc: id }); } });
-      choices.push({ label: 'Bye!', kind: 'ghost', action: () => closeToPlay(id) });
+      choices.push({ label: tr('bye', lang), kind: 'ghost', action: () => closeToPlay(id) });
       gameRef.current?.wave(id);
       openDialogue([{ speaker: id, text: line }], choices, undefined, id);
       return;
     }
     // objects
     switch (t.id) {
-      case 'home_computer': setUi({ kind: 'computer', owner: 'Family computer · Gruham' }); break;
-      case 'lab_computer': setUi({ kind: 'computer', owner: 'Computer lab · Shri Ram Vidyalaya' }); break;
+      case 'home_computer': setUi({ kind: 'computer', owner: 'home' }); break;
+      case 'lab_computer': setUi({ kind: 'computer', owner: 'lab' }); break;
       case 'dc_door':
-        if (dcToken) { say('The door is open, guardian. The console is inside.'); break; }
+        if (dcToken) { say(tr('dcDoorOpen', lang)); break; }
         setUi({ kind: 'dc_lock' }); break;
       case 'dc_console': setUi(dcToken ? { kind: 'dc_dash' } : { kind: 'dc_lock' }); break;
       case 'notice_board': openDialogue([
-        { speaker: 'Notice board', text: 'CYBER FRAUD? Call 1930 immediately, or report at cybercrime.gov.in.' },
-        { speaker: 'Notice board', text: 'Feeling unsafe or upset? Childline: 1098. Ms. Lakshmi Nair\'s door is always open in the teachers\' room.' },
-        { speaker: 'Notice board', text: `Cyber Prahari Club: ${progress.filter((p) => p.status === 'completed' && p.chapterId.startsWith('c')).length} of ${CHAPTERS.length} chapters completed by ${player.name}.` },
+        { speaker: objectLabel('notice_board', 'Notice board', lang), text: 'CYBER FRAUD? Call 1930 immediately, or report at cybercrime.gov.in.' },
+        { speaker: objectLabel('notice_board', 'Notice board', lang), text: 'Feeling unsafe or upset? Childline: 1098. Ms. Lakshmi Nair\'s door is always open in the teachers\' room.' },
+        { speaker: objectLabel('notice_board', 'Notice board', lang), text: `Cyber Prahari Club: ${progress.filter((p) => p.status === 'completed' && p.chapterId.startsWith('c')).length} of ${CHAPTERS.length} chapters completed by ${player.name}.` },
       ], undefined, () => setUi({ kind: 'play' })); break;
-      case 'tv': openDialogue([{ speaker: 'TV', text: 'Commentator: "...and India need 30 off 12 balls! What a match!" An ad flashes: "Bet on this match, guaranteed winnings!" Betting apps are illegal and a trap.' }], undefined, () => setUi({ kind: 'play' })); break;
-      case 'fridge': openDialogue([{ speaker: 'Fridge', text: 'There\'s kheer in a steel bowl with a note: "For after homework. – Maa"' }], undefined, () => setUi({ kind: 'play' })); break;
-      case 'router': openDialogue([{ speaker: 'Wi-Fi router', text: world.flags.wifi_secured ? 'Network "Gruham_5G" · WPA2 · 6 devices. A strong password now protects the home Wi-Fi.' : 'A sticker on the router says: "Wi-Fi password: admin1234". Hmm. Anyone who visits can read that.' }], undefined, () => setUi({ kind: 'play' })); break;
+      case 'tv': openDialogue([{ speaker: objectLabel('tv', 'TV', lang), text: 'Commentator: "...and India need 30 off 12 balls! What a match!" An ad flashes: "Bet on this match, guaranteed winnings!" Betting apps are illegal and a trap.' }], undefined, () => setUi({ kind: 'play' })); break;
+      case 'fridge': openDialogue([{ speaker: objectLabel('fridge', 'Fridge', lang), text: 'There\'s kheer in a steel bowl with a note: "For after homework. – Maa"' }], undefined, () => setUi({ kind: 'play' })); break;
+      case 'router': openDialogue([{ speaker: objectLabel('router', 'Wi-Fi router', lang), text: world.flags.wifi_secured ? 'Network "Gruham_5G" · WPA2 · 6 devices. A strong password now protects the home Wi-Fi.' : 'A sticker on the router says: "Wi-Fi password: admin1234". Hmm. Anyone who visits can read that.' }], undefined, () => setUi({ kind: 'play' })); break;
       case 'bed': openDialogue([{ speaker: 'player', text: 'My bed. Phone charges outside the room at night. Coach Gurpreet would be proud.' }], undefined, () => setUi({ kind: 'play' })); break;
       case 'library_shelf': setUi({ kind: 'log' }); break;
-      default: say(t.label);
+      default: say(objectLabel(t.id, t.label, lang));
     }
   }
 
@@ -242,7 +253,7 @@ export function GamePage() {
       attempts: (prev?.attempts ?? 0) + 1,
       updatedAt: Date.now(),
     };
-    backend.saveProgress(player.id, np).catch(() => say('Could not save progress.'));
+    backend.saveProgress(player.id, np).catch(() => say(tr('saveFail', lang)));
     setPs((p) => ({ ...p, progress: [...p.progress.filter((x) => x.chapterId !== np.chapterId), np] }));
     // consequences in the home
     if (a.kind === 'home' && a.item.failFlag) {
@@ -254,10 +265,10 @@ export function GamePage() {
     if (passed) {
       openDialogue(a.item.outro, undefined, () => {
         setUi({ kind: 'play' });
-        if (a.kind === 'chapter' && a.item.id === 'c24') say('🏆 You are a full Cyber Prahari! Explore freely, replay chapters, and help your family at home.');
+        if (a.kind === 'chapter' && a.item.id === 'c24') say(tr('fullPrahari', lang));
         else if (a.kind === 'chapter') {
           const unlocked = (['h01', 'h02', 'h03', 'h04', 'h05', 'h06'] as const).filter((h) => ({ h01: 'c03', h02: 'c11', h03: 'c12', h04: 'c06', h05: 'c04', h06: 'c13' })[h] === a.item.id);
-          say(unlocked.length ? `${tr('newMission', lang)}: someone at home needs your help! (teal marker)` : `${tr('wellDone', lang)} Next chapter unlocked.`);
+          say(unlocked.length ? tr('homeNeedsHelp', lang) : `${tr('wellDone', lang)} ${tr('nextUnlocked', lang)}`);
         }
       }, npc);
     } else {
@@ -293,7 +304,7 @@ export function GamePage() {
       ui: () => uiRef.current.kind,
       open: (kind: 'pause' | 'log' | 'dc_lock' | 'play') => setUi({ kind } as UI),
       ask: (npc: string) => setUi({ kind: 'ask', npc }),
-      computer: (owner = 'Family computer · Gruham') => setUi({ kind: 'computer', owner }),
+      computer: (owner: 'home' | 'lab' = 'home') => setUi({ kind: 'computer', owner }),
       start: (id: string) => {
         const ch = CHAPTERS.find((c) => c.id === id);
         if (ch) return startActivity({ kind: 'chapter', item: ch });
@@ -313,42 +324,42 @@ export function GamePage() {
   return (
     <div className="game">
       <canvas ref={canvasRef} className="view" onPointerDown={() => unlockAudio()} />
-      {!ready && <div className="loading">Building your town…<div className="bar"><i /></div></div>}
+      {!ready && <div className="loading">{tr('loadingTown', lang)}<div className="bar"><i /></div></div>}
       {ready && (
         <div className={'hud' + (panelOpen ? ' hidden' : '') + (ui.kind === 'dialogue' ? ' talking' : '')} aria-hidden={panelOpen}>
           <div className="hud-top">
             <div className="pill objective" role="status">
-              <div className="lbl">{objective ? 'OBJECTIVE' : 'FREE ROAM'}</div>
-              <div className="txt">{objective?.text ?? 'All chapters complete! Replay to earn 3 stars.'}</div>
-              {sideMissions > 0 && <div className="side">+ {sideMissions} home mission{sideMissions > 1 ? 's' : ''} (teal markers)</div>}
+              <div className="lbl">{tr(objective ? 'objective' : 'freeRoam', lang)}</div>
+              <div className="txt">{objective ? objectiveText(objective, ps.progress, ps.world, lang) : tr('allDone', lang)}</div>
+              {sideMissions > 0 && <div className="side">{sideMissions === 1 ? tr('sideMission1', lang) : fmt(tr('sideMissionN', lang), { n: sideMissions })}</div>}
             </div>
             <div style={{ flex: 1 }} />
             <div className="pill stats"><span title="XP">⚡ {ps.world.xp}</span><span title="Coins">🪙 {ps.world.coins}</span></div>
             <button className="icon-btn" aria-label={tr('missions', lang)} onClick={() => setUi({ kind: 'log' })}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 5h16M4 12h16M4 19h10" /></svg>
             </button>
-            <button className="icon-btn" aria-label="Menu" onClick={() => setUi({ kind: 'pause' })}>
+            <button className="icon-btn" aria-label={tr('menu', lang)} onClick={() => setUi({ kind: 'pause' })}>
               <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
             </button>
           </div>
           <Minimap game={game} objective={objectivePos} />
-          {zoneToast && <div className="zone-toast" key={zoneToast.key}>Entering<b>{zoneToast.text}</b></div>}
+          {zoneToast && <div className="zone-toast" key={zoneToast.key}>{tr('entering', lang)}<b>{zoneToast.text}</b></div>}
           {toast && <div className="toast" key={toast.key}>{toast.text}</div>}
           {ui.kind === 'play' && focus && (
             <button className="prompt" onClick={() => gameRef.current?.interact()}>
-              <kbd>{isTouch ? 'Tap' : 'E'}</kbd>{focus.kind === 'npc' ? `${tr('talk', lang)}: ${focus.label.replace(/ \(.*\)/, '')}` : focus.label}
+              <kbd>{isTouch ? tr('tap', lang) : 'E'}</kbd>{focus.kind === 'npc' ? `${tr('talk', lang)}: ${focus.label.replace(/ \(.*\)/, '')}` : objectLabel(focus.id, focus.label, lang)}
             </button>
           )}
           {ui.kind === 'play' && isTouch && (
             <>
               <Joystick onMove={(x, y) => gameRef.current?.setJoystick(x, y)} />
               <div className="touch-btns">
-                <button onClick={() => gameRef.current?.jump()}>Jump</button>
+                <button onClick={() => gameRef.current?.jump()}>{tr('jump', lang)}</button>
                 <button className="main" onClick={() => gameRef.current?.interact()}>{tr('use', lang)}</button>
               </div>
             </>
           )}
-          {ui.kind === 'play' && !isTouch && <div className="help">WASD move · Shift run · Space jump · E interact · drag to look · M missions · Esc menu</div>}
+          {ui.kind === 'play' && !isTouch && <div className="help">{tr('helpKeys', lang)}</div>}
         </div>
       )}
 
@@ -359,7 +370,7 @@ export function GamePage() {
           onFinish={(r) => finishActivity(ui.activity, r)} />
       )}
       {ui.kind === 'computer' && (
-        <Computer lang={lang} onClose={() => setUi({ kind: 'play' })} onEvents={postEvents} progress={ps.progress} infected={!!ps.world.flags.pc_infected && ui.owner.startsWith('Family')} ctx={ctx} playerId={player.id} owner={ui.owner} />
+        <Computer lang={lang} onClose={() => setUi({ kind: 'play' })} onEvents={postEvents} progress={ps.progress} infected={!!ps.world.flags.pc_infected && ui.owner === 'home'} ctx={ctx} playerId={player.id} owner={tr(ui.owner === 'home' ? 'computerHome' : 'computerLab', lang)} />
       )}
       {ui.kind === 'dc_lock' && (
         <DataCenterLock backend={backend} lang={lang} vaultConfigured={account.vaultConfigured} biometric={backend.mode === 'server' && account.biometricConfigured && backend.biometricAvailable()}

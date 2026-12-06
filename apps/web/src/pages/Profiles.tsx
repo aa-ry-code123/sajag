@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LANGUAGES, LANGUAGE_NAMES, tr, type AgeBand, type AvatarConfig, type Lang, type Player } from '@sajag/shared';
+import { LANGUAGES, LANGUAGE_NAMES, fmt, tr, type AgeBand, type AvatarConfig, type Lang, type Player } from '@sajag/shared';
 import { store, useStore, useLang } from '../state/store';
 import { unlockAudio, sfx } from '../audio/sound';
 import { LangSelect } from './Landing';
@@ -63,7 +63,7 @@ export function Profiles() {
             {tr('addPlayer', lang)}
           </button>
         </div>
-        <p className="note" style={{ color: '#a9cbc6' }}>Family account: {account?.guardianName} · {account?.email}</p>
+        <p className="note" style={{ color: '#a9cbc6' }}>{fmt(tr('familyAccount', lang), { name: account?.guardianName ?? '', email: account?.email ?? '' })}</p>
       </div>
     </div>
   );
@@ -98,15 +98,15 @@ function CreatePlayer({ onDone, canCancel }: { onDone: (p?: Player) => void; can
         <div className="row" style={{ alignItems: 'flex-start', gap: 22 }}>
           <AvatarFace a={a} size={140} />
           <div style={{ flex: 1, minWidth: 220 }}>
-            <div className="field"><label htmlFor="pn">Player nickname</label><input id="pn" required maxLength={24} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Chintu, Star, Aru" />
-              <span className="note">A nickname is safer than a full name.</span></div>
-            <div className="field"><label>Skin</label><div className="swatches">{SKINS.map((c) => <button type="button" key={c} aria-label="skin tone" className={'swatch' + (a.skin === c ? ' on' : '')} style={{ background: c }} onClick={() => setA({ ...a, skin: c })} />)}</div></div>
-            <div className="field"><label>Hair</label><div className="swatches">{HAIRS.map((c) => <button type="button" key={c} aria-label="hair colour" className={'swatch' + (a.hair === c ? ' on' : '')} style={{ background: c }} onClick={() => setA({ ...a, hair: c })} />)}</div></div>
+            <div className="field"><label htmlFor="pn">{tr('nickname', lang)}</label><input id="pn" required maxLength={24} value={name} onChange={(e) => setName(e.target.value)} placeholder={tr('nicknameEg', lang)} />
+              <span className="note">{tr('nicknameNote', lang)}</span></div>
+            <div className="field"><label>{tr('skin', lang)}</label><div className="swatches">{SKINS.map((c) => <button type="button" key={c} aria-label={tr('skin', lang)} className={'swatch' + (a.skin === c ? ' on' : '')} style={{ background: c }} onClick={() => setA({ ...a, skin: c })} />)}</div></div>
+            <div className="field"><label>{tr('hair', lang)}</label><div className="swatches">{HAIRS.map((c) => <button type="button" key={c} aria-label={tr('hair', lang)} className={'swatch' + (a.hair === c ? ' on' : '')} style={{ background: c }} onClick={() => setA({ ...a, hair: c })} />)}</div></div>
           </div>
         </div>
-        <div className="field"><label>Hairstyle</label><div className="seg">{(['short', 'long', 'bun', 'curly'] as const).map((h) => <button type="button" key={h} className={a.hairStyle === h ? 'on' : ''} onClick={() => setA({ ...a, hairStyle: h })}>{h}</button>)}</div></div>
-        <div className="field"><label>Uniform colour</label><div className="swatches">{OUTFITS.map((c) => <button type="button" key={c} aria-label="uniform colour" className={'swatch' + (a.outfit === c ? ' on' : '')} style={{ background: c }} onClick={() => setA({ ...a, outfit: c })} />)}</div></div>
-        <div className="field"><label>Age</label><div className="seg">{(['8-10', '11-13', '14-16'] as const).map((x) => <button type="button" key={x} className={age === x ? 'on' : ''} onClick={() => setAge(x)}>{x}</button>)}</div></div>
+        <div className="field"><label>{tr('hairstyle', lang)}</label><div className="seg">{(['short', 'long', 'bun', 'curly'] as const).map((h) => <button type="button" key={h} className={a.hairStyle === h ? 'on' : ''} onClick={() => setA({ ...a, hairStyle: h })}>{tr(`hair_${h}`, lang)}</button>)}</div></div>
+        <div className="field"><label>{tr('uniform', lang)}</label><div className="swatches">{OUTFITS.map((c) => <button type="button" key={c} aria-label={tr('uniform', lang)} className={'swatch' + (a.outfit === c ? ' on' : '')} style={{ background: c }} onClick={() => setA({ ...a, outfit: c })} />)}</div></div>
+        <div className="field"><label>{tr('age', lang)}</label><div className="seg">{(['8-10', '11-13', '14-16'] as const).map((x) => <button type="button" key={x} className={age === x ? 'on' : ''} onClick={() => setAge(x)}>{x}</button>)}</div></div>
         <div className="field"><label htmlFor="pl">{tr('language', lang)}</label>
           <select id="pl" value={plang} onChange={(e) => setPlang(e.target.value as Lang)}>{LANGUAGES.map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}</select></div>
         <div className="row end">

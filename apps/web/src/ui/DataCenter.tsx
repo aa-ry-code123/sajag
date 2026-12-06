@@ -1,12 +1,12 @@
 // The Data Center: parent-only dashboard behind the Data Center password (and optional biometrics).
 import { useEffect, useRef, useState } from 'react';
-import { SKILL_META, loc, tr, type ExtensionDevice, type Lang, type MasteryBand, type ParentReport, type Player } from '@sajag/shared';
+import { SKILL_META, fmt, loc, tr, type ExtensionDevice, type Lang, type MasteryBand, type ParentReport, type Player } from '@sajag/shared';
 import type { Backend } from '../api';
 import { sfx } from '../audio/sound';
 
-const BAND: Record<MasteryBand, { label: string; color: string }> = {
-  expert: { label: 'Expert', color: '#45e0c0' }, proficient: { label: 'Proficient', color: '#8cc152' },
-  developing: { label: 'Developing', color: '#f4a62a' }, needs_support: { label: 'Needs support', color: '#e2463c' }, not_assessed: { label: 'Not yet assessed', color: '#5d7a7f' },
+const BAND: Record<MasteryBand, { color: string }> = {
+  expert: { color: '#45e0c0' }, proficient: { color: '#8cc152' },
+  developing: { color: '#f4a62a' }, needs_support: { color: '#e2463c' }, not_assessed: { color: '#5d7a7f' },
 };
 
 export function DataCenterLock({ backend, vaultConfigured, biometric, lang, onUnlocked, onClose }: {
@@ -29,15 +29,15 @@ export function DataCenterLock({ backend, vaultConfigured, biometric, lang, onUn
   return (
     <div className="overlay" style={{ background: 'rgba(2,12,15,.75)' }}>
       <div className="dc" style={{ width: 'min(460px, 100%)' }}>
-        <div className="dc-head"><h3>{tr('datacenter', lang)}</h3><button className="close-x" onClick={onClose} aria-label="Close">×</button></div>
+        <div className="dc-head"><h3>{tr('datacenter', lang)}</h3><button className="close-x" onClick={onClose} aria-label={tr('close', lang)}>×</button></div>
         <form className="dc-body lockscreen" onSubmit={unlock}>
           <svg viewBox="0 0 64 64"><rect x="14" y="28" width="36" height="28" rx="6" fill="#45e0c0" /><path d="M22 28 V20 a10 10 0 0 1 20 0 V28" stroke="#45e0c0" strokeWidth="5" fill="none" /><circle cx="32" cy="41" r="4" fill="#0a1a20" /></svg>
           <div style={{ fontFamily: 'var(--font-head)', fontSize: 22, color: '#fff' }}>KAVACH: "{tr('restricted', lang)}"</div>
           {!vaultConfigured ? (
-            <p style={{ maxWidth: 340 }}>No Data Center password has been set for this family yet. A parent can set one from the main menu: <b>Settings › Parent area</b>.</p>
+            <p style={{ maxWidth: 340 }}>{tr('noVault', lang)} <b>{tr('settings', lang)} › {tr('parentArea', lang)}</b></p>
           ) : (
             <>
-              <p style={{ margin: 0, maxWidth: 340, fontSize: 14 }}>Children: this area is for parents and guardians. Please ask them to open it with you.</p>
+              <p style={{ margin: 0, maxWidth: 340, fontSize: 14 }}>{tr('childrenNote', lang)}</p>
               {err && <div className="error" style={{ width: '100%' }}>{err}</div>}
               <input type="password" placeholder={tr('vaultPassword', lang)} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="off" aria-label={tr('vaultPassword', lang)} style={{ width: '100%' }} ref={input} />
               <button className="btn teal block" disabled={busy || !pw}>{tr('unlock', lang)}</button>
@@ -73,38 +73,38 @@ export function DataCenterDashboard({ backend, token, players, lang, biometricCo
     try { setCode(await backend.pairCode(pid, token)); } catch (e) { setErr((e as Error).message); }
   };
   const addBio = async () => {
-    try { await backend.registerBiometric(token); setInfo('Fingerprint / face unlock added for this device.'); onBiometricAdded(); } catch (e) { setErr((e as Error).message); }
+    try { await backend.registerBiometric(token); setInfo(tr('bioAdded', lang)); onBiometricAdded(); } catch (e) { setErr((e as Error).message); }
   };
   const r = report;
   return (
     <div className="overlay" style={{ background: 'rgba(2,12,15,.75)' }}>
       <div className="dc">
         <div className="dc-head dash">
-          <h3>{tr('datacenter', lang)} <span className="dc-sub">Guardian console</span></h3>
-          <select className="dc-child" value={pid} onChange={(e) => setPid(e.target.value)} aria-label="Child profile">{players.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-          <button className="btn small ghost" style={{ color: '#d8efe9' }} onClick={load}>Refresh</button>
-          <button className="btn small red" onClick={onLock}>Lock &amp; leave</button>
+          <h3>{tr('datacenter', lang)} <span className="dc-sub">{tr('guardianConsole', lang)}</span></h3>
+          <select className="dc-child" value={pid} onChange={(e) => setPid(e.target.value)} aria-label={tr('childProfile', lang)}>{players.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <button className="btn small ghost" style={{ color: '#d8efe9' }} onClick={load}>{tr('refresh', lang)}</button>
+          <button className="btn small red" onClick={onLock}>{tr('lockLeave', lang)}</button>
         </div>
         <div className="dc-body">
           {err && <div className="error">{err}</div>}
           {info && <div className="explain ok">{info}</div>}
-          {!r ? <p>Loading report…</p> : (
+          {!r ? <p>{tr('loadingReport', lang)}</p> : (
             <div className="grid">
               <div className="tile" style={{ gridColumn: 'span 4' }}>
-                <h4>Cyber safety score</h4>
+                <h4>{tr('safetyScore', lang)}</h4>
                 <div className="big">{r.overall}</div>
-                <span className="band-lbl" style={{ background: BAND[r.overallBand].color, color: '#08221f' }}>{BAND[r.overallBand].label}</span>
-                <p style={{ fontSize: 13, marginBottom: 0 }}>Weighted by difficulty and recency; real-world browser drills count 1.5×.</p>
+                <span className="band-lbl" style={{ background: BAND[r.overallBand].color, color: '#08221f' }}>{tr(`band_${r.overallBand}`, lang)}</span>
+                <p style={{ fontSize: 13, marginBottom: 0 }}>{tr('weightedNote', lang)}</p>
               </div>
               <div className="tile" style={{ gridColumn: 'span 4' }}>
-                <h4>Missions completed</h4>
+                <h4>{tr('missionsCompleted', lang)}</h4>
                 <div className="big">{r.chaptersCompleted}<span style={{ fontSize: 24, color: '#7fa7a0' }}> / {r.chaptersTotal}</span></div>
-                <p style={{ fontSize: 13, marginBottom: 0 }}>School chapters. Home missions appear in the skill scores.</p>
+                <p style={{ fontSize: 13, marginBottom: 0 }}>{tr('schoolChaptersNote', lang)}</p>
               </div>
               <div className="tile" style={{ gridColumn: 'span 4' }}>
-                <h4>Well-being (last 7 days)</h4>
-                <div className="big">{r.wellbeing.sessionMinutesLast7d}<span style={{ fontSize: 22, color: '#7fa7a0' }}> min</span></div>
-                <p style={{ fontSize: 13, marginBottom: 0 }}>{r.wellbeing.lateNightSessions ? `${r.wellbeing.lateNightSessions} late-night session(s) after 10 pm.` : 'No late-night play.'}</p>
+                <h4>{tr('wellbeing7d', lang)}</h4>
+                <div className="big">{r.wellbeing.sessionMinutesLast7d}<span style={{ fontSize: 22, color: '#7fa7a0' }}>{tr('minUnit', lang)}</span></div>
+                <p style={{ fontSize: 13, marginBottom: 0 }}>{r.wellbeing.lateNightSessions ? fmt(tr('lateNight', lang), { n: r.wellbeing.lateNightSessions }) : tr('noLateNight', lang)}</p>
               </div>
               <div className="tile" style={{ gridColumn: 'span 7' }}>
                 <h4>{tr('skills', lang)}</h4>
@@ -116,52 +116,52 @@ export function DataCenterDashboard({ backend, token, players, lang, biometricCo
                   </div>
                 ))}
                 <p style={{ fontSize: 12.5, color: '#7fa7a0', marginBottom: 0 }}>
-                  {r.gaps.length ? <>Learning gaps: <b style={{ color: '#ffb4a8' }}>{r.gaps.map((g) => SKILL_META[g].name.en).join(', ')}</b>. </> : 'No learning gaps detected yet. '}
-                  {r.strengths.length ? <>Strengths: <b style={{ color: '#9ff0d8' }}>{r.strengths.map((g) => SKILL_META[g].name.en).join(', ')}</b>.</> : ''}
+                  {r.gaps.length ? <>{tr('learningGaps', lang)} <b style={{ color: '#ffb4a8' }}>{r.gaps.map((g) => loc(SKILL_META[g].name, lang)).join(', ')}</b>. </> : `${tr('noGaps', lang)} `}
+                  {r.strengths.length ? <>{tr('strengths', lang)} <b style={{ color: '#9ff0d8' }}>{r.strengths.map((g) => loc(SKILL_META[g].name, lang)).join(', ')}</b>.</> : ''}
                 </p>
               </div>
               <div className="tile" style={{ gridColumn: 'span 5' }}>
                 <h4>{tr('recommendations', lang)}</h4>
                 {r.recommendations.length ? (
                   <ul className="list">{r.recommendations.slice(0, 6).map((x, k) => <li key={k} className={'rec ' + x.priority}><b>{x.title}</b><div>{x.body}</div></li>)}</ul>
-                ) : <p>Recommendations will appear once your child has played a few missions.</p>}
+                ) : <p>{tr('recsLater', lang)}</p>}
               </div>
               <div className="tile" style={{ gridColumn: 'span 7' }}>
                 <h4>{tr('mistakes', lang)}</h4>
                 {r.mistakes.length ? (
                   <ul className="list">{r.mistakes.slice(0, 10).map((m, k) => (
-                    <li key={k}><span className="band-lbl" style={{ background: SKILL_META[m.skill].color, color: '#08221f', marginRight: 8 }}>{SKILL_META[m.skill].name.en}</span>
-                      {m.source === 'extension' && <span className="band-lbl" style={{ background: '#2a5a61', marginRight: 8 }}>while browsing</span>}
-                      {m.detail}<div style={{ fontSize: 12, color: '#7fa7a0' }}>{new Date(m.ts).toLocaleString()}</div></li>
+                    <li key={k}><span className="band-lbl" style={{ background: SKILL_META[m.skill].color, color: '#08221f', marginRight: 8 }}>{loc(SKILL_META[m.skill].name, lang)}</span>
+                      {m.source === 'extension' && <span className="band-lbl" style={{ background: '#2a5a61', marginRight: 8 }}>{tr('whileBrowsing', lang)}</span>}
+                      {m.detail}<div style={{ fontSize: 12, color: '#7fa7a0' }}>{new Date(m.ts).toLocaleString(lang)}</div></li>
                   ))}</ul>
-                ) : <p>No mistakes recorded. 🎉</p>}
-                <p style={{ fontSize: 12.5, color: '#7fa7a0', marginBottom: 0 }}>Talk about these calmly: mistakes in a safe game are how children avoid them in real life.</p>
+                ) : <p>{tr('noMistakes', lang)}</p>}
+                <p style={{ fontSize: 12.5, color: '#7fa7a0', marginBottom: 0 }}>{tr('talkCalmly', lang)}</p>
               </div>
               <div className="tile" style={{ gridColumn: 'span 5' }}>
-                <h4>Companion browser extension</h4>
-                <p style={{ fontSize: 13.5, marginTop: 0 }}>Practice drills while browsing: {r.extension.drills} so far, {r.extension.reported} reported, {r.extension.clickedBait} where the bait was clicked. It never records passwords, payments, messages, URLs or page content.</p>
+                <h4>{tr('extTitle', lang)}</h4>
+                <p style={{ fontSize: 13.5, marginTop: 0 }}>{fmt(tr('extStats', lang), { d: r.extension.drills, r: r.extension.reported, c: r.extension.clickedBait })}</p>
                 {devices.map((d) => (
                   <div key={d.id} style={{ background: '#13313a', borderRadius: 12, padding: 10, marginBottom: 8, fontSize: 14 }}>
-                    <b>{d.label}</b> <span style={{ color: '#7fa7a0' }}>paired {new Date(d.pairedAt).toLocaleDateString()}{d.lastSyncAt ? `, last sync ${new Date(d.lastSyncAt).toLocaleString()}` : ''}</span>
+                    <b>{d.label}</b> <span style={{ color: '#7fa7a0' }}>{fmt(tr('paired', lang), { d: new Date(d.pairedAt).toLocaleDateString(lang) })}{d.lastSyncAt ? fmt(tr('lastSync', lang), { d: new Date(d.lastSyncAt).toLocaleString(lang) }) : ''}</span>
                     <div className="row" style={{ marginTop: 6 }}>
-                      <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={d.enabled} onChange={async (e) => { const u = await backend.updateDevice(token, d.id, { enabled: e.target.checked }); setDevices(devices.map((x) => (x.id === d.id ? u : x))); }} /> Drills on</label>
-                      <select value={d.frequency} onChange={async (e) => { const u = await backend.updateDevice(token, d.id, { frequency: Number(e.target.value) }); setDevices(devices.map((x) => (x.id === d.id ? u : x))); }} aria-label="Drills per week">
-                        {[1, 2, 3, 5, 7].map((n) => <option key={n} value={n}>{n} per week</option>)}
+                      <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={d.enabled} onChange={async (e) => { const u = await backend.updateDevice(token, d.id, { enabled: e.target.checked }); setDevices(devices.map((x) => (x.id === d.id ? u : x))); }} /> {tr('drillsOn', lang)}</label>
+                      <select value={d.frequency} onChange={async (e) => { const u = await backend.updateDevice(token, d.id, { frequency: Number(e.target.value) }); setDevices(devices.map((x) => (x.id === d.id ? u : x))); }} aria-label={tr('drillsPerWeek', lang)}>
+                        {[1, 2, 3, 5, 7].map((n) => <option key={n} value={n}>{fmt(tr('perWeek', lang), { n })}</option>)}
                       </select>
-                      <button className="btn small ghost" style={{ color: '#d8efe9' }} onClick={async () => { await backend.deleteDevice(token, d.id); setDevices(devices.filter((x) => x.id !== d.id)); }}>Remove</button>
+                      <button className="btn small ghost" style={{ color: '#d8efe9' }} onClick={async () => { await backend.deleteDevice(token, d.id); setDevices(devices.filter((x) => x.id !== d.id)); }}>{tr('remove', lang)}</button>
                     </div>
                   </div>
                 ))}
                 {code ? (
-                  <div><p style={{ fontSize: 13.5 }}>Open the SAJAG extension on your child's browser and enter this one-time code (valid 10 minutes):</p><span className="code">{code.code}</span></div>
-                ) : <button className="btn small teal" onClick={pair}>Pair a browser</button>}
+                  <div><p style={{ fontSize: 13.5 }}>{tr('pairNote', lang)}</p><span className="code">{code.code}</span></div>
+                ) : <button className="btn small teal" onClick={pair}>{tr('pairBrowser', lang)}</button>}
               </div>
               <div className="tile" style={{ gridColumn: 'span 12' }}>
-                <h4>Security</h4>
+                <h4>{tr('security', lang)}</h4>
                 <div className="row">
-                  {backend.biometricAvailable() && backend.mode === 'server' && !biometricConfigured && <button className="btn small teal" onClick={addBio}>Add fingerprint / face unlock</button>}
-                  {biometricConfigured && <span>Biometric unlock is set up.</span>}
-                  <span style={{ fontSize: 13, color: '#7fa7a0' }}>The console locks automatically after 15 minutes, or when you leave the building.</span>
+                  {backend.biometricAvailable() && backend.mode === 'server' && !biometricConfigured && <button className="btn small teal" onClick={addBio}>{tr('addBio', lang)}</button>}
+                  {biometricConfigured && <span>{tr('bioSet', lang)}</span>}
+                  <span style={{ fontSize: 13, color: '#7fa7a0' }}>{tr('autoLock', lang)}</span>
                 </div>
               </div>
             </div>

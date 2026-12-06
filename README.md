@@ -1,6 +1,6 @@
-# SAJAG · सजाग
+# SAJAG · सजग
 
-**SAJAG** (सजाग, *sajāg*: "alert, watchful, wide awake") is a browser-based 3D third-person game that teaches children aged 8–16 cybersecurity and digital well-being by letting them live through it: at home, at school, and (with a companion extension) in their real browser.
+**SAJAG** (सजग, *sajag*: "alert, watchful, wide awake") is a browser-based 3D third-person game that teaches children aged 8–16 cybersecurity and digital well-being by letting them live through it: at home, at school, and (with a companion extension) in their real browser.
 
 The word means the same thing in Hindi, Marathi and Bengali, so it reads naturally to a large share of Indian families. It replaces the working title "NovaTech".
 

@@ -17,11 +17,15 @@ export class WorldKit {
   readonly models = new Map<string, { category: string; count: number; sample: THREE.Group | null }>();
   /** When true, a copy of the first instance of every model is kept (used by the dev model gallery). */
   captureSamples = false;
+  private instSeq = 0;
 
   /** Build one named model with `fn`; everything it adds to the root is counted as one instance of `name`. */
   model<T>(name: string, category: string, fn: () => T): T {
     const before = this.root.children.length;
     const out = fn();
+    // Tag the meshes of this instance so optimize() can merge its indoor parts into one occluder.
+    const inst = ++this.instSeq;
+    for (const c of this.root.children.slice(before)) c.traverse((o) => { if (o.userData.inst === undefined) o.userData.inst = inst; });
     const e = this.models.get(name) ?? { category, count: 0, sample: null };
     e.count++;
     if (!e.sample && this.captureSamples) {

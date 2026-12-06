@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { NPCS, type DialogueLine } from '@sajag/shared';
+import { NPCS, tr, type DialogueLine } from '@sajag/shared';
 import { sfx } from '../audio/sound';
+import { useLang } from '../state/store';
 
 export interface Choice { label: string; action: () => void; kind?: 'primary' | 'ghost' }
 
@@ -12,6 +13,7 @@ export function npcColor(id: string) {
 
 /** Shows lines one at a time with a typewriter effect; the last line can offer choices. */
 export function DialogueBox({ lines, choices, onDone, playerName }: { lines: DialogueLine[]; choices?: Choice[]; onDone: () => void; playerName: string }) {
+  const lang = useLang();
   const [i, setI] = useState(0);
   const [shown, setShown] = useState(0);
   const line = lines[i];
@@ -49,7 +51,7 @@ export function DialogueBox({ lines, choices, onDone, playerName }: { lines: Dia
           <div className="choices" onClick={(e) => e.stopPropagation()}>
             {choices.map((c, k) => <button key={k} className={'btn small ' + (c.kind === 'ghost' ? 'ghost' : '')} onClick={() => { sfx.click(); c.action(); }}>{c.label}</button>)}
           </div>
-        ) : <div className="hint">{shown < full.length ? '' : last ? 'Click to close' : 'Click / Space ▸'}</div>}
+        ) : <div className="hint">{shown < full.length ? '' : tr(last ? 'clickToClose' : 'clickNext', lang)}</div>}
       </div>
     </div>
   );

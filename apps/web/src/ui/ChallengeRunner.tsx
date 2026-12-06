@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { chapterResult, uid, loc, type AssessmentEvent, type Challenge, type Lang } from '@sajag/shared';
+import { chapterResult, fmt, uid, loc, tr, type AssessmentEvent, type Challenge, type Lang } from '@sajag/shared';
 import type { Activity } from '../state/story';
 import { sfx } from '../audio/sound';
 import type { EngineCtx, Graded } from './engines/common';
@@ -44,7 +44,7 @@ export function ChallengeRunner({ activity, playerId, lang, ctx, onFinish, onQui
     r.passed ? sfx.fanfare() : sfx.bad();
     setResult(res);
   };
-  const label = activity.kind === 'chapter' ? `Chapter ${activity.item.number}` : 'Home mission';
+  const label = activity.kind === 'chapter' ? `${tr('chapter', lang)} ${activity.item.number}` : tr('homeMission', lang);
   const takeaways = activity.kind === 'chapter' ? activity.item.takeaways : [];
   return (
     <div className="overlay">
@@ -55,24 +55,24 @@ export function ChallengeRunner({ activity, playerId, lang, ctx, onFinish, onQui
             <h3>{loc(item.title, lang)}</h3>
           </div>
           {item.stages.length > 1 && <div className="progress-dots">{item.stages.map((_, k) => <i key={k} className={k < stage || result ? 'done' : k === stage ? 'on' : ''} />)}</div>}
-          {!result && <button className="close-x" aria-label="Leave" onClick={onQuit}>×</button>}
+          {!result && <button className="close-x" aria-label={tr('leave', lang)} onClick={onQuit}>×</button>}
         </div>
         <div className="panel-body">
           {!result ? renderEngine(item.stages[stage], `${item.id}-${stage}`, ctx, onGraded, onDone) : (
             <div className="result">
-              <div className="stars" aria-label={`${result.stars} of 3 stars`}>{[1, 2, 3].map((s) => <span key={s} className={s <= result.stars ? '' : 'off'}>★</span>)}</div>
+              <div className="stars" aria-label={fmt(tr('starsOf', lang), { n: result.stars })}>{[1, 2, 3].map((s) => <span key={s} className={s <= result.stars ? '' : 'off'}>★</span>)}</div>
               <div className="score">{result.score}</div>
-              <h3 style={{ fontSize: 28, marginTop: 6 }}>{result.passed ? 'Well done, Prahari!' : 'Keep practising!'}</h3>
-              <p>{result.passed ? 'You made safe choices. Every decision has been added to your Prahari record.' : 'You need 50 to complete this mission. Look at the explanations and try again: every attempt makes you sharper.'}</p>
+              <h3 style={{ fontSize: 28, marginTop: 6 }}>{tr(result.passed ? 'wellDone' : 'keepPractising', lang)}</h3>
+              <p>{tr(result.passed ? 'passText' : 'failText', lang)}</p>
               {takeaways.length > 0 && (
-                <div className="takeaways"><b>Remember</b><ul>{takeaways.map((t) => <li key={t}>{t}</li>)}</ul></div>
+                <div className="takeaways"><b>{tr('remember', lang)}</b><ul>{takeaways.map((t) => <li key={t}>{t}</li>)}</ul></div>
               )}
             </div>
           )}
         </div>
         {result && (
           <div className="panel-foot">
-            <button className="btn" onClick={() => onFinish(result)}>Continue ▸</button>
+            <button className="btn" onClick={() => onFinish(result)}>{tr('continue', lang)} ▸</button>
           </div>
         )}
       </div>
