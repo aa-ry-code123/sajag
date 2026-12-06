@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { connectBackend } from './api';
-import { store, useStore } from './state/store';
+import { store, useStore, startHistory } from './state/store';
 import { Landing } from './pages/Landing';
 import { Auth } from './pages/Auth';
 import { Profiles } from './pages/Profiles';
@@ -19,6 +19,7 @@ export function App() {
       const backend = await connectBackend();
       const me = await backend.me().catch(() => null);
       store.set({ backend, account: me?.account ?? null, players: me?.players ?? [] });
+      startHistory();
       setBooting(false);
     })();
   }, []);
