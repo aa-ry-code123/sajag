@@ -71,6 +71,10 @@ export class Game {
   private disposed = false;
   private fadedMat: THREE.MeshStandardMaterial;
   private faded = new Set<THREE.Mesh>();
+  private decorWalls?: Map<THREE.Mesh, THREE.Mesh[]>;
+  private ghosts = new Map<THREE.Material, THREE.Material>();
+  private ray = new THREE.Ray();
+  private hit = new THREE.Vector3();
   private dragging: { id: number; x: number; y: number } | null = null;
   private ro: ResizeObserver;
   private t = 0;
@@ -150,6 +154,7 @@ export class Game {
     this.scene.add(this.world.kit.root);
     this.scene.add(this.objectiveBeam);
     this.world.kit.colliders.push(this.world.dcDoor.collider);
+    for (const o of this.world.kit.occluders) o.userData.baseMat = o.material;
 
     // Player
     const a = this.opts.avatar;
@@ -204,8 +209,9 @@ export class Game {
     }
     for (const list of byLoc.values()) {
       list.forEach((n, i) => {
-        const off = (i - (list.length - 1) / 2) * 1.5;
+        const off = (i - (list.length - 1) / 2) * 1.7;
         n.home.x += off;
+        n.actor.setLabelLift(list.length > 1 && i % 2 ? 0.34 : 0);
         n.target.copy(n.home);
         n.actor.root.position.copy(n.home);
       });
@@ -262,8 +268,30 @@ export class Game {
     if (this.focus && this.inputEnabled) this.opts.onEvent({ type: 'interact', target: this.focus });
   }
   teleport(x: number, z: number, yaw?: number) {
-    this.pos.set(x, 0, z);
+    const p = this.freeSpot(x, z);
+    this.pos.set(p.x, 0, p.z);
+    this.vel.set(0, 0, 0);
     if (yaw !== undefined) { this.yaw = yaw; this.camYaw = yaw + Math.PI; }
+  }
+  /** Nearest spot to (x, z) where the player fits without overlapping furniture, walls or people. */
+  private freeSpot(x: number, z: number) {
+    const r = PLAYER_RADIUS + 0.05;
+    const fits = (px: number, pz: number) =>
+      this.world.kit.colliders.every((b) => {
+        const cx = Math.max(b.minX, Math.min(px, b.maxX)), cz = Math.max(b.minZ, Math.min(pz, b.maxZ));
+        return (px - cx) ** 2 + (pz - cz) ** 2 >= r * r;
+      }) && this.npcs.every((n) => (n.actor.root.position.x - px) ** 2 + (n.actor.root.position.z - pz) ** 2 >= (r + 0.32) ** 2)
+      && (this.dcUnlocked || !(px < -44 && px > -62 && pz > -12 && pz < 4));
+    if (fits(x, z)) return { x, z };
+    for (let ring = 1; ring <= 12; ring++) {
+      const rad = ring * 0.35;
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        const px = x + Math.cos(a) * rad, pz = z + Math.sin(a) * rad;
+        if (fits(px, pz)) return { x: px, z: pz };
+      }
+    }
+    return { x, z };
   }
   npcPosition(id: string) { const n = this.npcs.find((x) => x.id === id); return n ? { x: n.actor.root.position.x, z: n.actor.root.position.z } : null; }
   getPose() { return { x: this.pos.x, z: this.pos.z, yaw: this.yaw, camYaw: this.camYaw }; }
@@ -396,6 +424,19 @@ export class Game {
     this.pos.addScaledVector(this.vel, dt);
     if (this.pos.y < 0) { this.pos.y = 0; this.vel.y = 0; }
     this.collide(this.pos, PLAYER_RADIUS, this.world.kit.colliders);
+    // People are solid too: slide around them instead of walking through.
+    for (const n of this.npcs) {
+      const q = n.actor.root.position;
+      const dx = this.pos.x - q.x, dz = this.pos.z - q.z;
+      const min = PLAYER_RADIUS + 0.32;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < min * min && this.pos.y < 1.2) {
+        const d = Math.sqrt(d2) || 1e-3;
+        this.pos.x = q.x + (dx / d) * min;
+        this.pos.z = q.z + (dz / d) * min;
+      }
+    }
+    this.collide(this.pos, PLAYER_RADIUS, this.world.kit.colliders);
     // keep inside the world
     this.pos.x = THREE.MathUtils.clamp(this.pos.x, -180, 180);
     this.pos.z = THREE.MathUtils.clamp(this.pos.z, -180, 180);
@@ -516,14 +557,47 @@ export class Game {
     for (const m of this.world.kit.fadeables) {
       const b = m.userData.box as AABB | undefined;
       if (!b) continue;
+      if (!m.userData.wall) continue; // wall decorations follow their wall (below)
       if (segmentHitsBox(cx, cz, px, pz, b, 0.12) || (Math.abs(cx - (b.minX + b.maxX) / 2) < (b.maxX - b.minX) / 2 + 0.6 && Math.abs(cz - (b.minZ + b.maxZ) / 2) < (b.maxZ - b.minZ) / 2 + 0.6)) {
         m.material = this.fadedMat;
         this.faded.add(m);
       }
     }
-    // Also fade walls very close to the camera
+    // Signs, windows and bands mounted on a wall fade whenever that wall does.
+    if (!this.decorWalls) {
+      const walls = this.world.kit.fadeables.filter((w) => w.userData.wall);
+      const near = (a: AABB, b: AABB) => a.minX < b.maxX + 0.3 && a.maxX > b.minX - 0.3 && a.minZ < b.maxZ + 0.3 && a.maxZ > b.minZ - 0.3;
+      this.decorWalls = new Map(this.world.kit.fadeables.filter((d) => !d.userData.wall).map((d) => [d, walls.filter((w) => near(d.userData.box, w.userData.box))]));
+    }
+    for (const [d, ws] of this.decorWalls) if (ws.some((w) => this.faded.has(w))) { d.material = this.ghostOf(d.userData.baseMat); this.faded.add(d); }
+    // Fade indoor furniture that blocks the view of the player (two rays: head and waist).
+    const cam = this.camera.position;
+    for (const m of this.world.kit.occluders) {
+      const b = m.userData.occBox as THREE.Box3;
+      if (Math.abs(b.min.x - px) > 16 || Math.abs(b.min.z - pz) > 16) continue;
+      let block = b.containsPoint(cam);
+      for (const h of [1.5, 0.8]) {
+        if (block) break;
+        const tx = px - cam.x, ty = this.pos.y + h - cam.y, tz = pz - cam.z;
+        const len = Math.hypot(tx, ty, tz);
+        this.ray.origin.copy(cam);
+        this.ray.direction.set(tx / len, ty / len, tz / len);
+        if (this.ray.intersectBox(b, this.hit) && this.hit.distanceTo(cam) < len - 0.35) block = true;
+      }
+      if (block) { m.material = this.ghostOf(m.userData.baseMat); this.faded.add(m); }
+    }
     this.sun.position.set(this.pos.x - 40, 70, this.pos.z - 30);
     this.sun.target.position.set(this.pos.x, 0, this.pos.z);
+  }
+
+  private ghostOf(base: THREE.Material) {
+    let g = this.ghosts.get(base);
+    if (!g) {
+      g = base.clone();
+      g.transparent = true; g.opacity = 0.2; g.depthWrite = false;
+      this.ghosts.set(base, g);
+    }
+    return g;
   }
 
   private loop = () => {

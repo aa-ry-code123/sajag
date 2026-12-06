@@ -139,25 +139,34 @@ export class Humanoid {
 
   setLabel(text: string, color = '#ffffff') {
     const c = document.createElement('canvas');
-    c.width = 512; c.height = 96;
+    const g0 = c.getContext('2d')!;
+    const font = '700 46px "Baloo 2", "Noto Sans", system-ui, sans-serif';
+    g0.font = font;
+    const w = Math.ceil(Math.min(760, g0.measureText(text).width + 48));
+    c.width = w + 8; c.height = 96;
     const g = c.getContext('2d')!;
-    g.font = '700 46px "Baloo 2", system-ui, sans-serif';
-    const w = Math.min(500, g.measureText(text).width + 48);
+    g.font = font;
     g.fillStyle = 'rgba(8,24,28,0.72)';
-    const x = (512 - w) / 2;
-    g.beginPath(); g.roundRect(x, 12, w, 70, 35); g.fill();
+    g.beginPath(); g.roundRect(4, 12, w, 70, 35); g.fill();
     g.fillStyle = color;
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(text, 256, 50);
+    g.fillText(text, c.width / 2, 50);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-    sp.scale.set(1.9, 0.36, 1);
-    sp.position.y = 2.35 * (this.look.height ?? 1);
+    // depthTest on: walls hide the names of people standing behind them.
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: true, depthWrite: false, transparent: true }));
+    const H = 0.34;
+    sp.scale.set((H * c.width) / c.height, H, 1);
+    this.labelBaseY = 2.35 * (this.look.height ?? 1);
+    sp.position.y = this.labelBaseY;
     sp.renderOrder = 10;
     this.label = sp;
     this.root.add(sp);
   }
+  labelBaseY = 2.35;
+  /** Raise the name tag (used when several people stand together so tags don't overlap). */
+  setLabelLift(lift: number) { this.lift = lift; if (this.label) this.label.position.y = this.labelBaseY + lift; }
+  private lift = 0;
 
   setMarker(kind: 'quest' | 'side' | null) {
     if (this.marker) { this.root.remove(this.marker); this.marker = undefined; }
@@ -168,7 +177,7 @@ export class Humanoid {
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), m);
     gem.scale.y = 1.6;
     g.add(gem);
-    g.position.y = 2.75 * (this.look.height ?? 1);
+    g.position.y = 2.75 * (this.look.height ?? 1) + this.lift;
     this.marker = g;
     this.root.add(g);
   }
@@ -198,7 +207,7 @@ export class Humanoid {
     }
     if (this.marker) {
       this.marker.rotation.y += dt * 2;
-      this.marker.position.y = 2.75 * (this.look.height ?? 1) + Math.sin(t * 3) * 0.08;
+      this.marker.position.y = 2.75 * (this.look.height ?? 1) + this.lift + Math.sin(t * 3) * 0.08;
     }
   }
 }

@@ -1,15 +1,15 @@
 // SajagOS: the family / lab computer. Free practice with a mailbox, a browser full of tricky ads,
 // and the Prahari notebook of everything learned so far.
 import { useMemo, useRef, useState } from 'react';
-import { CHAPTERS, uid, type AssessmentEvent, type ChapterProgress, type ClassifyChallenge, type ClassifyItem } from '@sajag/shared';
+import { CHAPTERS, loc, uid, type Lang, type AssessmentEvent, type ChapterProgress, type ClassifyChallenge, type ClassifyItem } from '@sajag/shared';
 import { sfx } from '../audio/sound';
 import { ClassifyEngine } from './engines/Engines';
 import type { EngineCtx, Graded } from './engines/common';
 
 type App = 'mail' | 'browser' | 'notebook' | 'help' | null;
 
-export function Computer({ onClose, onEvents, progress, infected, ctx, playerId, owner }: {
-  onClose: () => void; onEvents: (e: AssessmentEvent[]) => void; progress: ChapterProgress[]; infected: boolean; ctx: EngineCtx; playerId: string; owner: string;
+export function Computer({ onClose, onEvents, progress, infected, ctx, playerId, owner, lang }: {
+  lang: Lang; onClose: () => void; onEvents: (e: AssessmentEvent[]) => void; progress: ChapterProgress[]; infected: boolean; ctx: EngineCtx; playerId: string; owner: string;
 }) {
   const [app, setApp] = useState<App>(null);
   const [now] = useState(() => new Date());
@@ -25,7 +25,7 @@ export function Computer({ onClose, onEvents, progress, infected, ctx, playerId,
         <div className="os-desk">
           {infected ? (
             <div style={{ gridColumn: '1 / -1', color: '#fff', textAlign: 'center', padding: '40px 10px', fontFamily: 'var(--font-head)' }}>
-              <div style={{ fontSize: 46 }}>🔒 YOUR FILES ARE LOCKED</div>
+              <div style={{ fontSize: 'clamp(26px, 6vw, 46px)', lineHeight: 1.15 }}>🔒 YOUR FILES ARE LOCKED</div>
               <p style={{ fontSize: 18, fontFamily: 'var(--font-body)' }}>The "free game" installed ransomware. It demands ₹9,999 to unlock the family photos.</p>
               <p style={{ fontSize: 16, fontFamily: 'var(--font-body)', color: '#ffd27a' }}>Never pay. Talk to Papa in the study and replay "The Free Game" mission to clean and restore the computer from backup.</p>
             </div>
@@ -43,7 +43,7 @@ export function Computer({ onClose, onEvents, progress, infected, ctx, playerId,
               <div className="os-win-body">
                 {app === 'mail' && <MailApp ctx={ctx} onEvents={onEvents} playerId={playerId} />}
                 {app === 'browser' && <BrowserApp onEvents={onEvents} playerId={playerId} />}
-                {app === 'notebook' && <Notebook progress={progress} />}
+                {app === 'notebook' && <Notebook progress={progress} lang={lang} />}
                 {app === 'help' && <Helpline />}
               </div>
             </div>
@@ -51,9 +51,9 @@ export function Computer({ onClose, onEvents, progress, infected, ctx, playerId,
         </div>
         <div className="os-bar">
           <b style={{ fontFamily: 'var(--font-head)' }}>SajagOS</b>
-          <span className="note" style={{ color: '#a9cbc6' }}>{owner}</span>
+          <span className="note os-owner">{owner}</span>
           <span style={{ flex: 1 }} />
-          <span>{now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+          <span className="os-clock">{now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
           <button className="btn small red" onClick={onClose}>Shut down</button>
         </div>
       </div>
@@ -101,7 +101,7 @@ function BrowserApp({ onEvents, playerId }: { onEvents: (e: AssessmentEvent[]) =
       <p>The team will now travel to Chennai for the Test series starting next week. Tickets go on sale on the official board website.</p>
       {msg && <div className={'explain ' + (msg.ok ? 'ok' : 'bad')}>{msg.text}</div>}
       {popup === 'prize' && (
-        <div className="popup" style={{ top: 70, right: 20 }}>
+        <div className="popup" style={{ top: 70, right: 12 }}>
           <button aria-label="Close pop-up" style={{ position: 'absolute', top: 4, right: 8, border: 0, background: 'none', fontSize: 20, cursor: 'pointer' }} onClick={() => { setPopup('download'); log('phishing', true, 'Browser: closed a fake "you won an iPhone" pop-up', 'Smart! You closed the fake prize pop-up without clicking.'); }}>×</button>
           <div style={{ fontSize: 22, fontWeight: 800, color: '#e2463c' }}>🎉 CONGRATULATIONS!</div>
           <p style={{ margin: '6px 0' }}>You are the 1,000,000th visitor! Claim your iPhone 16 now. Offer expires in <b>00:59</b>.</p>
@@ -112,14 +112,14 @@ function BrowserApp({ onEvents, playerId }: { onEvents: (e: AssessmentEvent[]) =
   );
 }
 
-function Notebook({ progress }: { progress: ChapterProgress[] }) {
+function Notebook({ progress, lang }: { progress: ChapterProgress[]; lang: Lang }) {
   const done = CHAPTERS.filter((c) => progress.some((p) => p.chapterId === c.id && p.status === 'completed'));
   if (!done.length) return <p>Your notebook is empty. Complete chapters at Shri Ram Vidyalaya to fill it with Prahari rules.</p>;
   return (
     <div>
       {done.map((c) => (
         <div key={c.id} style={{ marginBottom: 14 }}>
-          <b>Chapter {c.number}: {c.title.en}</b>
+          <b>Chapter {c.number}: {loc(c.title, lang)}</b>
           <ul style={{ margin: '4px 0' }}>{c.takeaways.map((t) => <li key={t}>{t}</li>)}</ul>
         </div>
       ))}

@@ -55,7 +55,7 @@ export function ClassifyEngine({ ch, ctx, onGraded, onDone }: P<ClassifyChalleng
     <div>
       <div className="ch-prompt">{ch.prompt}</div>
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-        <span className="note">Item {i + 1} of {ch.items.length} · tap anything that looks suspicious</span>
+        <span className="note">Item {i + 1} of {ch.items.length}{item.flags.length > 0 && picked === null ? ' · tap anything that looks suspicious' : ''}</span>
         {item.flags.length > 0 && picked === null && <span className="counter">{found.size} sign{found.size === 1 ? '' : 's'} marked</span>}
       </div>
       <div className={'msg' + (mono ? ' mono' : '')}>
@@ -70,7 +70,7 @@ export function ClassifyEngine({ ch, ctx, onGraded, onDone }: P<ClassifyChalleng
           <div className={'explain ' + (picked === item.answer ? 'ok' : 'bad')}>
             <b>{picked === item.answer ? 'Correct! ' : `Not quite: this one is "${ch.verdicts[item.answer]}". `}</b>{item.explain}
             {item.flags.length > 0 && (
-              <ul>{item.flags.map((f) => <li key={f.id}>{found.has(f.id) ? '✓ ' : '○ '}{f.explain}</li>)}</ul>
+              <ul className="flag-list">{item.flags.map((f) => <li key={f.id} className={found.has(f.id) ? 'got' : ''}><i aria-hidden="true">{found.has(f.id) ? '✓' : '○'}</i>{f.explain}<span className="sr-only">{found.has(f.id) ? ' (you spotted this)' : ' (missed)'}</span></li>)}</ul>
             )}
             {item.flags.length > 0 && <div style={{ marginTop: 6, fontWeight: 700 }}>You spotted {[...found].filter((f) => item.flags.some((x) => x.id === f)).length} of {item.flags.length} warning signs.</div>}
           </div>
@@ -112,12 +112,11 @@ export function TogglesEngine({ ch, onGraded, onDone }: P<TogglesChallenge>) {
             const ok = s.safe.includes(vals[k]);
             return (
               <div className="setting" key={s.id}>
-                <div><b>{s.label}</b><span>{s.desc}</span>
-                  {checked && <div className={'explain ' + (ok ? 'ok' : 'bad')} style={{ margin: '6px 0 0', padding: '8px 10px', fontSize: 14 }}>{ok ? '✓ ' : `✗ Better: "${s.options[s.safe[0]]}". `}{s.why}</div>}
+                <div><b>{s.label}</b><span>{s.desc}</span></div>
+                <div className="seg" role="radiogroup" aria-label={s.label}>
+                  {s.options.map((o, oi) => <button key={oi} role="radio" aria-checked={vals[k] === oi} disabled={checked} className={vals[k] === oi ? 'on' : ''} onClick={() => { sfx.click(); setVals(vals.map((x, j) => (j === k ? oi : x))); }}>{o}</button>)}
                 </div>
-                <div className="seg" style={{ justifyContent: 'flex-end' }}>
-                  {s.options.map((o, oi) => <button key={oi} disabled={checked} className={vals[k] === oi ? 'on' : ''} onClick={() => { sfx.click(); setVals(vals.map((x, j) => (j === k ? oi : x))); }}>{o}</button>)}
-                </div>
+                {checked && <div className={'explain ' + (ok ? 'ok' : 'bad')}>{ok ? '✓ ' : `✗ Better: "${s.options[s.safe[0]]}". `}{s.why}</div>}
               </div>
             );
           })}

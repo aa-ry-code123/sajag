@@ -9,8 +9,29 @@ export class WorldKit {
   /** Wall meshes that fade when they hide the player from the camera. */
   readonly fadeables: THREE.Mesh[] = [];
   readonly shadowCasters: THREE.Object3D[] = [];
+  /** Indoor furniture that fades when it sits between the camera and the player (filled by optimize()). */
+  readonly occluders: THREE.Mesh[] = [];
   private mats = new Map<string, THREE.MeshStandardMaterial>();
   quality: 'low' | 'medium' | 'high' = 'high';
+  /** Inventory of named 3D models placed in the world (name → category, instance count, optional sample). */
+  readonly models = new Map<string, { category: string; count: number; sample: THREE.Group | null }>();
+  /** When true, a copy of the first instance of every model is kept (used by the dev model gallery). */
+  captureSamples = false;
+
+  /** Build one named model with `fn`; everything it adds to the root is counted as one instance of `name`. */
+  model<T>(name: string, category: string, fn: () => T): T {
+    const before = this.root.children.length;
+    const out = fn();
+    const e = this.models.get(name) ?? { category, count: 0, sample: null };
+    e.count++;
+    if (!e.sample && this.captureSamples) {
+      const g = new THREE.Group();
+      for (const c of this.root.children.slice(before)) g.add(c.clone(true));
+      e.sample = g;
+    }
+    this.models.set(name, e);
+    return out;
+  }
 
   mat(color: string, opts: { rough?: number; metal?: number; emissive?: string; emissiveIntensity?: number; transparent?: boolean; opacity?: number } = {}) {
     const key = color + JSON.stringify(opts);
@@ -47,6 +68,13 @@ export class WorldKit {
     return m;
   }
 
+  /** Make any mesh (e.g. a sign) fade with the walls it is mounted on. */
+  fadeWithWall(m: THREE.Mesh, box: AABB) {
+    m.userData.baseMat = m.material;
+    m.userData.box = box;
+    this.fadeables.push(m);
+  }
+
   cyl(x: number, y: number, z: number, rTop: number, rBot: number, h: number, material: THREE.Material, seg = 16, parent?: THREE.Object3D) {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), material);
     m.position.set(x, y + h / 2, z);
@@ -80,8 +108,10 @@ export class WorldKit {
     let cursor = 0;
     const seg = (a: number, b: number, y1 = 0, y2 = h, collide = true) => {
       if (b - a < 0.01) return;
-      if (horizontal) this.box(sx + a, y1, sz - thick / 2, sx + b, y2, sz + thick / 2, material, { collide, fade: true });
-      else this.box(sx - thick / 2, y1, sz + a, sx + thick / 2, y2, sz + b, material, { collide, fade: true });
+      const m = horizontal
+        ? this.box(sx + a, y1, sz - thick / 2, sx + b, y2, sz + thick / 2, material, { collide, fade: true })
+        : this.box(sx - thick / 2, y1, sz + a, sx + thick / 2, y2, sz + b, material, { collide, fade: true });
+      m.userData.wall = true;
     };
     for (const d of sorted) {
       const a = d.at - d.w / 2, b = d.at + d.w / 2;
@@ -119,6 +149,11 @@ export class WorldKit {
     if (opts.bg) { g.fillStyle = opts.bg; g.fillRect(0, 0, w, h); }
     g.fillStyle = opts.color ?? '#fff';
     g.font = opts.font ?? `700 ${Math.round(h * 0.5)}px "Baloo 2", system-ui, sans-serif`;
+    if (!opts.font) {
+      // Shrink the text until it fits inside the sign with a small margin.
+      const fit = (w * 0.9) / Math.max(1, g.measureText(text).width);
+      if (fit < 1) g.font = `700 ${Math.floor(h * 0.5 * fit)}px "Baloo 2", system-ui, sans-serif`;
+    }
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(text, w / 2, h / 2 + 4);

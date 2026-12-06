@@ -43,13 +43,14 @@ export function MissionLog({ lang, progress, world, onClose, onTravel }: { lang:
               const open = chapterUnlocked(c, progress, world);
               const npc = NPCS.find((n) => n.id === c.npc)!;
               return (
-                <div key={c.id} className="row" style={{ background: '#fff', borderRadius: 12, padding: '10px 14px', opacity: open || p ? 1 : 0.5, flexWrap: 'nowrap' }}>
+                <div key={c.id} className={'mission-row' + (open || p ? '' : ' locked')}>
                   <b style={{ width: 28, color: 'var(--peacock-3)' }}>{c.number}</b>
                   <div style={{ flex: 1 }}>
                     <b>{loc(c.title, lang)}</b>
                     <div className="note">{c.summary} · {npc.name.replace(/ \(.*\)/, '')}</div>
+                    {!open && !p && <div className="note lock-why">{!world.flags.met_principal ? (world.flags.prologue ? 'Meet Principal Rao at reception first.' : 'Talk to Maa in the kitchen first.') : `Finish Chapter ${c.number - 1} first.`}</div>}
                   </div>
-                  <span style={{ color: 'var(--marigold)', letterSpacing: 2, whiteSpace: 'nowrap' }}>{p?.status === 'completed' ? '★'.repeat(p.stars) + '☆'.repeat(3 - p.stars) : open ? '' : '🔒'}</span>
+                  <span className="stars-mini" aria-label={p?.status === 'completed' ? `${p.stars} of 3 stars` : open ? 'available' : 'locked'}>{p?.status === 'completed' ? '★'.repeat(p.stars) + '☆'.repeat(3 - p.stars) : open ? '' : '🔒'}</span>
                   {open && p?.status !== 'completed' && <button className="btn small" onClick={() => onTravel(c.location)}>Travel</button>}
                 </div>
               );
@@ -62,7 +63,7 @@ export function MissionLog({ lang, progress, world, onClose, onTravel }: { lang:
               const open = progress.some((x) => x.chapterId === m.unlockAfter && x.status === 'completed');
               const failed = m.failFlag && world.flags[m.failFlag];
               return (
-                <div key={m.id} className="row" style={{ background: '#fff', borderRadius: 12, padding: '10px 14px', opacity: open ? 1 : 0.5, flexWrap: 'nowrap' }}>
+                <div key={m.id} className={'mission-row' + (open ? '' : ' locked')}>
                   <div style={{ flex: 1 }}>
                     <b>{loc(m.title, lang)}</b>
                     <div className="note">{open ? m.summary : `Unlocks after Chapter ${CHAPTERS.find((c) => c.id === m.unlockAfter)?.number}`}{failed ? ' · ⚠ consequences at home: replay to fix' : ''}</div>

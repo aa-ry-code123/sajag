@@ -1,5 +1,5 @@
 // The Data Center: parent-only dashboard behind the Data Center password (and optional biometrics).
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SKILL_META, loc, tr, type ExtensionDevice, type Lang, type MasteryBand, type ParentReport, type Player } from '@sajag/shared';
 import type { Backend } from '../api';
 import { sfx } from '../audio/sound';
@@ -15,6 +15,9 @@ export function DataCenterLock({ backend, vaultConfigured, biometric, lang, onUn
   const [pw, setPw] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  // Focus after the key that opened this screen (often "E") has finished, so it isn't typed into the field.
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { const t = setTimeout(() => input.current?.focus(), 150); return () => clearTimeout(t); }, []);
   const unlock = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr('');
     try { const r = await backend.unlockVault(pw); sfx.good(); onUnlocked(r.vaultToken); } catch (e2) { sfx.bad(); setErr((e2 as Error).message); setBusy(false); }
@@ -36,7 +39,7 @@ export function DataCenterLock({ backend, vaultConfigured, biometric, lang, onUn
             <>
               <p style={{ margin: 0, maxWidth: 340, fontSize: 14 }}>Children: this area is for parents and guardians. Please ask them to open it with you.</p>
               {err && <div className="error" style={{ width: '100%' }}>{err}</div>}
-              <input type="password" placeholder={tr('vaultPassword', lang)} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="off" aria-label={tr('vaultPassword', lang)} style={{ width: '100%' }} autoFocus />
+              <input type="password" placeholder={tr('vaultPassword', lang)} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="off" aria-label={tr('vaultPassword', lang)} style={{ width: '100%' }} ref={input} />
               <button className="btn teal block" disabled={busy || !pw}>{tr('unlock', lang)}</button>
               {biometric && <button type="button" className="btn ghost block" onClick={bio}>{tr('useBiometric', lang)}</button>}
             </>
@@ -76,9 +79,9 @@ export function DataCenterDashboard({ backend, token, players, lang, biometricCo
   return (
     <div className="overlay" style={{ background: 'rgba(2,12,15,.75)' }}>
       <div className="dc">
-        <div className="dc-head">
-          <h3>{tr('datacenter', lang)} · Guardian console</h3>
-          <select value={pid} onChange={(e) => setPid(e.target.value)} aria-label="Child profile">{players.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <div className="dc-head dash">
+          <h3>{tr('datacenter', lang)} <span className="dc-sub">Guardian console</span></h3>
+          <select className="dc-child" value={pid} onChange={(e) => setPid(e.target.value)} aria-label="Child profile">{players.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           <button className="btn small ghost" style={{ color: '#d8efe9' }} onClick={load}>Refresh</button>
           <button className="btn small red" onClick={onLock}>Lock &amp; leave</button>
         </div>

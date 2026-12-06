@@ -48,8 +48,8 @@ export function Auth() {
         <div className="field"><label htmlFor="pw">{tr('password', lang)}</label><input id="pw" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />
           {mode === 'register' && <span className="note">At least 8 characters. A passphrase of 3 random words is ideal.</span>}</div>
         {mode === 'register' && (
-          <label className="row" style={{ alignItems: 'flex-start', gap: 10, marginBottom: 16, fontSize: 14 }}>
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ width: 22, height: 22, marginTop: 2 }} />
+          <label className="consent">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>I am the parent or guardian. I consent to my child's learning progress being stored for this programme, and I can delete it at any time from Settings.</span>
           </label>
         )}

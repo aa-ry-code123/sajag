@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CHAPTERS, NPCS, chapterResult, rewardFor, tr, loc,
+  CHAPTERS, HOME_MISSIONS, NPCS, chapterResult, rewardFor, tr, loc,
   type AssessmentEvent, type ChapterProgress, type DialogueLine, type Lang, type PlayerState, type WorldState,
 } from '@sajag/shared';
 import { Game, type FocusTarget, type GameEvent } from '../game/Game';
@@ -49,7 +49,9 @@ export function GamePage() {
   const [dcToken, setDcToken] = useState<string | null>(null);
   const psRef = useRef(ps); psRef.current = ps;
   const uiRef = useRef(ui); uiRef.current = ui;
-  const isTouch = useMemo(() => matchMedia('(pointer: coarse)').matches, []);
+  const isTouch = useMemo(() => matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && Math.min(innerWidth, innerHeight) < 820), []);
+  // Panels cover the whole screen, so the HUD steps aside instead of peeking out from behind them.
+  const panelOpen = ui.kind !== 'play' && ui.kind !== 'dialogue';
 
   const say = (text: string) => setToast({ key: Date.now(), text });
 
@@ -81,7 +83,6 @@ export function GamePage() {
       onEvent: (e: GameEvent) => handleEvent.current(e),
     });
     gameRef.current = g; setGame(g);
-    if (import.meta.env.DEV) (window as unknown as { __sajag: unknown }).__sajag = { game: g };
     return () => { g.dispose(); gameRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -285,6 +286,25 @@ export function GamePage() {
     return ['h01', 'h02', 'h03', 'h04', 'h05', 'h06'].filter((h) => !done.has(h) && done.has(({ h01: 'c03', h02: 'c11', h03: 'c12', h04: 'c06', h05: 'c04', h06: 'c13' } as Record<string, string>)[h])).length;
   }, [ps.progress]);
 
+  // Dev-only hook used by the end-to-end audit scripts (stripped from production builds).
+  if (import.meta.env.DEV && game) {
+    (window as unknown as { __sajag: unknown }).__sajag = {
+      game,
+      ui: () => uiRef.current.kind,
+      open: (kind: 'pause' | 'log' | 'dc_lock' | 'play') => setUi({ kind } as UI),
+      ask: (npc: string) => setUi({ kind: 'ask', npc }),
+      computer: (owner = 'Family computer · Gruham') => setUi({ kind: 'computer', owner }),
+      start: (id: string) => {
+        const ch = CHAPTERS.find((c) => c.id === id);
+        if (ch) return startActivity({ kind: 'chapter', item: ch });
+        const hm = HOME_MISSIONS.find((h) => h.id === id);
+        if (hm) startActivity({ kind: 'home', item: hm });
+      },
+      say,
+      flags: (f: Record<string, boolean>) => saveWorld({ ...psRef.current.world, flags: { ...psRef.current.world.flags, ...f } }),
+    };
+  }
+
   const quit = () => { store.set({ route: 'profiles', player: null, playerState: null }); };
   const changeLang = async (l: Lang) => {
     try { const p = await backend.updatePlayer(player.id, { language: l }); store.set({ player: p, players: players.map((x) => (x.id === p.id ? p : x)) }); } catch { /* ignore */ }
@@ -295,7 +315,7 @@ export function GamePage() {
       <canvas ref={canvasRef} className="view" onPointerDown={() => unlockAudio()} />
       {!ready && <div className="loading">Building your town…<div className="bar"><i /></div></div>}
       {ready && (
-        <div className="hud">
+        <div className={'hud' + (panelOpen ? ' hidden' : '') + (ui.kind === 'dialogue' ? ' talking' : '')} aria-hidden={panelOpen}>
           <div className="hud-top">
             <div className="pill objective" role="status">
               <div className="lbl">{objective ? 'OBJECTIVE' : 'FREE ROAM'}</div>
@@ -316,7 +336,7 @@ export function GamePage() {
           {toast && <div className="toast" key={toast.key}>{toast.text}</div>}
           {ui.kind === 'play' && focus && (
             <button className="prompt" onClick={() => gameRef.current?.interact()}>
-              <kbd>{isTouch ? '●' : 'E'}</kbd>{focus.kind === 'npc' ? `${tr('talk', lang)}: ${focus.label.replace(/ \(.*\)/, '')}` : focus.label}
+              <kbd>{isTouch ? 'Tap' : 'E'}</kbd>{focus.kind === 'npc' ? `${tr('talk', lang)}: ${focus.label.replace(/ \(.*\)/, '')}` : focus.label}
             </button>
           )}
           {ui.kind === 'play' && isTouch && (
@@ -339,7 +359,7 @@ export function GamePage() {
           onFinish={(r) => finishActivity(ui.activity, r)} />
       )}
       {ui.kind === 'computer' && (
-        <Computer onClose={() => setUi({ kind: 'play' })} onEvents={postEvents} progress={ps.progress} infected={!!ps.world.flags.pc_infected && ui.owner.startsWith('Family')} ctx={ctx} playerId={player.id} owner={ui.owner} />
+        <Computer lang={lang} onClose={() => setUi({ kind: 'play' })} onEvents={postEvents} progress={ps.progress} infected={!!ps.world.flags.pc_infected && ui.owner.startsWith('Family')} ctx={ctx} playerId={player.id} owner={ui.owner} />
       )}
       {ui.kind === 'dc_lock' && (
         <DataCenterLock backend={backend} lang={lang} vaultConfigured={account.vaultConfigured} biometric={backend.mode === 'server' && account.biometricConfigured && backend.biometricAvailable()}
