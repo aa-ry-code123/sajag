@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CHAPTERS, LANGUAGES, LANGUAGE_NAMES, SKILL_META, npcById, fmt, fmtParts, tr, loc, type Lang } from '@sajag/shared';
 import { store, useStore, useLang } from '../state/store';
 import { Logo } from '../components/Logo';
@@ -16,9 +16,11 @@ export function LangSelect() {
 }
 
 /*
- * Landing page: an Indian school exercise notebook. Ruled paper with a red margin, a scam message the
- * visitor can judge (the game's core loop in five seconds), real renders of the 3D town, the chapter
- * index, and the parents' promise on the brown-paper back cover.
+ * Landing page: an Indian school exercise notebook. The peacock front cover carries the promise, the
+ * scam message a visitor can judge, and the two ways in (sign up or log in). Inside, ruled pages show how
+ * it starts, the 3D town and the chapter index; the back cover is the parents' promise.
+ * Every screen keeps one way in within reach: a sticky top bar with Log in, and on phones a bottom bar
+ * with the sign-up button whenever the hero buttons are out of view.
  */
 export function Landing() {
   const lang = useLang();
@@ -26,35 +28,79 @@ export function Landing() {
   const mode = useStore((s) => s.backend?.mode);
   const play = () => { unlockAudio(); goPlay(); };
   const register = () => store.set({ route: 'auth', authMode: 'register' });
+  const login = () => store.set({ route: 'auth', authMode: 'login' });
   const half = Math.ceil(CHAPTERS.length / 2);
+  const heroCta = useRef<HTMLDivElement>(null);
+  const [barOn, setBarOn] = useState(false);
+
+  useEffect(() => {
+    const el = heroCta.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setBarOn(!e.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  const primary = account
+    ? <button className="btn" onClick={play}>{tr('continuePlaying', lang)}</button>
+    : <button className="btn" onClick={register}>{tr('ctaCreate', lang)}</button>;
 
   return (
-    <div className="nb">
-      <div className="nb-page">
-        <nav className="nb-nav">
-          <div className="nb-brand"><Logo size={36} /> SAJAG</div>
-          <div className="nb-nav-end">
-            <LangSelect />
-            {account
-              ? <button className="btn small ghost" onClick={() => store.set({ route: 'settings' })}>{tr('settings', lang)}</button>
-              : <button className="btn small ghost" onClick={() => store.set({ route: 'auth', authMode: 'login' })}>{tr('login', lang)}</button>}
-            <button className="btn small" onClick={play}>{tr('play', lang)}</button>
-          </div>
-        </nav>
+    <div className={'nb' + (barOn ? ' bar-on' : '')}>
+      <nav className="nb-nav">
+        <div className="nb-brand"><Logo size={34} /> SAJAG</div>
+        <div className="nb-nav-end">
+          <LangSelect />
+          {account ? (
+            <>
+              <button className="btn small ghost nb-hide-s" onClick={() => store.set({ route: 'settings' })}>{tr('settings', lang)}</button>
+              <button className="btn small" onClick={play}>{tr('continuePlaying', lang)}</button>
+            </>
+          ) : (
+            <>
+              <button className="btn small ghost" onClick={login}>{tr('login', lang)}</button>
+              <button className="btn small nb-hide-s" onClick={register}>{tr('regShort', lang)}</button>
+            </>
+          )}
+        </div>
+      </nav>
 
-        <header className="nb-hero">
-          <div className="nb-hero-text">
-            <h1>{tr('heroTitle', lang)}</h1>
-            <p className="nb-meaning"><span lang="hi">सजग</span>{tr('meaningRest', lang)}</p>
-            <p className="nb-lead">{tr('tagline', lang)} {tr('leadRest', lang)}</p>
-            <div className="ctas">
-              <button className="btn" onClick={play}>{tr('play', lang)}</button>
-              {!account && <button className="btn ghost" onClick={register}>{tr('register', lang)}</button>}
-            </div>
-            {mode === 'local' && <p className="note">{tr('offlineMode', lang)}</p>}
+      <header className="nb-hero">
+        <div className="nb-hero-text">
+          <h1>{tr('heroTitle', lang)}</h1>
+          <p className="nb-meaning"><span lang="hi">सजग</span>{tr('meaningRest', lang)}</p>
+          <p className="nb-lead">{tr('tagline', lang)} {tr('leadRest', lang)}</p>
+          <div className="ctas" ref={heroCta}>
+            {primary}
+            {!account && <button className="btn ghost" onClick={login}>{tr('haveAccount', lang)}</button>}
           </div>
+          {account && <p className="nb-signed">{fmt(tr('signedInAs', lang), { name: account.guardianName })}</p>}
+          <ul className="nb-facts">
+            {(['factFree', 'factAges', 'factLangs', 'factNoAds', ...(account ? [] : ['factMinute'] as const)] as const).map((k) => <li key={k}>{tr(k, lang)}</li>)}
+          </ul>
+          {mode === 'local' && <p className="note nb-offline">{tr('offlineMode', lang)}</p>}
+        </div>
+        <div className="nb-hero-side">
           <TryIt />
-        </header>
+          {!account && <KidNote />}
+        </div>
+      </header>
+
+      <div className="nb-page">
+        {!account && (
+          <section className="nb-steps" aria-labelledby="steps-h">
+            <h2 id="steps-h">{tr('stepsTitle', lang)}</h2>
+            <ol>
+              <li><h3>{tr('step1T', lang)}</h3><p>{tr('step1D', lang)}</p></li>
+              <li><h3>{tr('step2T', lang)}</h3><p>{fmt(tr('step2D', lang), { n: 8 })}</p></li>
+              <li><h3>{tr('step3T', lang)}</h3><p>{tr('step3D', lang)}</p></li>
+            </ol>
+            <div className="ctas">
+              <button className="btn" onClick={register}>{tr('ctaCreate', lang)}</button>
+              <button className="btn ghost" onClick={login}>{tr('haveAccount', lang)}</button>
+            </div>
+          </section>
+        )}
 
         <section className="nb-town" aria-labelledby="town-h">
           <h2 id="town-h">{tr('townTitle', lang)}</h2>
@@ -111,7 +157,10 @@ export function Landing() {
             <div><h3>{tr('note1T', lang)}</h3><p>{tr('note1D', lang)}</p></div>
             <div><h3>{tr('note2T', lang)}</h3><p>{tr('note2D', lang)}</p></div>
             <div><h3>{tr('note3T', lang)}</h3><p>{tr('note3D', lang)}</p></div>
-            {!account && <button className="btn" onClick={register}>{tr('register', lang)}</button>}
+            <div className="ctas">
+              {primary}
+              {!account && <button className="btn ghost" onClick={login}>{tr('login', lang)}</button>}
+            </div>
           </div>
         </div>
       </section>
@@ -124,6 +173,33 @@ export function Landing() {
         })}</p>
         <p className="nb-langs">{LANGUAGES.map((l) => <span key={l}>{LANGUAGE_NAMES[l]}</span>)}</p>
       </footer>
+
+      <div className="nb-bar" aria-hidden={!barOn}>
+        {account
+          ? <button className="btn" onClick={play}>{tr('continuePlaying', lang)}</button>
+          : <button className="btn" onClick={register}>{tr('ctaCreate', lang)}</button>}
+      </div>
+    </div>
+  );
+}
+
+/** For a child who arrived first: the account is a parent's job, so hand them the link instead of a form. */
+function KidNote() {
+  const lang = useLang();
+  const [copied, setCopied] = useState(false);
+  const send = async () => {
+    const url = `${location.origin}${location.pathname}#/register`;
+    const text = tr('shareText', lang);
+    try {
+      if (navigator.share) { await navigator.share({ title: 'SAJAG', text, url }); return; }
+    } catch (e) { if ((e as Error).name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(`${text} ${url}`); setCopied(true); } catch { window.prompt(tr('sendParent', lang), url); }
+  };
+  return (
+    <div className="nb-kid">
+      <p><b>{tr('kidTitle', lang)}</b> {tr('kidBody', lang)}</p>
+      <button className="btn small ghost" onClick={send}>{tr('sendParent', lang)}</button>
+      {copied && <p className="nb-copied" role="status">{tr('linkCopied', lang)}</p>}
     </div>
   );
 }
