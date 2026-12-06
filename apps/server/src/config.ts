@@ -19,5 +19,6 @@ export const config = {
   rpName: 'Sajag Data Center',
   anthropicKey: process.env.ANTHROPIC_API_KEY ?? '',
   aiModel: process.env.AI_MODEL ?? 'claude-opus-5-5',
-  trustProxy: process.env.TRUST_PROXY === '1',
+  /** Number of proxies in front of the server (e.g. 2 for Vercel rewrite + Railway edge), so req.ip is the visitor's. */
+  trustProxy: Math.max(0, Number(process.env.TRUST_PROXY ?? 0) || 0),
 };
