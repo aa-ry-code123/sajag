@@ -1,0 +1,21 @@
+{
+  "name": "sajag",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w @sajag/web",
+    "dev:server": "npm run dev -w @sajag/server",
+    "build": "npm run build -w @sajag/web",
+    "db:migrate": "npm run migrate -w @sajag/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}

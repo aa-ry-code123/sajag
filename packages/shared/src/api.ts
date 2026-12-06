@@ -1,0 +1,93 @@
+// HTTP API contract. All routes are under /api, JSON in and out.
+// Auth: an httpOnly cookie "sajag_session" (JWT) set by /auth/register and /auth/login.
+// Data Center (parent area): a short-lived vault token from /vault/unlock or the WebAuthn flow,
+// sent as header "x-vault-token". Extension: header "authorization: Bearer <deviceToken>".
+// Errors: non-2xx with body { error: string, code?: string }.
+
+import type {
+  Account,
+  AgeBand,
+  AssessmentEvent,
+  AvatarConfig,
+  ChapterProgress,
+  ExtensionDevice,
+  ExtensionLog,
+  Lang,
+  ParentReport,
+  Player,
+  PlayerState,
+  WorldState,
+} from './types';
+
+export interface ApiError {
+  error: string;
+  code?: string;
+}
+
+export namespace Api {
+  // POST /api/auth/register
+  export interface RegisterReq { email: string; password: string; guardianName: string; consent: true }
+  // POST /api/auth/login
+  export interface LoginReq { email: string; password: string }
+  // POST /api/auth/register, POST /api/auth/login, GET /api/auth/me
+  export interface MeRes { account: Account; players: Player[] }
+  // POST /api/auth/logout -> { ok: true }
+  // DELETE /api/auth/account { password } -> { ok: true }  (deletes account and all data)
+
+  // POST /api/players
+  export interface CreatePlayerReq { name: string; avatar: AvatarConfig; ageBand: AgeBand; language: Lang }
+  // PATCH /api/players/:id  (any subset of CreatePlayerReq) -> Player
+  // GET /api/players/:id/state -> PlayerState
+  export type StateRes = PlayerState;
+  // PUT /api/players/:id/progress -> { ok: true }
+  export interface ProgressReq { progress: ChapterProgress }
+  // POST /api/players/:id/events -> { ok: true, accepted: number }
+  export interface EventsReq { events: AssessmentEvent[] }
+  // PUT /api/players/:id/world -> { ok: true }
+  export interface WorldReq { world: WorldState }
+  // POST /api/players/:id/session -> { ok: true }   (play-session heartbeat for well-being stats)
+  export interface SessionReq { start: number; end: number }
+
+  // ---- Data Center (parent vault) ----
+  // POST /api/vault/password  (requires account session; re-checks account password) -> { ok: true }
+  export interface SetVaultReq { accountPassword: string; vaultPassword: string }
+  // POST /api/vault/unlock -> VaultTokenRes
+  export interface UnlockReq { vaultPassword: string }
+  export interface VaultTokenRes { vaultToken: string; expiresAt: number }
+  // GET /api/vault/report/:playerId (x-vault-token) -> ParentReport
+  export type ReportRes = ParentReport;
+  // WebAuthn (optional biometric):
+  // POST /api/vault/webauthn/register/options (x-vault-token) -> PublicKeyCredentialCreationOptionsJSON
+  // POST /api/vault/webauthn/register/verify  (x-vault-token) body: RegistrationResponseJSON -> { ok: true }
+  // POST /api/vault/webauthn/auth/options -> PublicKeyCredentialRequestOptionsJSON
+  // POST /api/vault/webauthn/auth/verify  body: AuthenticationResponseJSON -> VaultTokenRes
+
+  // ---- Extension management (parent, x-vault-token) ----
+  // POST /api/vault/extension/pair-code -> PairCodeRes
+  export interface PairCodeReq { playerId: string }
+  export interface PairCodeRes { code: string; expiresAt: number }
+  // GET /api/vault/extension/devices -> { devices: ExtensionDevice[] }
+  // PATCH /api/vault/extension/devices/:id { enabled?, frequency? } -> ExtensionDevice
+  // DELETE /api/vault/extension/devices/:id -> { ok: true }
+
+  // ---- Extension (device token) ----
+  // POST /api/ext/pair -> ExtPairRes   (no auth; code is single-use, 10 min)
+  export interface ExtPairReq { code: string; label: string }
+  export interface ExtPairRes { deviceToken: string; device: ExtensionDevice; playerName: string }
+  // GET /api/ext/config -> ExtConfigRes
+  export interface ExtConfigRes { enabled: boolean; frequency: number; playerName: string; language: Lang }
+  // POST /api/ext/logs -> { ok: true, accepted: number }
+  export interface ExtLogsReq { logs: ExtensionLog[] }
+
+  // ---- AI (optional; always answers, falling back to templates) ----
+  // POST /api/ai/explain
+  export interface ExplainReq { playerId: string; skill: string; scenario: string; choice: string; correct: boolean; language: Lang }
+  export interface ExplainRes { text: string; source: 'ai' | 'template' }
+  // POST /api/ai/ask   (ask a teacher NPC a free question about online safety)
+  export interface AskReq { playerId: string; npc: string; question: string; language: Lang; ageBand: AgeBand }
+  export interface AskRes { text: string; source: 'ai' | 'template' }
+
+  // GET /api/health -> { ok: true, db: boolean, ai: boolean }
+}
+
+export type { ExtensionDevice };

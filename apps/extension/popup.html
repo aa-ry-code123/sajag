@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SAJAG Companion</title><link rel="stylesheet" href="popup.css"></head>
+<body>
+  <header><img src="icons/icon48.png" alt=""><div><h1>SAJAG <span>Companion</span></h1><p>सजाग · stay alert online</p></div></header>
+
+  <section id="consent" hidden>
+    <h2>Before we start</h2>
+    <p>This extension shows <b>safe practice drills</b> (fake prize pop-ups, fake alerts, fake friend requests) at surprise moments while you browse, so you can practise spotting tricks. A parent or guardian must pair it from the SAJAG Data Center.</p>
+    <div class="cols">
+      <div class="yes"><h3>✓ What it records</h3><ul>
+        <li>Which practice drill was shown</li><li>What you did (reported, closed, clicked)</li>
+        <li>Which warning signs you spotted</li><li>A rough site type, like "video" or "games"</li><li>How long you took</li></ul></div>
+      <div class="no"><h3>✕ What it never records</h3><ul>
+        <li>Passwords or anything you type</li><li>Payment or bank details</li><li>Messages or chats</li>
+        <li>Web addresses, page titles or page content</li><li>Your browsing history</li></ul></div>
+    </div>
+    <p class="small">Drills never appear on banking, payment, government, email, health or login pages, on pages with password or card fields, or between 10 pm and 6 am. Every drill can be closed.</p>
+    <label class="check"><input type="checkbox" id="consentBox"> My parent/guardian and I have read this and agree.</label>
+    <button id="consentBtn" class="primary" disabled>Continue</button>
+  </section>
+
+  <section id="pair" hidden>
+    <h2>Pair with SAJAG</h2>
+    <p>Ask your parent to open the <b>Data Center</b> in SAJAG and create a pairing code.</p>
+    <label>Pairing code<input id="code" maxlength="8" placeholder="e.g. K7Q2M9" autocomplete="off" spellcheck="false"></label>
+    <details><summary>Server</summary><label>Server address<input id="server" spellcheck="false"></label></details>
+    <button id="pairBtn" class="primary">Pair</button>
+    <p id="pairMsg" class="msg"></p>
+    <button id="demoPairBtn" class="link" hidden>Try a demo drill on this tab (local server only)</button>
+  </section>
+
+  <section id="main" hidden>
+    <div class="who"><div class="avatar" id="avatar">?</div><div><b id="player">—</b><span id="state">Active</span></div></div>
+    <div class="stats">
+      <div><b id="drills">0</b><span>drills done</span></div>
+      <div><b id="queued">0</b><span>waiting to sync</span></div>
+      <div><b id="freq">0</b><span>drills / week</span></div>
+    </div>
+    <p class="small" id="sync">—</p>
+    <div class="row">
+      <button id="pauseBtn">Pause for 24h</button>
+      <button id="syncBtn">Sync now</button>
+    </div>
+    <div id="demo" hidden class="demo">
+      <h3>Demo mode <small>(local server only)</small></h3>
+      <div class="row"><select id="demoSel"><option value="">Random drill</option></select><button id="demoBtn" class="primary">Run a drill now</button></div>
+    </div>
+    <button id="unpairBtn" class="link">Unpair this browser</button>
+  </section>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

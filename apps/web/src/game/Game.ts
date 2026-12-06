@@ -1,0 +1,562 @@
+// The Sajag game engine: renders the town, runs the third-person controller, NPCs and interactions.
+// React owns all UI; the engine reports focus/interact/zone events and accepts commands.
+import * as THREE from 'three';
+import { NPCS, type AvatarConfig } from '@sajag/shared';
+import { Humanoid } from './characters';
+import { buildWorld, type BuiltWorld, type Zone } from './world';
+import type { AABB } from './builders';
+
+export type Quality = 'low' | 'medium' | 'high';
+
+export interface FocusTarget { id: string; kind: 'npc' | 'object'; label: string }
+export type GameEvent =
+  | { type: 'focus'; target: FocusTarget | null }
+  | { type: 'interact'; target: FocusTarget }
+  | { type: 'zone'; zone: Zone }
+  | { type: 'step' }
+  | { type: 'ready' };
+
+interface NpcActor {
+  id: string;
+  name: string;
+  actor: Humanoid;
+  home: THREE.Vector3;
+  target: THREE.Vector3;
+  wait: number;
+  facing: number;
+  ambient?: boolean;
+}
+
+const PLAYER_RADIUS = 0.32;
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** 2D segment vs. axis-aligned box (slab test); stops short of the far end so the wall the player leans on stays solid. */
+function segmentHitsBox(x1: number, z1: number, x2: number, z2: number, b: AABB, endTrim: number) {
+  const dx = x2 - x1, dz = z2 - z1;
+  let t0 = 0, t1 = 1 - endTrim / Math.max(0.001, Math.hypot(dx, dz));
+  for (const [p, d, lo, hi] of [[x1, dx, b.minX, b.maxX], [z1, dz, b.minZ, b.maxZ]] as const) {
+    if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return false; continue; }
+    let a = (lo - p) / d, c = (hi - p) / d;
+    if (a > c) [a, c] = [c, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, c);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+export class Game {
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(55, 1, 0.1, 900);
+  private clock = new THREE.Clock();
+  private world!: BuiltWorld;
+  private sun = new THREE.DirectionalLight('#fff1d6', 2.6);
+  private player!: Humanoid;
+  private pos = new THREE.Vector3();
+  private vel = new THREE.Vector3();
+  private yaw = 0; // player facing
+  private camYaw = Math.PI; // camera orbit angle around player
+  private camPitch = 0.42;
+  private camDist = 6.5;
+  private keys = new Set<string>();
+  private joy = { x: 0, y: 0 };
+  private inputEnabled = true;
+  private npcs: NpcActor[] = [];
+  private focus: FocusTarget | null = null;
+  private zone: Zone = 'home';
+  private dcUnlocked = false;
+  private objectiveBeam: THREE.Mesh;
+  private stepAcc = 0;
+  private raf = 0;
+  private disposed = false;
+  private fadedMat: THREE.MeshStandardMaterial;
+  private faded = new Set<THREE.Mesh>();
+  private dragging: { id: number; x: number; y: number } | null = null;
+  private ro: ResizeObserver;
+  private t = 0;
+  private flags: Record<string, unknown> = {};
+
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private opts: { quality: Quality; avatar: AvatarConfig; playerName: string; onEvent: (e: GameEvent) => void },
+  ) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: opts.quality !== 'low', powerPreference: 'high-performance' });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.fadedMat = new THREE.MeshStandardMaterial({ color: '#f3e3c6', transparent: true, opacity: 0.18, depthWrite: false });
+    this.objectiveBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.35, 0.35, 40, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#ffb020', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    this.objectiveBeam.visible = false;
+    this.ro = new ResizeObserver(() => this.resize());
+    this.ro.observe(canvas);
+    this.setup();
+  }
+
+  private setup() {
+    const q = this.opts.quality;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1));
+    this.renderer.shadowMap.enabled = q !== 'low';
+    this.renderer.shadowMap.type = q === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+
+    // Sky: vertical gradient dome with a warm horizon.
+    const skyGeo = new THREE.SphereGeometry(800, 32, 16);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false,
+      uniforms: { top: { value: new THREE.Color('#3f8fd6') }, mid: { value: new THREE.Color('#a9d4f0') }, bottom: { value: new THREE.Color('#ffd9a8') } },
+      vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 bottom; varying vec3 vP; void main(){ float h = vP.y; vec3 c = h > 0.08 ? mix(mid, top, smoothstep(0.08, 0.6, h)) : mix(bottom, mid, smoothstep(-0.05, 0.08, h)); gl_FragColor = vec4(c,1.0); }',
+    });
+    this.scene.add(new THREE.Mesh(skyGeo, skyMat));
+    // A soft sun disc and drifting clouds
+    const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(30, 32), new THREE.MeshBasicMaterial({ color: '#fff3cf', fog: false }));
+    sunDisc.position.set(-300, 260, -480); sunDisc.lookAt(0, 0, 0);
+    this.scene.add(sunDisc);
+    const cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.35 });
+    const clouds = new THREE.Group();
+    for (let i = 0; i < 18; i++) {
+      const c = new THREE.Group();
+      for (let j = 0; j < 4; j++) {
+        const p = new THREE.Mesh(new THREE.IcosahedronGeometry(8 + Math.random() * 6, 1), cloudMat);
+        p.position.set(j * 9 - 13, Math.random() * 3, Math.random() * 5);
+        p.scale.y = 0.55;
+        c.add(p);
+      }
+      const a = Math.random() * Math.PI * 2, r = 200 + Math.random() * 250;
+      c.position.set(Math.cos(a) * r, 90 + Math.random() * 50, Math.sin(a) * r);
+      clouds.add(c);
+    }
+    this.scene.add(clouds);
+    this.clouds = clouds;
+
+    this.scene.fog = new THREE.Fog('#cfe3ef', 90, q === 'low' ? 220 : 380);
+    this.scene.add(new THREE.HemisphereLight('#cfe8ff', '#6b5a3a', 1.15));
+    this.sun.position.set(-40, 70, -30);
+    this.sun.castShadow = q !== 'low';
+    const sz = q === 'high' ? 4096 : 2048;
+    this.sun.shadow.mapSize.set(sz, sz);
+    const sc = this.sun.shadow.camera;
+    sc.left = -38; sc.right = 38; sc.top = 38; sc.bottom = -38; sc.near = 1; sc.far = 220;
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.03;
+    this.scene.add(this.sun, this.sun.target);
+    const fill = new THREE.DirectionalLight('#ffd7b0', 0.45);
+    fill.position.set(50, 30, 60);
+    this.scene.add(fill);
+
+    this.world = buildWorld(q);
+    this.scene.add(this.world.kit.root);
+    this.scene.add(this.objectiveBeam);
+    this.world.kit.colliders.push(this.world.dcDoor.collider);
+
+    // Player
+    const a = this.opts.avatar;
+    this.player = new Humanoid({ skin: a.skin, hair: a.hair, hairStyle: a.hairStyle, top: '#f4f6fb', bottom: a.outfit, height: 0.9, shoes: '#1d1d22' });
+    this.player.setLabel(this.opts.playerName, '#ffd27a');
+    this.player.label!.visible = false;
+    this.scene.add(this.player.root);
+    this.pos.copy(this.world.spawn);
+    this.yaw = Math.PI;
+
+    // NPCs
+    for (const n of NPCS) {
+      const h = new Humanoid({ ...n.look });
+      h.setLabel(n.name.replace(/ \(.*\)/, ''));
+      const loc = this.world.locations[n.location];
+      const p = new THREE.Vector3(loc.x, 0, loc.z);
+      this.scene.add(h.root);
+      h.root.position.copy(p);
+      this.npcs.push({ id: n.id, name: n.name, actor: h, home: p.clone(), target: p.clone(), wait: Math.random() * 3, facing: Math.random() * 6 });
+    }
+    this.spreadNpcs();
+    this.spawnAmbientStudents();
+
+    this.bindInput();
+    this.resize();
+    this.opts.onEvent({ type: 'ready' });
+    this.loop();
+  }
+  private clouds!: THREE.Group;
+
+  /** Students who make the school feel alive. */
+  private spawnAmbientStudents() {
+    const skins = ['#f1c9a5', '#d9a47a', '#b97d55', '#8d5a3b'];
+    const spots: [number, number][] = [[-20, 33.5], [12, 33.5], [26, 33.5], [2, 42], [-4, 38], [14, 40], [10, 62], [24, 80], [20, 58], [-26, 90], [-2, 21.5], [30, 44]];
+    spots.forEach(([x, z], i) => {
+      const girl = i % 2 === 0;
+      const h = new Humanoid({ skin: skins[i % 4], hair: '#1b1512', hairStyle: girl ? (i % 4 ? 'long' : 'bun') : (i % 3 ? 'short' : 'curly'), top: '#f4f6fb', bottom: '#1f2c55', height: 0.84 + (i % 3) * 0.03 });
+      const p = new THREE.Vector3(x, 0, z);
+      h.root.position.copy(p);
+      this.scene.add(h.root);
+      this.npcs.push({ id: 'student_' + i, name: 'Student', actor: h, home: p.clone(), target: p.clone(), wait: Math.random() * 4, facing: Math.random() * 6, ambient: true });
+    });
+  }
+
+  /** NPCs sharing a location stand side by side instead of on top of each other. */
+  private spreadNpcs() {
+    const byLoc = new Map<string, NpcActor[]>();
+    for (const n of this.npcs) {
+      if (n.ambient) continue;
+      const key = `${Math.round(n.home.x)},${Math.round(n.home.z)}`;
+      byLoc.set(key, [...(byLoc.get(key) ?? []), n]);
+    }
+    for (const list of byLoc.values()) {
+      list.forEach((n, i) => {
+        const off = (i - (list.length - 1) / 2) * 1.5;
+        n.home.x += off;
+        n.target.copy(n.home);
+        n.actor.root.position.copy(n.home);
+      });
+    }
+  }
+
+  setNpcLocations(map: Record<string, string>) {
+    for (const n of this.npcs) {
+      if (n.ambient) continue;
+      const npc = NPCS.find((x) => x.id === n.id)!;
+      const loc = this.world.locations[map[n.id] ?? npc.location];
+      if (!loc) continue;
+      n.home.set(loc.x, 0, loc.z);
+    }
+    this.spreadNpcs();
+  }
+
+  setNpcMarkers(map: Record<string, 'quest' | 'side' | null>) {
+    for (const n of this.npcs) if (!n.ambient) n.actor.setMarker(map[n.id] ?? null);
+  }
+
+  setObjective(p: { x: number; z: number } | null) {
+    this.objectiveBeam.visible = !!p;
+    if (p) this.objectiveBeam.position.set(p.x, 20, p.z);
+    this.objective = p;
+  }
+  objective: { x: number; z: number } | null = null;
+
+  setDcUnlocked(b: boolean) {
+    this.dcUnlocked = b;
+    this.world.dcDoor.mesh.visible = !b;
+    const cols = this.world.kit.colliders;
+    const i = cols.indexOf(this.world.dcDoor.collider);
+    if (b && i >= 0) cols.splice(i, 1);
+    if (!b && i < 0) cols.push(this.world.dcDoor.collider);
+  }
+
+  setFlags(flags: Record<string, unknown>) {
+    this.flags = flags;
+    const m = this.world.computerScreens.home.material as THREE.MeshStandardMaterial;
+    const infected = !!flags.pc_infected;
+    this.world.computerScreens.home.material = infected
+      ? new THREE.MeshStandardMaterial({ color: '#ff3b3b', emissive: '#ff2020', emissiveIntensity: 1 })
+      : m.color.getHex() === 0xff3b3b ? new THREE.MeshStandardMaterial({ color: '#7fe7ff', emissive: '#3fb4d8', emissiveIntensity: 0.9 }) : m;
+  }
+
+  setInputEnabled(b: boolean) {
+    this.inputEnabled = b;
+    if (!b) { this.keys.clear(); this.joy = { x: 0, y: 0 }; }
+  }
+  setJoystick(x: number, y: number) { this.joy = { x, y }; }
+  jump() { if (this.pos.y <= 0.001 && this.inputEnabled) this.vel.y = 4.6; }
+  interact() {
+    if (this.focus && this.inputEnabled) this.opts.onEvent({ type: 'interact', target: this.focus });
+  }
+  teleport(x: number, z: number, yaw?: number) {
+    this.pos.set(x, 0, z);
+    if (yaw !== undefined) { this.yaw = yaw; this.camYaw = yaw + Math.PI; }
+  }
+  npcPosition(id: string) { const n = this.npcs.find((x) => x.id === id); return n ? { x: n.actor.root.position.x, z: n.actor.root.position.z } : null; }
+  getPose() { return { x: this.pos.x, z: this.pos.z, yaw: this.yaw, camYaw: this.camYaw }; }
+  get locations() { return this.world.locations; }
+  get minimap() { return this.world.minimap; }
+  get currentZone() { return this.zone; }
+
+  /** Turn the player and an NPC to face each other for a conversation. */
+  faceNpc(id: string, talking: boolean) {
+    const n = this.npcs.find((x) => x.id === id);
+    if (!n) return;
+    n.actor.talking = talking;
+    if (talking) {
+      const d = new THREE.Vector3().subVectors(this.pos, n.actor.root.position);
+      n.facing = Math.atan2(d.x, d.z);
+      this.yaw = Math.atan2(-d.x, -d.z);
+      n.target.copy(n.actor.root.position);
+      n.wait = 6;
+    }
+  }
+  wave(id: string) { const n = this.npcs.find((x) => x.id === id); if (n) n.actor.waving = 1.2; }
+
+  setQuality(q: Quality) {
+    this.opts.quality = q;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1));
+    this.renderer.shadowMap.enabled = q !== 'low';
+    this.sun.castShadow = q !== 'low';
+    this.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; });
+  }
+
+  // ---------------- Input ----------------
+  private onKeyDown = (e: KeyboardEvent) => {
+    if ((e.target as HTMLElement)?.closest?.('input,textarea,select')) return;
+    if (!this.inputEnabled) return;
+    const k = e.key.toLowerCase();
+    this.keys.add(k);
+    if (k === 'e' || k === 'enter') this.interact();
+    if (k === ' ') { e.preventDefault(); this.jump(); }
+  };
+  private onKeyUp = (e: KeyboardEvent) => this.keys.delete(e.key.toLowerCase());
+  private onBlur = () => this.keys.clear();
+  private onPointerDown = (e: PointerEvent) => {
+    if (this.dragging) return;
+    this.dragging = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    this.canvas.setPointerCapture(e.pointerId);
+  };
+  private onPointerMove = (e: PointerEvent) => {
+    if (!this.dragging || this.dragging.id !== e.pointerId) return;
+    const dx = e.clientX - this.dragging.x, dy = e.clientY - this.dragging.y;
+    this.dragging.x = e.clientX; this.dragging.y = e.clientY;
+    this.camYaw -= dx * 0.006;
+    this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.004, 0.08, 1.25);
+  };
+  private onPointerUp = (e: PointerEvent) => { if (this.dragging?.id === e.pointerId) this.dragging = null; };
+  private onWheel = (e: WheelEvent) => { e.preventDefault(); this.camDist = THREE.MathUtils.clamp(this.camDist + e.deltaY * 0.006, 2.6, 14); };
+
+  private bindInput() {
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onBlur);
+    this.canvas.addEventListener('pointerdown', this.onPointerDown);
+    this.canvas.addEventListener('pointermove', this.onPointerMove);
+    this.canvas.addEventListener('pointerup', this.onPointerUp);
+    this.canvas.addEventListener('pointercancel', this.onPointerUp);
+    this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
+  }
+
+  private resize() {
+    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.fov = w < h ? 68 : 55;
+    this.camera.updateProjectionMatrix();
+  }
+
+  // ---------------- Simulation ----------------
+  private collide(p: THREE.Vector3, r: number, colliders: AABB[]) {
+    for (let iter = 0; iter < 2; iter++) {
+      for (const b of colliders) {
+        if (b.maxY !== undefined && b.maxY < 0.35 && p.y > 0.2) continue; // low objects can be jumped onto/over
+        const cx = THREE.MathUtils.clamp(p.x, b.minX, b.maxX);
+        const cz = THREE.MathUtils.clamp(p.z, b.minZ, b.maxZ);
+        const dx = p.x - cx, dz = p.z - cz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < r * r) {
+          if (d2 > 1e-8) {
+            const d = Math.sqrt(d2);
+            p.x = cx + (dx / d) * r;
+            p.z = cz + (dz / d) * r;
+          } else {
+            // inside the box: push out along the smallest axis
+            const pushes = [p.x - b.minX + r, b.maxX - p.x + r, p.z - b.minZ + r, b.maxZ - p.z + r];
+            const m = Math.min(...pushes);
+            if (m === pushes[0]) p.x = b.minX - r; else if (m === pushes[1]) p.x = b.maxX + r; else if (m === pushes[2]) p.z = b.minZ - r; else p.z = b.maxZ + r;
+          }
+        }
+      }
+    }
+  }
+
+  private updatePlayer(dt: number) {
+    let ix = 0, iz = 0;
+    if (this.inputEnabled) {
+      if (this.keys.has('w') || this.keys.has('arrowup')) iz += 1;
+      if (this.keys.has('s') || this.keys.has('arrowdown')) iz -= 1;
+      if (this.keys.has('a') || this.keys.has('arrowleft')) ix -= 1;
+      if (this.keys.has('d') || this.keys.has('arrowright')) ix += 1;
+      ix += this.joy.x; iz += this.joy.y;
+    }
+    const len = Math.hypot(ix, iz);
+    if (len > 1) { ix /= len; iz /= len; }
+    const sprint = this.keys.has('shift') || Math.hypot(this.joy.x, this.joy.y) > 0.95;
+    const speed = (sprint ? 6.2 : 3.4) * Math.min(1, len);
+    // camera-relative direction: forward = from camera towards player
+    const fwd = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
+    const right = new THREE.Vector3().crossVectors(fwd, UP).normalize();
+    const move = fwd.multiplyScalar(iz).add(right.multiplyScalar(ix));
+    if (move.lengthSq() > 1e-4) {
+      move.normalize();
+      const targetYaw = Math.atan2(move.x, move.z);
+      let d = targetYaw - this.yaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.yaw += d * Math.min(1, dt * 12);
+    }
+    const desired = move.multiplyScalar(speed);
+    const accel = this.pos.y > 0.01 ? 4 : 14;
+    this.vel.x += (desired.x - this.vel.x) * Math.min(1, dt * accel);
+    this.vel.z += (desired.z - this.vel.z) * Math.min(1, dt * accel);
+    this.vel.y -= 13 * dt;
+    this.pos.addScaledVector(this.vel, dt);
+    if (this.pos.y < 0) { this.pos.y = 0; this.vel.y = 0; }
+    this.collide(this.pos, PLAYER_RADIUS, this.world.kit.colliders);
+    // keep inside the world
+    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -180, 180);
+    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -180, 180);
+    // Data Center: children cannot walk in unless a guardian unlocked it this session.
+    if (!this.dcUnlocked && this.pos.x < -44 && this.pos.x > -62 && this.pos.z > -12 && this.pos.z < 4) this.pos.x = -43.4;
+
+    const hs = Math.hypot(this.vel.x, this.vel.z);
+    this.player.speed = this.pos.y > 0.05 ? 0 : hs;
+    this.player.root.position.copy(this.pos);
+    this.player.root.rotation.y = this.yaw;
+    if (hs > 0.5 && this.pos.y < 0.01) {
+      this.stepAcc += dt * hs;
+      if (this.stepAcc > 1.15) { this.stepAcc = 0; this.opts.onEvent({ type: 'step' }); }
+    }
+  }
+
+  private updateNpcs(dt: number) {
+    for (const n of this.npcs) {
+      const a = n.actor;
+      const p = a.root.position;
+      const distPlayer = p.distanceTo(this.pos);
+      if (a.talking) {
+        a.speed = 0;
+      } else if (n.wait > 0) {
+        n.wait -= dt;
+        a.speed = 0;
+        // look at the player when close
+        if (distPlayer < 3.5) {
+          const want = Math.atan2(this.pos.x - p.x, this.pos.z - p.z);
+          let d = want - n.facing; d = Math.atan2(Math.sin(d), Math.cos(d));
+          n.facing += d * Math.min(1, dt * 4);
+        }
+      } else {
+        const d = new THREE.Vector3().subVectors(n.target, p);
+        d.y = 0;
+        const dist = d.length();
+        if (dist < 0.2 || distPlayer < 1.6) {
+          n.wait = 2 + Math.random() * 5;
+          const r = n.ambient ? 4 : 1.4;
+          n.target.set(n.home.x + (Math.random() - 0.5) * r * 2, 0, n.home.z + (Math.random() - 0.5) * r * 2);
+          // if the NPC has been moved to a new location far away, walk there directly (teleport if very far)
+          if (p.distanceTo(n.home) > 25) { p.copy(n.home); n.target.copy(n.home); }
+        } else {
+          const sp = n.ambient ? 1.1 : 1.3;
+          d.normalize();
+          p.addScaledVector(d, sp * dt);
+          this.collide(p, 0.3, this.world.kit.colliders);
+          const want = Math.atan2(d.x, d.z);
+          let dd = want - n.facing; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
+          n.facing += dd * Math.min(1, dt * 6);
+          a.speed = sp;
+        }
+      }
+      a.root.rotation.y = n.facing;
+      if (a.label) a.label.visible = !n.ambient && distPlayer < 9;
+      if (n.ambient && a.label) a.label.visible = false;
+      a.update(dt, this.t);
+    }
+  }
+
+  private updateFocus() {
+    let best: FocusTarget | null = null;
+    let bestD = Infinity;
+    const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    for (const n of this.npcs) {
+      if (n.ambient) continue;
+      const d = n.actor.root.position.distanceTo(this.pos);
+      if (d < 2.4) {
+        const dir = new THREE.Vector3().subVectors(n.actor.root.position, this.pos).normalize();
+        const score = d - dir.dot(fwd) * 0.8;
+        if (score < bestD) { bestD = score; best = { id: n.id, kind: 'npc', label: n.name }; }
+      }
+    }
+    for (const o of this.world.objects) {
+      const d = Math.hypot(o.x - this.pos.x, o.z - this.pos.z);
+      if (d < o.radius) {
+        const score = d + 0.3;
+        if (score < bestD) { bestD = score; best = { id: o.id, kind: 'object', label: o.label }; }
+      }
+    }
+    if (best?.id !== this.focus?.id) {
+      this.focus = best;
+      this.opts.onEvent({ type: 'focus', target: best });
+    }
+  }
+
+  private updateZone() {
+    let z: Zone = 'town';
+    for (const zz of this.world.zones) {
+      const b = zz.box;
+      if (this.pos.x > b.minX && this.pos.x < b.maxX && this.pos.z > b.minZ && this.pos.z < b.maxZ) { z = zz.zone; break; }
+    }
+    if (z !== this.zone) { this.zone = z; this.opts.onEvent({ type: 'zone', zone: z }); }
+    for (const r of this.world.roofs) {
+      const f = r.userData.footprint as AABB;
+      const inside = this.pos.x > f.minX - 0.3 && this.pos.x < f.maxX + 0.3 && this.pos.z > f.minZ - 0.3 && this.pos.z < f.maxZ + 0.3;
+      r.visible = !inside;
+    }
+  }
+
+  private updateCamera(dt: number) {
+    const target = new THREE.Vector3(this.pos.x, this.pos.y + 1.45, this.pos.z);
+    const off = new THREE.Vector3(
+      Math.sin(this.camYaw) * Math.cos(this.camPitch),
+      Math.sin(this.camPitch),
+      Math.cos(this.camYaw) * Math.cos(this.camPitch),
+    ).multiplyScalar(this.camDist);
+    const desired = target.clone().add(off);
+    if (desired.y < 0.4) desired.y = 0.4;
+    this.camera.position.lerp(desired, Math.min(1, dt * 10));
+    this.camera.lookAt(target);
+
+    // Fade walls whose footprint crosses the camera->player line (cut-away interiors), whatever their height.
+    for (const m of this.faded) m.material = m.userData.baseMat;
+    this.faded.clear();
+    const cx = this.camera.position.x, cz = this.camera.position.z;
+    const px = this.pos.x, pz = this.pos.z;
+    for (const m of this.world.kit.fadeables) {
+      const b = m.userData.box as AABB | undefined;
+      if (!b) continue;
+      if (segmentHitsBox(cx, cz, px, pz, b, 0.12) || (Math.abs(cx - (b.minX + b.maxX) / 2) < (b.maxX - b.minX) / 2 + 0.6 && Math.abs(cz - (b.minZ + b.maxZ) / 2) < (b.maxZ - b.minZ) / 2 + 0.6)) {
+        m.material = this.fadedMat;
+        this.faded.add(m);
+      }
+    }
+    // Also fade walls very close to the camera
+    this.sun.position.set(this.pos.x - 40, 70, this.pos.z - 30);
+    this.sun.target.position.set(this.pos.x, 0, this.pos.z);
+  }
+
+  private loop = () => {
+    if (this.disposed) return;
+    this.raf = requestAnimationFrame(this.loop);
+    const dt = Math.min(0.05, this.clock.getDelta());
+    this.t += dt;
+    this.updatePlayer(dt);
+    this.player.update(dt, this.t);
+    this.updateNpcs(dt);
+    this.updateFocus();
+    this.updateZone();
+    this.updateCamera(dt);
+    for (const f of this.world.animated) f(this.t);
+    this.clouds.rotation.y += dt * 0.004;
+    if (this.objectiveBeam.visible) {
+      const mat = this.objectiveBeam.material as THREE.MeshBasicMaterial;
+      mat.opacity = 0.16 + Math.sin(this.t * 3) * 0.06;
+    }
+    this.renderer.render(this.scene, this.camera);
+  };
+
+  dispose() {
+    this.disposed = true;
+    cancelAnimationFrame(this.raf);
+    this.ro.disconnect();
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.onBlur);
+    this.renderer.dispose();
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) { m.geometry.dispose(); }
+    });
+  }
+}

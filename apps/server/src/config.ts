@@ -1,0 +1,23 @@
+export const IS_PROD = process.env.NODE_ENV === 'production';
+
+function jwtSecret(): string {
+  const s = process.env.JWT_SECRET;
+  if (s && s.length >= 32) return s;
+  if (IS_PROD) {
+    throw new Error('JWT_SECRET (at least 32 characters) must be set in production. Refusing to start.');
+  }
+  return 'dev-only-insecure-secret-change-me-0123456789';
+}
+
+export const config = {
+  port: Number(process.env.PORT ?? 8787),
+  databaseUrl: process.env.DATABASE_URL ?? 'postgres://localhost:5432/sajag',
+  jwtSecret: jwtSecret(),
+  webOrigin: process.env.WEB_ORIGIN ?? 'http://localhost:5173',
+  rpId: process.env.RP_ID ?? 'localhost',
+  rpOrigin: process.env.RP_ORIGIN ?? 'http://localhost:5173',
+  rpName: 'Sajag Data Center',
+  anthropicKey: process.env.ANTHROPIC_API_KEY ?? '',
+  aiModel: process.env.AI_MODEL ?? 'claude-opus-5-5',
+  trustProxy: process.env.TRUST_PROXY === '1',
+};
