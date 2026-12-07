@@ -139,7 +139,7 @@ function driver(b: PartBuilder, z: number, y: number, shirt = '#b8a46a') {
   b.capsule(0.17, 0.3, FIXED, shirt, [0, y + 0.3, z], [0.1, 0, 0], [1, 1, 0.75]);
   b.sphere(0.15, 10, 8, FIXED, '#a0704a', [0, y + 0.72, z + 0.02]);
   b.add(new THREE.SphereGeometry(0.16, 10, 6, 0, PI * 2, 0, PI * 0.5), FIXED, '#1b1512', [0, y + 0.75, z]);
-  for (const sx of [-1, 1]) b.capsule(0.055, 0.42, FIXED, shirt, [sx * 0.2, y + 0.42, z + 0.2], [-1.1, 0, 0]);
+  for (const sx of [-1, 1]) b.capsule(0.055, 0.36, FIXED, shirt, [sx * 0.19, y + 0.42, z + 0.2], [1.15, 0, 0]);
 }
 
 function autoGeo() {
@@ -209,7 +209,7 @@ function scooterGeo() {
   for (const sx of [-1, 1]) {
     b.capsule(0.08, 0.32, FIXED, '#2f3440', [sx * 0.13, 0.9, -0.05], [PI / 2, 0, 0]);
     b.capsule(0.07, 0.36, FIXED, '#2f3440', [sx * 0.13, 0.6, 0.15], [0.15, 0, 0]);
-    b.capsule(0.055, 0.45, C2, '#fff', [sx * 0.24, 1.25, 0.15], [-1.0, 0, sx * 0.1]);
+    b.capsule(0.055, 0.42, C2, '#fff', [sx * 0.22, 1.22, 0.12], [1.05, 0, 0]);
   }
   return b.build();
 }
@@ -371,9 +371,13 @@ export class Traffic {
   private fillStand(st: Stand, only?: number) {
     const parked = this.vehicles.filter((v) => v.mode === 'parked' && v.standId === st.id).length;
     const want = only ?? (hash01(st.id.length * 17 + st.x) < 0.5 ? 2 : 1);
+    // keep waiting autos out of the traffic lane: at least laneOffset + 1.75 m from the road centre
+    let sx = st.x, sz = st.z;
+    const e = this.nav?.nearestEdgePoint(st.x, st.z);
+    if (e && e.a >= 0 && e.d > 0.05 && e.d < this.laneOff + 1.75) { const k = (this.laneOff + 1.75) / e.d; sx = e.x + (st.x - e.x) * k; sz = e.z + (st.z - e.z) * k; }
     for (let i = parked; i < want; i++) {
       const fx = Math.sin(st.yaw), fz = Math.cos(st.yaw);
-      const v = this.make('auto', st.x + fx * i * 3.1, st.z + fz * i * 3.1, st.yaw, 'parked');
+      const v = this.make('auto', sx + fx * i * 3.1, sz + fz * i * 3.1, st.yaw, 'parked');
       v.standId = st.id;
       this.vehicles.push(v);
     }
@@ -405,24 +409,32 @@ export class Traffic {
   private spawnAmbient(ctx: TrafficCtx) {
     const nav = this.nav!;
     const P = ctx.player;
-    const cands: [number, number][] = [];
+    // candidate points every ~15 m along every edge (long edges count several times)
+    const cands: [number, number, number][] = [];
     const sphere = new THREE.Sphere(new THREE.Vector3(), 3);
     for (const [a, b] of nav.edges) {
       const A = nav.node(a), B = nav.node(b);
-      const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2;
-      const d = Math.hypot(mx - P.x, mz - P.z);
-      if (d < 40 || d > 110) continue;
-      sphere.center.set(mx, 1, mz);
-      if (this.frustum.intersectsSphere(sphere) && d < 80) continue;
-      cands.push([a, b]);
+      const len = Math.hypot(B.x - A.x, B.z - A.z);
+      const n = Math.max(1, Math.floor(len / 15));
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n;
+        if (len * t < 6 || len * (1 - t) < 6) continue;
+        const mx = A.x + (B.x - A.x) * t, mz = A.z + (B.z - A.z) * t;
+        const d = Math.hypot(mx - P.x, mz - P.z);
+        if (d < 40 || d > 110) continue;
+        sphere.center.set(mx, 1, mz);
+        if (this.frustum.intersectsSphere(sphere) && d < 80) continue;
+        cands.push([a, b, t]);
+      }
     }
     if (!cands.length) return false;
-    const [a0, b0] = cands[Math.floor(Math.random() * cands.length)];
-    const [a, b] = Math.random() < 0.5 ? [a0, b0] : [b0, a0];
+    const [a0, b0, t0] = cands[Math.floor(Math.random() * cands.length)];
+    const flip = Math.random() < 0.5;
+    const [a, b] = flip ? [b0, a0] : [a0, b0];
+    const t = flip ? 1 - t0 : t0;
     const type = this.randomType(this.seq);
     const A = nav.node(a), B = nav.node(b);
     // don't spawn on top of another vehicle
-    const t = 0.2 + Math.random() * 0.6;
     const x = A.x + (B.x - A.x) * t, z = A.z + (B.z - A.z) * t;
     if (this.vehicles.some((v) => Math.hypot(v.x - x, v.z - z) < 12)) return false;
     const v = this.make(type, x, z, Math.atan2(B.x - A.x, B.z - A.z), 'ambient');
@@ -615,7 +627,11 @@ export class Traffic {
     const ambient = this.vehicles.filter((v) => v.mode === 'ambient');
     const target = this.target(ctx.minutes);
     this.spawnT -= dt;
-    if (ambient.length < target && this.spawnT <= 0) { this.spawnT = 0.25; this.spawnAmbient(ctx); }
+    if (ambient.length < target && this.spawnT <= 0) {
+      // fill quickly when well below target (after a teleport or at dawn), then trickle
+      this.spawnT = ambient.length < target * 0.6 ? 0 : 0.25;
+      for (let k = 0, made = 0; k < 6 && made < (this.spawnT ? 1 : 3); k++) if (this.spawnAmbient(ctx)) made++;
+    }
     const sphere = new THREE.Sphere(new THREE.Vector3(), 4);
     for (let i = this.vehicles.length - 1; i >= 0; i--) {
       const v = this.vehicles[i];

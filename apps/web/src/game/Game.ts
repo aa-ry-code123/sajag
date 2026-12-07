@@ -81,6 +81,8 @@ export class Game {
   private camHold = false;
   private camInit = false;
   private camDistEff = CAM_DIST;
+  private camFocus = new THREE.Vector3();
+  private tmpV = new THREE.Vector3();
   private camPitchEff = CAM_PITCH;
   /** Establishing move after load: starts close behind the player and settles (seconds since 'ready'). */
   private introT = 0;
@@ -254,7 +256,7 @@ export class Game {
         transparent: true, depthTest: false, depthWrite: false,
         uniforms: { uStrength: { value: 0 } },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'uniform float uStrength; varying vec2 vUv; void main(){ vec2 d = (vUv - 0.5) * vec2(1.0, 0.85); float r = length(d) * 2.0; float a = smoothstep(0.55, 1.15, r) * uStrength; gl_FragColor = vec4(0.03, 0.02, 0.06, a); }',
+        fragmentShader: 'uniform float uStrength; varying vec2 vUv; void main(){ vec2 d = (vUv - 0.5) * vec2(1.0, 0.85); float r = length(d) * 2.0; float a = smoothstep(0.42, 1.12, r) * uStrength; gl_FragColor = vec4(0.03, 0.02, 0.06, a); }',
       }),
     );
     this.vignette.position.z = -0.2;
@@ -674,7 +676,8 @@ export class Game {
       this.player.root.rotation.set(0, p.yaw, 0);
       this.moving = false;
       if (p.locked) return;
-      this.camHold = false;
+      // just stepped out: keep the camera where it was (behind the auto, looking along the road) until the player moves
+      this.camHold = true;
     }
 
     // Input: keyboard (W/S along the facing, A/D turn) or the touch stick (direction relative to the camera).
@@ -979,7 +982,11 @@ export class Game {
       this.camDistEff += (wantDist - this.camDistEff) * (1 - Math.exp(-(wantDist < this.camDistEff ? 10 : 3) * dt));
       this.camPitchEff += (wantPitch - this.camPitchEff) * (1 - Math.exp(-6 * dt));
     }
-    const target = new THREE.Vector3(fx, fy, fz);
+    // the point the camera looks at glides (no jump when the view hands over from the auto to the player)
+    if (snap || !this.camInit) this.camFocus.set(fx, fy, fz);
+    else this.camFocus.lerp(this.tmpV.set(fx, fy, fz), 1 - Math.exp(-(ra ? 30 : 14) * dt));
+    fx = this.camFocus.x; fy = this.camFocus.y; fz = this.camFocus.z;
+    const target = this.camFocus;
     const cp = Math.cos(this.camPitchEff);
     this.camera.position.set(fx + Math.sin(this.camYaw) * cp * this.camDistEff, fy + Math.sin(this.camPitchEff) * this.camDistEff, fz + Math.cos(this.camYaw) * cp * this.camDistEff);
     if (this.camera.position.y < 0.4) this.camera.position.y = 0.4;
@@ -1132,7 +1139,7 @@ export class Game {
     if (this.clockRunning && this.inputEnabled && !this.rides.locked) this.advanceClock(dt * Game.MINUTES_PER_SECOND);
     this.applyDaylight();
     nightUniform.value = this.nightness();
-    const vs = this.energy < 0.3 ? 0.35 + (0.3 - this.energy) / 0.3 * 0.5 : 0;
+    const vs = this.energy < 0.3 ? 0.5 + (0.3 - this.energy) / 0.3 * 0.4 : 0;
     const vm = this.vignette.material as THREE.ShaderMaterial;
     vm.uniforms.uStrength.value += (vs - vm.uniforms.uStrength.value) * Math.min(1, dt * 2);
     this.vignette.visible = vm.uniforms.uStrength.value > 0.01;
