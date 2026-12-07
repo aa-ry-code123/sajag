@@ -25,9 +25,14 @@ interface NpcActor {
   wait: number;
   facing: number;
   ambient?: boolean;
+  /** Seconds spent pushing against something without getting closer to the target. */
+  stuck?: number;
 }
 
 const PLAYER_RADIUS = 0.32;
+const NPC_RADIUS = 0.3;
+/** Free space kept around an NPC's standing spot, so arms and bodies don't sink into tables. */
+const NPC_CLEARANCE = 0.55;
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** 2D segment vs. axis-aligned box (slab test); stops short of the far end so the wall the player leans on stays solid. */
@@ -192,7 +197,7 @@ export class Game {
     spots.forEach(([x, z], i) => {
       const girl = i % 2 === 0;
       const h = new Humanoid({ skin: skins[i % 4], hair: '#1b1512', hairStyle: girl ? (i % 4 ? 'long' : 'bun') : (i % 3 ? 'short' : 'curly'), top: '#f4f6fb', bottom: '#1f2c55', height: 0.84 + (i % 3) * 0.03, extras: i % 3 === 0 ? ['tie', 'idcard', 'bag'] : ['tie', 'idcard'] });
-      const p = new THREE.Vector3(x, 0, z);
+      const p = this.clearSpot(new THREE.Vector3(x, 0, z), NPC_CLEARANCE);
       h.root.position.copy(p);
       this.scene.add(h.root);
       this.npcs.push({ id: 'student_' + i, name: 'Student', actor: h, home: p.clone(), target: p.clone(), wait: Math.random() * 4, facing: Math.random() * 6, ambient: true });
@@ -211,6 +216,7 @@ export class Game {
       list.forEach((n, i) => {
         const off = (i - (list.length - 1) / 2) * 1.7;
         n.home.x += off;
+        this.clearSpot(n.home, NPC_CLEARANCE);
         n.actor.setLabelLift(list.length > 1 && i % 2 ? 0.34 : 0);
         n.target.copy(n.home);
         n.actor.root.position.copy(n.home);
@@ -392,6 +398,46 @@ export class Game {
     }
   }
 
+  /** True when a body of radius r at (x, z) would overlap any solid object. */
+  private blockedAt(x: number, z: number, r: number) {
+    for (const b of this.world.kit.colliders) {
+      const cx = THREE.MathUtils.clamp(x, b.minX, b.maxX), cz = THREE.MathUtils.clamp(z, b.minZ, b.maxZ);
+      if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return true;
+    }
+    return false;
+  }
+
+  /** True when a body of radius r can walk in a straight line from a to b. */
+  private pathClear(ax: number, az: number, bx: number, bz: number, r: number) {
+    const len = Math.hypot(bx - ax, bz - az);
+    const steps = Math.max(1, Math.ceil(len / 0.2));
+    for (let i = 1; i <= steps; i++) if (this.blockedAt(ax + ((bx - ax) * i) / steps, az + ((bz - az) * i) / steps, r)) return false;
+    return true;
+  }
+
+  /** Moves v to the nearest spot (within 3 m) where a body of radius r stands clear of furniture and walls. */
+  private clearSpot(v: THREE.Vector3, r: number) {
+    if (!this.blockedAt(v.x, v.z, r)) return v;
+    for (let d = 0.2; d <= 3; d += 0.2) {
+      for (let a = 0; a < Math.PI * 2; a += Math.PI / 12) {
+        const x = v.x + Math.cos(a) * d, z = v.z + Math.sin(a) * d;
+        if (!this.blockedAt(x, z, r)) { v.x = x; v.z = z; return v; } // nearest first, so it stays in the same room
+      }
+    }
+    return v;
+  }
+
+  /** Next wander target: open floor near home that the NPC can reach in a straight line, else home, else stay. */
+  private pickTarget(n: NpcActor) {
+    const p = n.actor.root.position;
+    const r = n.ambient ? 4 : 1.4;
+    for (let i = 0; i < 12; i++) {
+      const x = n.home.x + (Math.random() - 0.5) * r * 2, z = n.home.z + (Math.random() - 0.5) * r * 2;
+      if (!this.blockedAt(x, z, NPC_CLEARANCE) && this.pathClear(p.x, p.z, x, z, NPC_RADIUS + 0.05)) { n.target.set(x, 0, z); return; }
+    }
+    if (this.pathClear(p.x, p.z, n.home.x, n.home.z, NPC_RADIUS)) n.target.copy(n.home); else n.target.copy(p);
+  }
+
   private updatePlayer(dt: number) {
     let ix = 0, iz = 0;
     if (this.inputEnabled) {
@@ -475,15 +521,18 @@ export class Game {
         const dist = d.length();
         if (dist < 0.2 || distPlayer < 1.6) {
           n.wait = 2 + Math.random() * 5;
-          const r = n.ambient ? 4 : 1.4;
-          n.target.set(n.home.x + (Math.random() - 0.5) * r * 2, 0, n.home.z + (Math.random() - 0.5) * r * 2);
           // if the NPC has been moved to a new location far away, walk there directly (teleport if very far)
-          if (p.distanceTo(n.home) > 25) { p.copy(n.home); n.target.copy(n.home); }
+          if (p.distanceTo(n.home) > 25) { p.copy(n.home); n.target.copy(n.home); } else this.pickTarget(n);
         } else {
           const sp = n.ambient ? 1.1 : 1.3;
           d.normalize();
+          const before = dist;
           p.addScaledVector(d, sp * dt);
-          this.collide(p, 0.3, this.world.kit.colliders);
+          this.collide(p, NPC_RADIUS, this.world.kit.colliders);
+          // Blocked (a wall, furniture, a closed door): stop and choose somewhere else instead of walking on the spot.
+          const gained = before - Math.hypot(n.target.x - p.x, n.target.z - p.z);
+          n.stuck = gained < sp * dt * 0.5 ? (n.stuck ?? 0) + dt : 0;
+          if (n.stuck > 0.35) { n.stuck = 0; n.target.copy(p); n.wait = 0.8 + Math.random() * 1.5; }
           const want = Math.atan2(d.x, d.z);
           let dd = want - n.facing; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
           n.facing += dd * Math.min(1, dt * 6);
@@ -530,10 +579,15 @@ export class Game {
       if (this.pos.x > b.minX && this.pos.x < b.maxX && this.pos.z > b.minZ && this.pos.z < b.maxZ) { z = zz.zone; break; }
     }
     if (z !== this.zone) { this.zone = z; this.opts.onEvent({ type: 'zone', zone: z }); }
+    // A roof hides while the player is under it, and also while it sits between the camera and the player
+    // (just outside a door the camera is still above the house and the roof would fill the screen).
+    const target = new THREE.Vector3(this.pos.x, this.pos.y + 1.2, this.pos.z);
     for (const r of this.world.roofs) {
       const f = r.userData.footprint as AABB;
       const inside = this.pos.x > f.minX - 0.3 && this.pos.x < f.maxX + 0.3 && this.pos.z > f.minZ - 0.3 && this.pos.z < f.maxZ + 0.3;
-      r.visible = !inside;
+      let box = r.userData.bounds as THREE.Box3 | undefined;
+      if (!box) { const v = r.visible; r.visible = true; box = r.userData.bounds = new THREE.Box3().setFromObject(r).expandByScalar(0.2); r.visible = v; }
+      r.visible = !inside && !segmentHitsBox3D(this.camera.position, target, box);
     }
   }
 
@@ -633,4 +687,18 @@ export class Game {
       if (m.isMesh) { m.geometry.dispose(); }
     });
   }
+}
+
+/** True when the straight segment from a to b passes through box. */
+function segmentHitsBox3D(a: THREE.Vector3, b: THREE.Vector3, box: THREE.Box3) {
+  let t0 = 0, t1 = 1;
+  for (const k of ['x', 'y', 'z'] as const) {
+    const d = b[k] - a[k];
+    if (Math.abs(d) < 1e-9) { if (a[k] < box.min[k] || a[k] > box.max[k]) return false; continue; }
+    let lo = (box.min[k] - a[k]) / d, hi = (box.max[k] - a[k]) / d;
+    if (lo > hi) [lo, hi] = [hi, lo];
+    t0 = Math.max(t0, lo); t1 = Math.min(t1, hi);
+    if (t0 > t1) return false;
+  }
+  return true;
 }

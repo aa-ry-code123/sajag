@@ -110,9 +110,12 @@ export function buildWorld(quality: 'low' | 'medium' | 'high', opts: { captureMo
   k.wall(11, -8, 11, 8, H, W.homeWall);
   // inner walls
   k.wall(-11, -2, 11, -2, H, W.homeWall, [{ at: 3.5, w: 1.2 }, { at: 10.5, w: 1.2 }, { at: 16.5, w: 1.2 }, { at: 20.5, w: 1.1 }]);
-  k.wall(-11, 0, 11, 0, H, W.homeWall, [{ at: 3.5, w: 1.3 }, { at: 11.5, w: 2.6 }, { at: 19, w: 1.3 }]);
+  // hall doors: study (x -7.5) and living room (x -2.5); the kitchen opens off the living room, so the
+  // TV wall and the kitchen counter stand against solid wall instead of across a doorway
+  k.wall(-11, 0, 11, 0, H, W.homeWall, [{ at: 3.5, w: 1.3 }, { at: 8.5, w: 1.4 }]);
   for (const x of [-4, 3, 8]) k.wall(x, -8, x, -2, H, W.homeWall);
-  for (const x of [-4, 5]) k.wall(x, 0, x, 8, H, W.homeWall);
+  k.wall(-4, 0, -4, 8, H, W.homeWall);
+  k.wall(5, 0, 5, 8, H, W.homeWall, [{ at: 4, w: 1.4 }]); // living room ↔ kitchen
   // decorative windows on the outside + accent band
   const frameW = k.mat('#fbf6ea'), shutter = k.mat('#2f8f83');
   for (const [x, w, sh] of [[-8, 1.8, true], [-1.3, 1.6, false], [8, 1.8, true]] as const) {
@@ -156,16 +159,16 @@ export function buildWorld(quality: 'low' | 'medium' | 'high', opts: { captureMo
 
   // Living room (x -4..5, z 0..8)
   rug(-1.5, 2.2, 3.4, 6.6, '#9b2d3a', '#e0a458');
-  sofa(0.5, 6.9, 0, W.fabricTeal, 3.2);
+  sofa(2.9, 6.9, 0, W.fabricTeal, 3.2); // beside the front door, not in front of it
   sofa(-3.1, 4, Math.PI / 2, W.fabricTeal, 2);
-  P.coffeeTable(0.5, 4.2);
+  P.coffeeTable(2.2, 4.6);
   // TV unit
   P.tvUnit(0.5, 0.425);
   objects.push({ id: 'tv', x: 0.5, z: 1.6, radius: 1.6, label: 'TV', zone: 'home' });
   // router on a small shelf
   P.router(4.1, 0.45);
   objects.push({ id: 'router', x: 4.1, z: 1.2, radius: 1.2, label: 'Wi-Fi router', zone: 'home' });
-  plant(4.4, 7.4); plant(-3.5, 7.4);
+  plant(-1.7, 7.4); plant(-3.5, 7.4);
   // jhula (swing)
   P.jhula(3.6, 2.35);
   // Kitchen (x 5..11, z 0..8)
@@ -451,9 +454,9 @@ export function buildWorld(quality: 'low' | 'medium' | 'high', opts: { captureMo
   // ---------- Locations ----------
   const L = (id: string, name: string, x: number, z: number, zone: Zone): [string, Location] => [id, { id, name, x, z, zone }];
   const locations: Record<string, Location> = Object.fromEntries([
-    L('living', 'Living room', 0.5, 4.5, 'home'), L('kitchen', 'Kitchen', 8, 2.2, 'home'), L('study', 'Study', -7.5, 4, 'home'),
+    L('living', 'Living room', 0.5, 4.5, 'home'), L('kitchen', 'Kitchen', 9.5, 1.8, 'home'), L('study', 'Study', -7.5, 4, 'home'),
     L('bedroom', 'Your bedroom', -7.5, -4.5, 'home'), L('didi_room', "Priya Didi's room", -0.5, -4.6, 'home'), L('dadaji_room', "Dadaji's room", 5.5, -4.6, 'home'),
-    L('reception', 'Reception', 0, 27.4, 'school'), L('computer_lab', 'Computer lab', -29, 30.4, 'school'), L('library', 'Library', -15, 27.2, 'school'),
+    L('reception', 'Reception', 0, 27.4, 'school'), L('computer_lab', 'Computer lab', -29, 33.2, 'school'), L('library', 'Library', -15, 27.2, 'school'),
     L('teachers_room', "Teachers' room", 15, 25.6, 'school'), L('science_lab', 'Science lab', 29, 28.2, 'school'), L('classroom_a', 'Classroom 8 A', -29, 42.5, 'school'),
     L('classroom_b', 'Classroom 8 B', -15, 42.5, 'school'), L('corridor', 'Corridor', 0, 40, 'school'), L('cafeteria', 'Cafeteria', 31, 38.8, 'school'),
     L('auditorium', 'Auditorium', -31, 64, 'school'), L('garden', 'School garden', -24.5, 87, 'school'), L('playground', 'Playground', 17, 66, 'school'),
