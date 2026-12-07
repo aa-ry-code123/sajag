@@ -1145,6 +1145,11 @@ export class Game {
     this.vignette.visible = vm.uniforms.uStrength.value > 0.01;
     this.frames++;
     if (!this.readySent && this.frames >= 2) { this.readySent = true; this.opts.onEvent({ type: 'ready' }); }
+    // While an auto is on its way or waiting for the player, the beam marks the auto, not the destination.
+    const comingAuto = this.rides?.ride?.phase === 'coming' ? this.rides.auto : null;
+    if (comingAuto) { this.objectiveBeam.visible = true; this.objectiveBeam.position.set(comingAuto.x, 20, comingAuto.z); }
+    else if (this.objective) { this.objectiveBeam.visible = true; this.objectiveBeam.position.set(this.objective.x, 20, this.objective.z); }
+    else this.objectiveBeam.visible = false;
     if (this.objectiveBeam.visible) {
       const mat = this.objectiveBeam.material as THREE.MeshBasicMaterial;
       mat.opacity = 0.16 + Math.sin(this.t * 3) * 0.06;

@@ -471,7 +471,7 @@ export function buildWorld(quality: 'low' | 'medium' | 'high', opts: { captureMo
   objects.push({ id: 'library_shelf', x: -15, z: 25.6, radius: 1.5, label: 'Prahari notebook shelf', zone: 'school' });
   // Teachers' room (8..22, 24..32)
   P.staffTable(15, 28.2);
-  for (let i = 0; i < 4; i++) { chair(11.8 + i * 2, 26.4, 0, W.fabricBlue); chair(11.8 + i * 2, 30, Math.PI, W.fabricBlue); seatAt('teachers_room', 'class', 11.8 + i * 2, 26.4, Math.PI); seatAt('teachers_room', 'class', 11.8 + i * 2, 30, 0); }
+  for (let i = 0; i < 4; i++) { chair(11.8 + i * 2, 26.4, 0, W.fabricBlue); chair(11.8 + i * 2, 30, Math.PI, W.fabricBlue); seatAt('teachers_room', 'waiting', 11.8 + i * 2, 26.4, Math.PI); seatAt('teachers_room', 'waiting', 11.8 + i * 2, 30, 0); }
   P.almirah(21.45, 25.4);
   P.waterCooler(9, 31.55);
   // Science lab (22..36, 24..32)

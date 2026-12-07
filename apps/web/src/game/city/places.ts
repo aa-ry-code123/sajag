@@ -94,7 +94,7 @@ export function buildPlaces(c: Ctx) {
       k.colliders.push({ minX: -121.5, maxX: -112.5, minZ: z - 0.45, maxZ: z + 0.45, maxY: 0.9 });
     });
     const st = stoolProto('#2f6f8f');
-    for (const z of [98.2, 101.2]) for (let i = 0; i < 4; i++) { const x = -120.5 + i * 2.3; cells.instance('wstool', { geo: st, mat: plain }, x, 0, z - 0.85, 0); seat('papa_workshop', 'class', x, z - 0.85, 0, 0.47); }
+    for (const z of [98.2, 101.2]) for (let i = 0; i < 4; i++) { const x = -120.5 + i * 2.3; cells.instance('wstool', { geo: st, mat: plain }, x, 0, z - 0.85, 0); seat('papa_workshop', 'waiting', x, z - 0.85, 0, 0.47); }
     // Papa's office corner: desk, chair, safe, loupe and a lamp
     P.officeDesk(-114, 105.4, Math.PI, 'MANAGER · પ્રકાશ મહેતા');
     chairS('papa_workshop', 'waiting', -114, 106.6, 0, W.black);
@@ -214,7 +214,7 @@ export function buildPlaces(c: Ctx) {
     k.wall(122, -53, 136, -53, 4, off('#efe3cf'), [{ at: 6, w: 1.6 }]);
     k.wall(136, -62, 136, -44, 4, off('#efe3cf'), [{ at: 5, w: 1.6 }, { at: 13, w: 1.6 }]);
     // news room: desks with computers
-    for (const [x, z] of [[125, -58.8], [129, -58.8], [133, -58.8]]) { P.desk(x, z, Math.PI, c.wood, true); chairS('newspaper', 'class', x, z + 1.0, 0, W.black); k.box(x - 0.3, 0.78, z - 0.2, x + 0.3, 1.2, z - 0.16, W.screen); }
+    for (const [x, z] of [[125, -58.8], [129, -58.8], [133, -58.8]]) { P.desk(x, z, Math.PI, c.wood, true); chairS('newspaper', 'waiting', x, z + 1.0, 0, W.black); k.box(x - 0.3, 0.78, z - 0.2, x + 0.3, 1.2, z - 0.16, W.screen); }
     // editor's room (x 122..136, z -53..-44)
     P.officeDesk(129, -47.2, 0, 'EDITOR · તંત્રી');
     chairS('newspaper', 'waiting', 129, -46, Math.PI, W.black); chairS('newspaper', 'waiting', 128, -48.6, 0, W.fabricRed);
@@ -246,7 +246,7 @@ export function buildPlaces(c: Ctx) {
     k.wall(-30, -92, -18, -92, 3.4, off('#fbf3e4'), [{ at: 3, w: 1.2 }, { at: 9, w: 1.2 }]);
     P.sofa(-24, -87, Math.PI, W.fabricTeal, 2.4); seat('zoya_home', 'waiting', -24.5, -87.1, Math.PI, 0.45); seat('zoya_home', 'waiting', -23.5, -87.1, Math.PI, 0.45);
     P.coffeeTable(-24, -88.6); P.tvUnit(-24, -91.4);
-    P.desk(-19.2, -88.8, -Math.PI / 2, c.wood, true); chairS('zoya_home', 'class', -20.3, -88.8, Math.PI / 2, W.fabricPink);
+    P.desk(-19.2, -88.8, -Math.PI / 2, c.wood, true); chairS('zoya_home', 'waiting', -20.3, -88.8, Math.PI / 2, W.fabricPink);
     k.box(-19.4, 0.78, -89.1, -19.0, 0.8, -88.5, W.metal); k.box(-19.05, 0.8, -89.1, -19.0, 1.15, -88.5, W.screen);   // Zoya's laptop
     P.plant(-29.3, -86.7); P.plant(-18.7, -86.7);
     P.bed(-26.5, -96, W.fabricPink); P.wardrobe(-19.2, -97.3); P.bookshelf(-29.6, -95, Math.PI / 2, 2);
@@ -280,7 +280,7 @@ export function buildPlaces(c: Ctx) {
     k.wall(136, -92, 146, -92, 3.2, wallM, [{ at: 5, w: 1.2 }]);
     P.sofa(140, -87.2, Math.PI, W.fabricBlue, 2.4); seat('kabir_home', 'waiting', 139.5, -87.3, Math.PI, 0.45); seat('kabir_home', 'waiting', 140.5, -87.3, Math.PI, 0.45);
     P.tvUnit(140, -91.4); P.coffeeTable(140, -88.8);
-    P.desk(148.8, -89, -Math.PI / 2, c.wood, false); chairS('kabir_home', 'class', 147.7, -89, Math.PI / 2, W.black);
+    P.desk(148.8, -89, -Math.PI / 2, c.wood, false); chairS('kabir_home', 'waiting', 147.7, -89, Math.PI / 2, W.black);
     k.box(149.1, 0.78, -89.6, 149.5, 1.3, -88.4, W.screen); P.beanbag(146.5, -87);
     P.diningTable(147.5, -95.5); P.bed(139, -96.5, W.fabricTeal); P.fridge(149.4, -97.3);
     P.plant(136.6, -86.6);
