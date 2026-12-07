@@ -12,7 +12,7 @@ export const CHAPTERS: Chapter[] = [
     title: t('Welcome to the Cyber Prahari Club', 'साइबर प्रहरी क्लब में स्वागत', 'সাইবার প্রহরী ক্লাবে স্বাগতম', 'सायबर प्रहरी क्लबमध्ये स्वागत', 'సైబర్ ప్రహరి క్లబ్‌కు స్వాగతం', 'சைபர் பிரஹரி கிளப்புக்கு வரவேற்பு'),
     summary: 'Learn what personal information is and why it is valuable.',
     intro: [
-      { speaker: 'meera', text: 'Welcome to the computer lab! I am Ms. Meera, and this is the home of the Cyber Prahari Club.' },
+      { speaker: 'meera', text: 'Welcome to the computer lab! I am Vishal Sir, your computer teacher, and this lab is the home of the Cyber Prahari Club.' },
       { speaker: 'meera', text: 'Someone calling themselves "Chhalia" has been sending tricky messages all over town. We need sharp new guards.' },
       { speaker: 'meera', text: 'Lesson one: your personal information is like the keys to your house. Let\'s sort which details are fine to share and which are keys.' },
     ],
@@ -54,8 +54,8 @@ export const CHAPTERS: Chapter[] = [
         { id: 'e3', kind: 'email', from: '[[g1|Netflix Support <billing@netfIix-account.co>]]', subject: 'Your membership is on hold', body: 'We couldn\'t process your last payment. [[g2|Update your card details within 24 hours]] or your account will be [[g3|permanently deleted]]. [[g4|Click here: bit.ly/nf-upd8]]', answer: 1,
           flags: [{ id: 'g1', explain: 'Look closely: "netfIix" uses a capital I instead of an l, on a strange domain.' }, { id: 'g2', explain: 'Short deadlines are designed to make you panic.' }, { id: 'g3', explain: 'Threats of losing something push you to act without thinking.' }, { id: 'g4', explain: 'A link shortener hides where the link really goes.' }],
           explain: 'A lookalike sender, a threat and a hidden link. Open the app yourself instead of clicking.', skill: 'phishing', difficulty: 2 },
-        { id: 'e4', kind: 'email', from: '[[h1|Ms. Meera Iyer <meera.iyer.school@outlook.com>]]', subject: 'Quick favour', body: 'Hi, I\'m in a meeting and can\'t talk. [[h2|Can you send me the club members\' phone numbers]]? [[h3|It\'s urgent, reply fast]]. Don\'t mention it to others.', answer: 1,
-          flags: [{ id: 'h1', explain: 'Ms. Meera uses her school address, not a personal Outlook one.' }, { id: 'h2', explain: 'Asking for others\' private data is a big red flag.' }, { id: 'h3', explain: 'Urgency plus "can\'t talk" stops you from checking.' }],
+        { id: 'e4', kind: 'email', from: '[[h1|Vishal Sir <vishal.mehta.school@outlook.com>]]', subject: 'Quick favour', body: 'Hi, I\'m in a meeting and can\'t talk. [[h2|Can you send me the club members\' phone numbers]]? [[h3|It\'s urgent, reply fast]]. Don\'t mention it to others.', answer: 1,
+          flags: [{ id: 'h1', explain: 'Vishal Sir uses his school address, not a personal Outlook one.' }, { id: 'h2', explain: 'Asking for others\' private data is a big red flag.' }, { id: 'h3', explain: 'Urgency plus "can\'t talk" stops you from checking.' }],
           explain: 'Someone is impersonating a teacher. Check by asking the real person directly, in person.', skill: 'phishing', difficulty: 2 },
         { id: 'e5', kind: 'email', from: 'DigiLocker <noreply@digilocker.gov.in>', subject: 'Your document has been issued', body: 'Your Class 8 marksheet has been issued to your DigiLocker. Log in through the official app or by typing digilocker.gov.in in your browser to view it.', answer: 0,
           flags: [], explain: 'Official .gov.in domain, no link to click, and it tells you to open the official app yourself.', skill: 'phishing', difficulty: 3 },
@@ -170,7 +170,7 @@ export const CHAPTERS: Chapter[] = [
     summary: 'Kabir found "free" downloads. Which are safe?',
     intro: [
       { speaker: 'kabir', text: 'Bro! I found unlimited-diamond mods, a free premium music app AND a cracked photo editor. All free!' },
-      { speaker: 'kabir', text: 'Help me pick which ones to install on the lab computer before Ms. Meera comes back.' },
+      { speaker: 'kabir', text: 'Help me pick which ones to install on the lab computer before Vishal Sir comes back.' },
     ],
     stages: [{
       engine: 'classify', prompt: 'Inspect each download. Install or avoid?', verdicts: ['Install', 'Avoid'],
@@ -195,7 +195,7 @@ export const CHAPTERS: Chapter[] = [
     takeaways: ['Only install from official app stores', 'Never disable antivirus for a download', 'Check if permissions make sense', 'Websites can\'t scan your device'],
   },
   {
-    id: 'c07', number: 7, skill: 'privacy', npc: 'zoya', location: 'classroom_a',
+    id: 'c07', number: 7, skill: 'privacy', npc: 'zoya', location: 'class_7b',
     title: t('Lock Your Profile', 'अपनी प्रोफ़ाइल लॉक करो', 'প্রোফাইল লক করো', 'तुमचे प्रोफाइल लॉक करा', 'మీ ప్రొఫైల్ లాక్ చేయండి', 'உங்கள் சுயவிவரத்தைப் பூட்டுங்கள்'),
     summary: 'Set up Zoya\'s new art profile safely.',
     intro: [
@@ -306,9 +306,9 @@ export const CHAPTERS: Chapter[] = [
       { speaker: 'principal', text: 'Chhalia is impersonating me. Let\'s see how you would handle the message if it came to you.' },
     ],
     stages: [{
-      engine: 'chat', prompt: 'A new WhatsApp message arrives.', contact: { name: 'Principal V. Rao 🏫', status: 'online', color: '#5b8cff' }, skill: 'social_engineering', difficulty: 2, start: 'a',
+      engine: 'chat', prompt: 'A new WhatsApp message arrives.', contact: { name: 'Principal Veena K. 🏫', status: 'online', color: '#5b8cff' }, skill: 'social_engineering', difficulty: 2, start: 'a',
       nodes: {
-        a: { from: 'them', text: 'Hello beta, this is Principal Rao. This is my new number. Are you free? Need a small urgent help.',
+        a: { from: 'them', text: 'Hello beta, this is your Principal, Veena Kulkarni. This is my new number. Are you free? Need a small urgent help.',
           options: [
             { text: '"Hello sir, I\'ll come to your office to check."', next: 'b2', quality: 1, feedback: 'Verifying in person through a channel you already trust is the best defence.' },
             { text: '"Yes sir! What do you need?"', next: 'b1', quality: 0.4, feedback: 'Polite, but "new number" + "urgent" should already make you careful.' },
@@ -324,9 +324,9 @@ export const CHAPTERS: Chapter[] = [
             { text: 'Flattery and "don\'t check" = scam. Block and report to the real principal.', next: 'c3', quality: 1, feedback: 'You spotted flattery and the refusal to be verified. Excellent.' },
             { text: '"Okay sir, what is it?"', next: 'b1', quality: 0.2, feedback: 'Scammers flatter to lower your guard.' },
           ] },
-        c1: { from: 'narrator', text: 'The "principal" stops replying once the codes are sent. ₹5000 gone. The real Principal Rao never sent any message.', end: true },
+        c1: { from: 'narrator', text: 'The "principal" stops replying once the codes are sent. ₹5000 gone. The real Veena Ma\'am never sent any message.', end: true },
         c2: { from: 'them', text: 'No need to call!! Just do it fast.', next: 'c3' },
-        c3: { from: 'narrator', text: 'You report the number. Mr. Rao sends a school-wide notice: "I will never ask anyone for money or gift cards on WhatsApp."', end: true },
+        c3: { from: 'narrator', text: 'You report the number. Veena Ma\'am sends a school-wide notice: "I will never ask anyone for money or gift cards on WhatsApp."', end: true },
       },
     }],
     outro: [
@@ -491,10 +491,13 @@ export const CHAPTERS: Chapter[] = [
     takeaways: ['A UPI PIN is only ever for paying', 'Check the payee name before paying', 'Trust your bank app, not SMS', 'Never install screen-sharing apps for "support"'],
   },
   {
-    id: 'c16', number: 16, skill: 'fraud', npc: 'ananya', location: 'cafeteria',
+    id: 'c16', number: 16, skill: 'fraud', npc: 'divyesh', location: 'maths_room',
     title: t('Too Good to Be True', 'सच होने के लिए बहुत अच्छा', 'এত ভালো যে সত্যি নয়', 'खरं वाटण्याइतकं चांगलं नाही', 'నమ్మలేనంత మంచిది', 'நம்ப முடியாத அளவு நல்லது'),
     summary: 'Sort real deals from fake shopping offers.',
-    intro: [{ speaker: 'ananya', text: 'Diwali sale season! I have ₹2000 saved. These ads on my feed look amazing. Which ones should I trust?' }],
+    intro: [
+      { speaker: 'divyesh', text: 'Maths period! Ananya has ₹2,000 of Diwali savings and a feed full of "deals". Today we calculate which ones are possible.' },
+      { speaker: 'divyesh', text: 'An iPhone at ₹4,999 is a 95% discount. If a deal needs impossible maths, it is not a deal. It is bait.' },
+    ],
     stages: [{
       engine: 'classify', prompt: 'Review the ads in Ananya\'s feed.', verdicts: ['Looks genuine', 'Scam'],
       items: [
@@ -542,11 +545,11 @@ export const CHAPTERS: Chapter[] = [
     takeaways: ['Deepfakes can copy faces and voices', 'Look for lip-sync, edge and text glitches', 'Verify by calling back on a known number', 'Agree on a family code word'],
   },
   {
-    id: 'c18', number: 18, skill: 'ai', npc: 'zoya', location: 'classroom_a',
+    id: 'c18', number: 18, skill: 'ai', npc: 'zoya', location: 'class_7b',
     title: t('AI: Helper, Not Cheater', 'एआई: सहायक, नक़लची नहीं', 'এআই: সহায়ক, প্রতারক নয়', 'एआय: मदतनीस, कॉपी नव्हे', 'AI: సహాయకుడు, మోసగాడు కాదు', 'AI: உதவியாளர், ஏமாற்றுக்காரர் அல்ல'),
     summary: 'Use AI tools honestly and safely.',
     intro: [
-      { speaker: 'zoya', text: 'I love AI tools! But Ms. Meera says some ways of using them are fine and some are not. Where\'s the line?' },
+      { speaker: 'zoya', text: 'I love AI tools! But Vishal Sir says some ways of using them are fine and some are not. Where\'s the line?' },
     ],
     stages: [{
       engine: 'dilemma', prompt: 'Help Zoya use AI responsibly.',
@@ -729,7 +732,7 @@ export const CHAPTERS: Chapter[] = [
       items: [
         { id: 'z1', kind: 'sms', from: '[[za|+91 9XXXX 77001]]', body: 'Annual Day lucky draw! [[zb|You won a laptop]]. [[zc|Share the OTP we sent]] to confirm delivery.', answer: 1, flags: [{ id: 'za', explain: 'Unknown number.' }, { id: 'zb', explain: 'Prize you didn\'t enter.' }, { id: 'zc', explain: 'OTP request: always a scam.' }], explain: 'Prize + OTP request.', skill: 'passwords', difficulty: 1 },
         { id: 'z2', kind: 'link', from: 'QR code on Annual Day poster', body: 'Scan for photos: https://[[zd|srv-annualday-photos.login-verify.site]]', answer: 1, flags: [{ id: 'zd', explain: 'Real domain: login-verify.site.' }], explain: 'QR codes can hide phishing links. Check the domain after scanning.', skill: 'phishing', difficulty: 2 },
-        { id: 'z3', kind: 'post', from: 'Ms. Meera, in person on stage', body: 'Photos of Annual Day will be on the school website shriramvidyalaya.edu.in/gallery next week.', answer: 0, flags: [], explain: 'Said in person, official domain.', skill: 'phishing', difficulty: 1 },
+        { id: 'z3', kind: 'post', from: 'Vishal Sir, in person on stage', body: 'Photos of Annual Day will be on the school website shriramvidyalaya.edu.in/gallery next week.', answer: 0, flags: [], explain: 'Said in person, official domain.', skill: 'phishing', difficulty: 1 },
         { id: 'z4', kind: 'chat', from: '[[ze|"Kabir" (new account)]]', body: 'bro my account got hacked this is my new one. [[zf|send me ₹500 on UPI urgently]], [[zg|will return tmrw, don\'t call I can\'t talk]]', answer: 1, flags: [{ id: 'ze', explain: 'New account claiming to be a friend.' }, { id: 'zf', explain: 'Urgent money request.' }, { id: 'zg', explain: 'Refuses to be verified.' }], explain: 'Impersonation. Check with the real Kabir face to face.', skill: 'social_engineering', difficulty: 2 },
         { id: 'z5', kind: 'headline', from: '[[zh|Forwarded many times]]', body: '[[zi|BREAKING: School to be closed for one month]] due to virus, [[zj|says unnamed official]].', answer: 1, flags: [{ id: 'zh', explain: 'Chain message.' }, { id: 'zi', explain: 'Alarming headline.' }, { id: 'zj', explain: 'No named source.' }], explain: 'Check the school\'s official channels.', skill: 'misinformation', difficulty: 2 },
         { id: 'z6', kind: 'app', from: 'Play Store', body: '"Annual Day AR Filter" by [[zk|unknown developer]], 50 downloads, requests [[zl|SMS and Contacts]].', answer: 1, flags: [{ id: 'zk', explain: 'Unknown developer, tiny download count.' }, { id: 'zl', explain: 'A camera filter doesn\'t need SMS or contacts.' }], explain: 'Even official stores can host bad apps. Check permissions and developer.', skill: 'malware', difficulty: 3 },

@@ -117,12 +117,25 @@ export class Game {
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 bottom; varying vec3 vP; void main(){ float h = vP.y; vec3 c = h > 0.08 ? mix(mid, top, smoothstep(0.08, 0.6, h)) : mix(bottom, mid, smoothstep(-0.05, 0.08, h)); gl_FragColor = vec4(c,1.0); }',
     });
-    this.scene.add(new THREE.Mesh(skyGeo, skyMat));
-    // A soft sun disc and drifting clouds
-    const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(30, 32), new THREE.MeshBasicMaterial({ color: '#fff3cf', fog: false }));
-    sunDisc.position.set(-300, 260, -480); sunDisc.lookAt(0, 0, 0);
-    this.scene.add(sunDisc);
+    this.sky = new THREE.Mesh(skyGeo, skyMat);
+    this.skyMat = skyMat;
+    this.scene.add(this.sky);
+    // Sun and moon discs travel across the sky with the game clock; stars come out at night.
+    this.sunDisc = new THREE.Mesh(new THREE.CircleGeometry(30, 32), new THREE.MeshBasicMaterial({ color: '#fff3cf', fog: false, transparent: true }));
+    this.moonDisc = new THREE.Mesh(new THREE.CircleGeometry(16, 32), new THREE.MeshBasicMaterial({ color: '#e9eefc', fog: false, transparent: true }));
+    this.scene.add(this.sunDisc, this.moonDisc);
+    const starPos = new Float32Array(900 * 3);
+    for (let i = 0; i < 900; i++) {
+      const u = Math.random(), v = Math.random() * 0.9 + 0.08;
+      const a = u * Math.PI * 2, y = v, r = Math.sqrt(1 - y * y);
+      starPos.set([Math.cos(a) * r * 700, y * 700, Math.sin(a) * r * 700], i * 3);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    this.stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#ffffff', size: 2.2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0, depthWrite: false }));
+    this.scene.add(this.stars);
     const cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.35 });
+    this.cloudMat = cloudMat;
     const clouds = new THREE.Group();
     for (let i = 0; i < 18; i++) {
       const c = new THREE.Group();
@@ -140,7 +153,7 @@ export class Game {
     this.clouds = clouds;
 
     this.scene.fog = new THREE.Fog('#cfe3ef', 90, q === 'low' ? 220 : 380);
-    this.scene.add(new THREE.HemisphereLight('#cfe8ff', '#6b5a3a', 1.15));
+    this.scene.add(this.hemi);
     this.sun.position.set(-40, 70, -30);
     this.sun.castShadow = q !== 'low';
     const sz = q === 'high' ? 4096 : 2048;
@@ -150,9 +163,8 @@ export class Game {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
     this.scene.add(this.sun, this.sun.target);
-    const fill = new THREE.DirectionalLight('#ffd7b0', 0.45);
-    fill.position.set(50, 30, 60);
-    this.scene.add(fill);
+    this.fill.position.set(50, 30, 60);
+    this.scene.add(this.fill);
 
     this.world = buildWorld(q);
     this.scene.add(this.world.kit.root);
@@ -177,7 +189,7 @@ export class Game {
     for (const n of NPCS) {
       const h = new Humanoid({ ...n.look, extras: NPC_EXTRAS[n.id] });
       h.setLabel(n.name.replace(/ \(.*\)/, ''));
-      const loc = this.world.locations[n.location];
+      const loc = this.world.locations[n.location] ?? this.world.locations.reception;
       const p = new THREE.Vector3(loc.x, 0, loc.z);
       this.scene.add(h.root);
       h.root.position.copy(p);
@@ -192,6 +204,23 @@ export class Game {
     this.loop();
   }
   private clouds!: THREE.Group;
+  private cloudMat!: THREE.MeshStandardMaterial;
+  private sky!: THREE.Mesh;
+  private skyMat!: THREE.ShaderMaterial;
+  private sunDisc!: THREE.Mesh;
+  private moonDisc!: THREE.Mesh;
+  private stars!: THREE.Points;
+  private hemi = new THREE.HemisphereLight('#cfe8ff', '#6b5a3a', 1.15);
+  private fill = new THREE.DirectionalLight('#ffd7b0', 0.45);
+  /** Game clock: day number and minutes since midnight. Runs only while the player is free to move. */
+  private gameDay = 1;
+  private gameMinutes = 7 * 60 + 30;
+  private clockRunning = true;
+  private lastLit = -1;
+  /** Under a roof: at night the room lights are on, so interiors stay readable. */
+  private indoors = false;
+  /** Game minutes that pass per real second. 0.5 makes one day last 48 real minutes. */
+  static readonly MINUTES_PER_SECOND = 0.5;
 
   /** Students who make the school feel alive. */
   private spawnAmbientStudents() {
@@ -585,13 +614,16 @@ export class Game {
     // A roof hides while the player is under it, and also while it sits between the camera and the player
     // (just outside a door the camera is still above the house and the roof would fill the screen).
     const target = new THREE.Vector3(this.pos.x, this.pos.y + 1.2, this.pos.z);
+    let indoors = false;
     for (const r of this.world.roofs) {
       const f = r.userData.footprint as AABB;
       const inside = this.pos.x > f.minX - 0.3 && this.pos.x < f.maxX + 0.3 && this.pos.z > f.minZ - 0.3 && this.pos.z < f.maxZ + 0.3;
       let box = r.userData.bounds as THREE.Box3 | undefined;
       if (!box) { const v = r.visible; r.visible = true; box = r.userData.bounds = new THREE.Box3().setFromObject(r).expandByScalar(0.2); r.visible = v; }
       r.visible = !inside && !segmentHitsBox3D(this.camera.position, target, box);
+      if (inside) indoors = true;
     }
+    if (indoors !== this.indoors) { this.indoors = indoors; this.lastLit = -1; }
   }
 
   private updateCamera(dt: number) {
@@ -642,6 +674,66 @@ export class Game {
     this.sun.target.position.set(this.pos.x, 0, this.pos.z);
   }
 
+  // ---------- Day and night ----------
+  getClock() { return { day: this.gameDay, minutes: Math.floor(this.gameMinutes) }; }
+  setClock(day: number, minutes: number) {
+    this.gameDay = Math.max(1, Math.floor(day));
+    this.gameMinutes = ((minutes % 1440) + 1440) % 1440;
+    this.lastLit = -1;
+  }
+  /** Moves time forward; crossing midnight starts the next day. */
+  advanceClock(minutes: number) {
+    this.gameMinutes += minutes;
+    while (this.gameMinutes >= 1440) { this.gameMinutes -= 1440; this.gameDay++; }
+  }
+  setClockRunning(on: boolean) { this.clockRunning = on; }
+  /** 0 at noon-bright daylight, 1 deep night. */
+  nightness() {
+    const el = Math.sin(((this.gameMinutes - 360) / 1440) * Math.PI * 2);
+    return 1 - THREE.MathUtils.smoothstep(el, -0.18, 0.22);
+  }
+
+  private applyDaylight() {
+    const m = this.gameMinutes;
+    if (Math.abs(m - this.lastLit) < 0.25) return;
+    this.lastLit = m;
+    const ang = ((m - 360) / 1440) * Math.PI * 2; // 0 at sunrise (6:00), PI/2 at noon, PI at sunset (18:00)
+    const el = Math.sin(ang);
+    const day = THREE.MathUtils.smoothstep(el, -0.18, 0.22);
+    const dusk = Math.max(0, 1 - Math.abs(el) / 0.3) * (1 - Math.abs(el) * 0.5);
+    const mix = (a: string, b: string, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), t);
+    const u = this.skyMat.uniforms;
+    (u.top.value as THREE.Color).copy(mix('#0a1430', '#3f8fd6', day));
+    (u.mid.value as THREE.Color).copy(mix('#1b2a4c', '#a9d4f0', day)).lerp(new THREE.Color('#f0a878'), dusk * 0.55);
+    (u.bottom.value as THREE.Color).copy(mix('#26324d', '#ffd9a8', day)).lerp(new THREE.Color('#ff8a4a'), dusk * 0.7);
+    const fog = this.scene.fog as THREE.Fog;
+    fog.color.copy(mix('#141d33', '#cfe3ef', day)).lerp(new THREE.Color('#e7a982'), dusk * 0.35);
+    const lamp = this.indoors ? 1 - day : 0; // warm room lights after dark
+    this.hemi.intensity = 0.32 + 0.83 * day + 0.75 * lamp;
+    this.hemi.color.copy(mix('#7184c9', '#cfe8ff', day)).lerp(new THREE.Color('#ffe2b8'), lamp * 0.8);
+    this.hemi.groundColor.copy(mix('#1d1a24', '#6b5a3a', day)).lerp(new THREE.Color('#8a6a48'), lamp * 0.6);
+    this.sun.intensity = 0.28 + 2.32 * day;
+    this.sun.color.copy(mix('#9fb4ff', '#fff1d6', day)).lerp(new THREE.Color('#ffae6b'), dusk * 0.6);
+    this.fill.intensity = 0.06 + 0.39 * day + 0.35 * lamp;
+    this.fill.color.copy(mix('#9fb4ff', '#ffd7b0', Math.max(day, lamp)));
+    this.cloudMat.emissiveIntensity = 0.03 + 0.32 * day;
+    this.cloudMat.color.copy(mix('#4a5675', '#ffffff', day)).lerp(new THREE.Color('#ffc29a'), dusk * 0.5);
+    this.renderer.toneMappingExposure = 0.95 + 0.1 * day;
+    // Sun and moon discs on opposite sides of a tilted arc.
+    const R = 520;
+    this.sunDisc.position.set(-Math.cos(ang) * R, Math.sin(ang) * R * 0.85 + 20, -R * 0.55);
+    this.sunDisc.lookAt(0, 0, 0);
+    (this.sunDisc.material as THREE.MeshBasicMaterial).color.copy(mix('#ff9a4a', '#fff3cf', Math.min(1, Math.max(0, el * 3))));
+    this.sunDisc.visible = el > -0.12;
+    this.moonDisc.position.set(Math.cos(ang) * R, -Math.sin(ang) * R * 0.85 + 20, -R * 0.55);
+    this.moonDisc.lookAt(0, 0, 0);
+    this.moonDisc.visible = el < 0.12;
+    (this.stars.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - day * 1.6);
+    this.stars.visible = day < 0.6;
+    const w = this.world as BuiltWorld & { night?: (f: number) => void };
+    w.night?.(1 - day);
+  }
+
   /** Lowers a wall to a knee-high stub, or hides it (lintels above doors, and decorations when asked). */
   private cutWall(m: THREE.Mesh, hide = false) {
     if (m.userData.cutY0 === undefined) {
@@ -670,6 +762,8 @@ export class Game {
     this.updateCamera(dt);
     for (const f of this.world.animated) f(this.t);
     this.clouds.rotation.y += dt * 0.004;
+    if (this.clockRunning && this.inputEnabled) this.advanceClock(dt * Game.MINUTES_PER_SECOND);
+    this.applyDaylight();
     if (this.objectiveBeam.visible) {
       const mat = this.objectiveBeam.material as THREE.MeshBasicMaterial;
       mat.opacity = 0.16 + Math.sin(this.t * 3) * 0.06;

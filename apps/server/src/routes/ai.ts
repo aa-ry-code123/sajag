@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import Anthropic from '@anthropic-ai/sdk';
-import { SKILL_META, SKILLS, type Api, type Lang, type Skill } from '@sajag/shared';
+import { NPCS, SKILL_META, SKILLS, type Api, type Lang, type Skill } from '@sajag/shared';
 import { config } from '../config';
 import { parse } from '../http';
 import { assertPlayer, requireSession } from '../auth';
@@ -129,7 +129,7 @@ aiRouter.post('/explain', async (req, res) => {
   await assertPlayer(req.accountId!, body.playerId);
   const meta = SKILL_META[body.skill as Skill];
   const text = await callClaude(
-    systemPrompt('11-13', body.language, 'Ms. Meera Iyer, the friendly computer teacher'),
+    systemPrompt('11-13', body.language, 'Vishal Sir, the friendly computer teacher'),
     [
       `Topic: ${meta ? meta.name.en : body.skill}.`,
       `Scenario: ${body.scenario}`,
@@ -144,10 +144,16 @@ aiRouter.post('/explain', async (req, res) => {
   res.json(out);
 });
 
+/** "Vishal Sir, Computer teacher (...)" from the shared cast, so the reply speaks as that character. */
+function persona(npcId: string) {
+  const n = NPCS.find((x) => x.id === npcId);
+  return n ? `${n.name}, ${n.role}. Personality: ${n.personality}` : 'a friendly teacher at Shri Ram Vidyalaya';
+}
+
 aiRouter.post('/ask', async (req, res) => {
   const body: Api.AskReq = parse(zAsk, req.body);
   await assertPlayer(req.accountId!, body.playerId);
-  const text = await callClaude(systemPrompt(body.ageBand, body.language, `a teacher named ${body.npc}`), body.question);
+  const text = await callClaude(systemPrompt(body.ageBand, body.language, persona(body.npc)), body.question);
   const out: Api.AskRes = text ? { text, source: 'ai' } : { text: templateAsk(body.question), source: 'template' };
   res.json(out);
 });

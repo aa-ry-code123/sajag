@@ -181,7 +181,7 @@ export interface Npc {
   id: string;
   name: string;
   role: string;
-  zone: 'home' | 'school' | 'datacenter';
+  zone: 'home' | 'school' | 'datacenter' | 'town';
   location: string;
   look: { skin: string; hair: string; hairStyle: 'short' | 'long' | 'bun' | 'curly' | 'bald'; top: string; bottom: string; height?: number };
   personality: string;

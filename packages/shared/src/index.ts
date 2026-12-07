@@ -10,3 +10,5 @@ export * from './content/chapters';
 export * from './content/home';
 export * from './content/npcs';
 export * from './content/saga';
+export * from './content/town';
+export * from './content/phone';

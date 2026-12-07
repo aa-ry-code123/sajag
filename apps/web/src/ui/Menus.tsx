@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CHAPTERS, HOME_MISSIONS, SAGA, LANGUAGES, LANGUAGE_NAMES, NPCS, fmt, loc, tr, type ChapterProgress, type Lang, type WorldState } from '@sajag/shared';
+import { CHAPTERS, HOME_MISSIONS, TOWN_MISSIONS, SAGA, LANGUAGES, LANGUAGE_NAMES, NPCS, fmt, loc, tr, type ChapterProgress, type Lang, type WorldState } from '@sajag/shared';
 import type { Game, Quality } from '../game/Game';
 import { chapterUnlocked } from '../state/story';
 import { store, useStore } from '../state/store';
@@ -49,7 +49,7 @@ export function MissionLog({ lang, progress, world, onClose, onTravel }: { lang:
                   <div style={{ flex: 1 }}>
                     <b>{loc(c.title, lang)}</b>
                     <div className="note">{c.summary} · {npc.name.replace(/ \(.*\)/, '')}</div>
-                    {!open && !p && <div className="note lock-why">{!world.flags.met_principal ? tr(world.flags.prologue ? 'meetPrincipalFirst' : 'talkMaaFirst', lang) : fmt(tr('finishChapterFirst', lang), { n: c.number - 1 })}</div>}
+                    {!open && !p && <div className="note lock-why">{!world.flags.met_principal ? tr(world.flags.prologue ? 'meetPrincipalFirst' : 'talkMaaFirst', lang) : !world.flags.met_class ? tr('meetClassFirst', lang) : fmt(tr('finishChapterFirst', lang), { n: c.number - 1 })}</div>}
                   </div>
                   <span className="stars-mini" aria-label={p?.status === 'completed' ? fmt(tr('starsOf', lang), { n: p.stars }) : tr(open ? 'available' : 'locked', lang)}>{p?.status === 'completed' ? '★'.repeat(p.stars) + '☆'.repeat(3 - p.stars) : open ? '' : '🔒'}</span>
                   {open && p?.status !== 'completed' && <button className="btn small" onClick={() => onTravel(c.location)}>{tr('travel', lang)}</button>}
@@ -57,9 +57,10 @@ export function MissionLog({ lang, progress, world, onClose, onTravel }: { lang:
               );
             })}
           </div>
-          <h4 style={{ fontSize: 20, marginTop: 20 }}>{tr('home', lang)}</h4>
+          {([['home', HOME_MISSIONS], ['town', TOWN_MISSIONS]] as const).map(([key, list]) => { const title = tr(key, lang); return (<div key={key}>
+          <h4 style={{ fontSize: 20, marginTop: 20 }}>{title}</h4>
           <div style={{ display: 'grid', gap: 8 }}>
-            {HOME_MISSIONS.map((m) => {
+            {list.map((m) => {
               const p = pr(m.id);
               const open = progress.some((x) => x.chapterId === m.unlockAfter && x.status === 'completed');
               const failed = m.failFlag && world.flags[m.failFlag];
@@ -75,13 +76,14 @@ export function MissionLog({ lang, progress, world, onClose, onTravel }: { lang:
               );
             })}
           </div>
+          </div>); })}
         </div>
       </div>
     </div>
   );
 }
 
-function CaseBoard({ lang, progress, solved }: { lang: Lang; progress: ChapterProgress[]; solved: boolean }) {
+export function CaseBoard({ lang, progress, solved }: { lang: Lang; progress: ChapterProgress[]; solved: boolean }) {
   const done = new Set(progress.filter((p) => p.status === 'completed').map((p) => p.chapterId));
   const clues = CHAPTERS.filter((c) => done.has(c.id) && SAGA[c.id]?.clue).map((c) => ({ n: c.number, ...SAGA[c.id].clue! }));
   return (

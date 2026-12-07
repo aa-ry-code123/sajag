@@ -20,10 +20,12 @@ export type Extra = 'glasses' | 'bindi' | 'dupatta' | 'earrings' | 'bangles' | '
 /** Each character's own details (glasses, bindi, turban, ...), drawn on the shared body. */
 export const NPC_EXTRAS: Record<string, Extra[]> = {
   maa: ['bindi', 'dupatta', 'bangles', 'earrings'], papa: ['mustache', 'watch'], didi: ['earrings', 'watch'],
-  dadaji: ['glasses', 'mustache', 'stick'], principal: ['glasses', 'mustache', 'tie', 'idcard'], deshmukh: ['mustache', 'idcard'],
-  meera: ['glasses', 'bindi', 'idcard', 'earrings'], arjun: ['glasses', 'labcoat', 'idcard'], fatima: ['glasses', 'dupatta', 'idcard'],
+  dadaji: ['glasses', 'mustache', 'stick'], principal: ['glasses', 'bindi', 'dupatta', 'earrings', 'idcard'], deshmukh: ['mustache', 'idcard'],
+  meera: ['glasses', 'mustache', 'idcard', 'watch'], arjun: ['bindi', 'earrings', 'labcoat', 'idcard'], divyesh: ['glasses', 'mustache', 'watch', 'idcard'], fatima: ['glasses', 'dupatta', 'idcard'],
   gurpreet: ['turban', 'beard', 'whistle'], lakshmi: ['bindi', 'earrings', 'idcard'], ramu: ['mustache', 'apron'],
   kabir: ['tie', 'idcard', 'bag'], ananya: ['tie', 'idcard', 'glasses'], rohan: ['tie', 'idcard', 'bag'], zoya: ['tie', 'idcard', 'watch'],
+  inspector: ['idcard', 'watch'], postmaster: ['glasses', 'mustache'], gupta: ['mustache', 'apron'], manager: ['glasses', 'earrings', 'idcard'],
+  salim: ['beard', 'watch'], pillai: ['mustache', 'idcard', 'whistle'],
   kavach: ['visor'],
 };
 

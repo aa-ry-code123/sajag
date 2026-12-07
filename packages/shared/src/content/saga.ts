@@ -16,6 +16,8 @@ import type { DialogueLine } from './types';
 
 export const CHHALIA = 'Chhalia (unknown number)';
 export const VIKRAM = 'Inspector Vikram (phone)';
+/** Lines from these speakers that arrive on the phone instead of in person (calls stay in person). */
+export const SAGA_IN_PERSON = new Set(['c10', 'c23']);
 export const SAGA_SPEAKERS: Record<string, string> = { [CHHALIA]: '#7a1f3d', [VIKRAM]: '#2b4c7e' };
 
 export interface Clue { title: string; text: string; /** Marks a clue that points at the culprit. */ key?: boolean }
@@ -25,8 +27,8 @@ export const SAGA: Record<string, CaseEntry> = {
   c01: {
     clue: { title: 'The sign-off', text: 'Every Chhalia message the seniors saved ends the same way: "Kindly do the needful 🙏".', key: true },
     after: [
-      { speaker: CHHALIA, text: 'Welcome to the club, little guard. I have been watching your school for a long time. Kindly do the needful 🙏' },
-      { speaker: 'meera', text: '...That came to the club phone the moment you joined. Write that sign-off down. Detectives collect patterns.' },
+      { speaker: 'meera', text: 'Careful. Chhalia watches who joins this club. If something strange reaches your phone tonight, don\'t answer it. Note the sign-off. Detectives collect patterns.' },
+      { speaker: CHHALIA, text: 'Welcome to the club, little detective. I have been watching your school for a long time. Kindly do the needful 🙏' },
     ],
   },
   c02: {
@@ -44,7 +46,7 @@ export const SAGA: Record<string, CaseEntry> = {
     ],
   },
   c04: {
-    clue: { title: 'He reads what we post', text: 'Chhalia tried to break into the club account with "Mittu2019", the name of Ms. Meera\'s parrot from an old public post.' },
+    clue: { title: 'He reads what we post', text: 'Chhalia tried to break into the club account with "Mittu2019", the name of Vishal Sir\'s parrot from an old public post.' },
     after: [
       { speaker: 'meera', text: 'Last night someone tried to log in to the club account. Fifty tries. Guess the password they tried most? "Mittu2019". My parrot. From a photo I posted years ago.' },
       { speaker: 'meera', text: 'Thank goodness our new passphrase is not on any photo. Chhalia studies us. Remember that.' },
@@ -131,9 +133,9 @@ export const SAGA: Record<string, CaseEntry> = {
     ],
   },
   c17: {
-    clue: { title: 'The voice clone', text: 'The deepfake of Principal Rao used his voice. Who had a long recording of him? The "inspector" who was on speaker phone in chapter 10.', key: true },
+    clue: { title: 'The voice clone', text: 'The deepfake of Principal Veena Ma\'am used her voice. Who had a long recording of her? The "inspector" who was on speaker phone in chapter 10.', key: true },
     after: [
-      { speaker: 'arjun', text: 'To clone a voice you need a clean recording, a few minutes long. Has anyone recorded Principal Rao talking on the phone recently?' },
+      { speaker: 'arjun', text: 'To clone a voice you need a clean recording, a few minutes long. Has anyone recorded Veena Ma\'am talking on the phone recently?' },
       { speaker: 'arjun', text: 'He was on speaker phone with that "Inspector Vikram" for ten minutes...' },
     ],
   },
@@ -191,8 +193,8 @@ export const SUSPECTS: Suspect[] = [
 export const REVEAL: DialogueLine[] = [
   { speaker: 'meera', text: 'Inspector Vikram. Say it with me: "Kindly do the needful 🙏". 2:47 AM. Numbers ending in 4417. vr-helpdesk, vr-login, vr-pay. Vicky_Pro. vikr.help.' },
   { speaker: 'principal', text: 'And I let him record my voice on speaker phone. He used it to make the deepfake.' },
-  { speaker: 'maa', text: 'The real Cyber Crime police traced the 1930 complaint this morning. There is no Inspector Vikram Rathore. "Vikram" was a fake name used by a man running a scam call centre.' },
-  { speaker: 'maa', text: 'He was arrested an hour ago. Your clues were in the complaint. Every single one.' },
+  { speaker: 'inspector', text: 'Cyber Cell here. Your 1930 complaint reached my desk last night. There is no Inspector Vikram Rathore. "Vikram" was a fake name used by a man running a scam call centre.' },
+  { speaker: 'inspector', text: 'He was arrested an hour ago, with the SIM cards ending in 4417. Your Case Board was in the complaint. Every single clue.' },
   { speaker: 'meera', text: 'Remember how he did it: he pretended to be the one person you would trust most, a police officer helping you. Then he asked for secrets, apps, ID numbers and silence.' },
   { speaker: 'meera', text: 'Real police never ask a child to keep secrets from parents, install an app, share ID numbers, pay money, or stay on a video call. Never.' },
   { speaker: 'principal', text: 'Today you are a full Cyber Prahari of Shri Ram Vidyalaya. The town is safer because you paused, checked, and told someone.' },
