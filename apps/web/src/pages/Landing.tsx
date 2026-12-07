@@ -155,7 +155,7 @@ export function Landing() {
           </div>
           <div className="nb-cover-notes">
             <div><h3>{tr('note1T', lang)}</h3><p>{tr('note1D', lang)}</p></div>
-            <div><h3>{tr('note2T', lang)}</h3><p>{tr('note2D', lang)}</p></div>
+            <div><h3>{tr('note2T', lang)}</h3><p>{tr('note2D', lang)} <button type="button" className="link nb-ext-link" onClick={() => store.set({ route: 'extension' })}>{tr('getExtension', lang)}</button></p></div>
             <div><h3>{tr('note3T', lang)}</h3><p>{tr('note3D', lang)}</p></div>
             <div className="ctas">
               {primary}

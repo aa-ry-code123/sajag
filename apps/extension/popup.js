@@ -7,6 +7,7 @@ const DRILL_NAMES = {
 };
 
 function show(id) { for (const s of ['consent', 'pair', 'main']) $(s).hidden = s !== id; }
+const DEFAULT_SERVER = 'https://sajag-zeta.vercel.app';
 const isLocal = (url) => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(url || '');
 
 async function render() {
@@ -16,7 +17,7 @@ async function render() {
     show('pair');
     $('server').value = st.serverUrl;
     if (st.lastSyncError) $('pairMsg').textContent = st.lastSyncError;
-    $('demoPairBtn').hidden = !isLocal(st.serverUrl);
+    $('demoPairBtn').hidden = false;
     return;
   }
   show('main');
@@ -31,7 +32,7 @@ async function render() {
   $('queued').textContent = st.queued;
   $('freq').textContent = st.config?.frequency ?? '—';
   $('sync').textContent = st.lastSyncError ? `Sync problem: ${st.lastSyncError}` : st.lastSyncAt ? `Last synced ${new Date(st.lastSyncAt).toLocaleString()}` : 'Not synced yet';
-  $('demo').hidden = !isLocal(st.serverUrl);
+  $('demo').hidden = false;
   if ($('demoSel').options.length === 1) for (const id of st.drillIds) $('demoSel').add(new Option(DRILL_NAMES[id] || id, id));
 }
 
@@ -45,7 +46,7 @@ $('pairBtn').addEventListener('click', async () => {
   if (!/^[A-Z0-9]{6,8}$/.test(code)) { msg.textContent = 'Enter the 6–8 character code from the Data Center.'; return; }
   let url = $('server').value.trim().replace(/\/+$/, '');
   try { url = new URL(url).origin; } catch { msg.textContent = 'Server address is not valid.'; return; }
-  if (!isLocal(url)) {
+  if (!isLocal(url) && url !== DEFAULT_SERVER) {
     const granted = await chrome.permissions.request({ origins: [url + '/*'] });
     if (!granted) { msg.textContent = 'Permission to reach the SAJAG server is needed.'; return; }
   }
@@ -54,42 +55,27 @@ $('pairBtn').addEventListener('click', async () => {
   const res = await send({ type: 'pair', code, label: navigator.userAgent.includes('Edg/') ? 'Edge browser' : 'Chrome browser' });
   $('pairBtn').disabled = false;
   if (!res.ok) { msg.textContent = res.error || 'Pairing failed'; return; }
-  $('demoPairBtn').addEventListener('click', async () => {
-  const res = await send({ type: 'demoDrill' });
-  if (res.ok) window.close(); else $('pairMsg').textContent = res.error;
-});
-
-render();
+  render();
 });
 
 $('pauseBtn').addEventListener('click', async () => {
   const st = await send({ type: 'status' });
   await send({ type: st.pausedUntil > Date.now() ? 'resume' : 'pause' });
-  $('demoPairBtn').addEventListener('click', async () => {
-  const res = await send({ type: 'demoDrill' });
-  if (res.ok) window.close(); else $('pairMsg').textContent = res.error;
-});
-
-render();
+  render();
 });
 $('syncBtn').addEventListener('click', async () => { await send({ type: 'syncNow' }); render(); });
 $('unpairBtn').addEventListener('click', async () => {
   if (!confirm('Unpair this browser? A parent will need to create a new pairing code to pair again.')) return;
-  await send({ type: 'unpair' }); $('demoPairBtn').addEventListener('click', async () => {
-  const res = await send({ type: 'demoDrill' });
-  if (res.ok) window.close(); else $('pairMsg').textContent = res.error;
+  await send({ type: 'unpair' });
+  render();
 });
 
-render();
-});
-$('demoBtn').addEventListener('click', async () => {
-  const res = await send({ type: 'demoDrill', drillId: $('demoSel').value || undefined });
-  if (res.ok) window.close();
-});
-
-$('demoPairBtn').addEventListener('click', async () => {
-  const res = await send({ type: 'demoDrill' });
-  if (res.ok) window.close(); else $('pairMsg').textContent = res.error;
-});
+// "Try one now": shows a practice drill on the current tab straight away (the tab must be an ordinary web page).
+const tryNow = async (drillId, msgEl) => {
+  const res = await send({ type: 'demoDrill', drillId });
+  if (res.ok) window.close(); else msgEl.textContent = res.error || 'Could not start a drill on this tab.';
+};
+$('demoBtn').addEventListener('click', () => tryNow($('demoSel').value || undefined, $('sync')));
+$('demoPairBtn').addEventListener('click', () => tryNow(undefined, $('pairMsg')));
 
 render();

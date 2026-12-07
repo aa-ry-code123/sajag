@@ -154,7 +154,7 @@ export function DataCenterDashboard({ backend, token, players, lang, biometricCo
                 ))}
                 {code ? (
                   <div><p style={{ fontSize: 13.5 }}>{tr('pairNote', lang)}</p><span className="code">{code.code}</span></div>
-                ) : <button className="btn small teal" onClick={pair}>{tr('pairBrowser', lang)}</button>}
+                ) : <div className="row"><button className="btn small teal" onClick={pair}>{tr('pairBrowser', lang)}</button><a className="btn small ghost" style={{ color: '#d8efe9' }} href="#/extension" target="_blank" rel="noreferrer">{tr('getExtension', lang)}</a></div>}
               </div>
               <div className="tile" style={{ gridColumn: 'span 12' }}>
                 <h4>{tr('security', lang)}</h4>

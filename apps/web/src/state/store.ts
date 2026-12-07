@@ -3,7 +3,7 @@ import type { Account, Lang, Player, PlayerState } from '@sajag/shared';
 import type { Backend } from '../api';
 import type { Quality } from '../game/Game';
 
-export type Route = 'landing' | 'auth' | 'profiles' | 'settings' | 'game';
+export type Route = 'landing' | 'auth' | 'profiles' | 'settings' | 'game' | 'extension';
 
 export interface Settings { quality: Quality; music: boolean; sound: boolean; lang: Lang }
 
@@ -31,7 +31,7 @@ let state: AppState = {
 const subs = new Set<() => void>();
 
 // ---------- Browser history: every screen has its own address, so Back and Forward work ----------
-const HASH: Record<Route, string> = { landing: '', auth: '#/login', profiles: '#/play', settings: '#/settings', game: '#/game' };
+const HASH: Record<Route, string> = { landing: '', auth: '#/login', profiles: '#/play', settings: '#/settings', game: '#/game', extension: '#/extension' };
 function hashOf(s: AppState) {
   if (s.route === 'auth') return s.authMode === 'register' ? '#/register' : '#/login';
   return HASH[s.route];
@@ -41,6 +41,7 @@ function routeFromHash(hash: string, s: AppState): Partial<AppState> {
   const h = hash.replace(/^#\/?/, '');
   if (h === 'register' || h === 'login') return s.account ? { route: 'profiles' } : { route: 'auth', authMode: h };
   if (h === 'settings') return { route: 'settings' };
+  if (h === 'extension') return { route: 'extension' };
   if (h === 'play') return { route: s.account ? 'profiles' : 'auth', authMode: s.account ? s.authMode : 'login' };
   if (h === 'game') return s.account && s.player ? { route: 'game' } : { route: s.account ? 'profiles' : 'auth' };
   return { route: 'landing' };

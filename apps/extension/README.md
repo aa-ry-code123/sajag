@@ -7,21 +7,24 @@ Manifest V3 companion for the SAJAG game. It does two jobs:
 
 Plain JavaScript, no build step.
 
-## Install (load unpacked)
+## Install
 
-1. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
-2. Click **Load unpacked** and pick this folder (`apps/extension`).
-3. Open the SAJAG popup from the toolbar. Read the consent screen with your child and tick the box.
+Parents get it from the website: **https://sajag-zeta.vercel.app/#/extension** has the download (`sajag-companion.zip`, built from this folder by `apps/web`'s `prebuild` step) and the steps below.
 
-`npm run pack -w @sajag/extension` writes `dist/sajag-extension.zip` if the `zip` CLI is installed.
+1. Unzip `sajag-companion.zip` (or use this folder directly when developing).
+2. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
+3. Click **Load unpacked** and pick the `sajag-companion` folder.
+4. Open the SAJAG popup from the toolbar. Read the consent screen with your child and tick the box.
+
+It is not on the Chrome Web Store yet: publishing there needs the project owner's Chrome Web Store developer account. `npm run pack -w @sajag/extension` writes `dist/sajag-extension.zip`, which is the file to upload.
 
 ## Pairing
 
 1. A parent opens the **Data Center** in the game, unlocks it, picks the child and clicks **Pair a browser**. Codes are 6–8 characters, single-use, and expire after 10 minutes.
-2. In the popup, enter the code. Under **Server**, the address defaults to `http://localhost:8787`. For any other server, Chrome asks for permission to reach that one origin.
+2. In the popup, enter the code. Under **Server**, the address defaults to the live site, `https://sajag-zeta.vercel.app`. For a local server use `http://localhost:8787`; for any other server, Chrome asks for permission to reach that one origin.
 3. The popup then shows the child's name, drills done, logs waiting to sync, and the parent-set frequency.
 
-Parents control the device from the Data Center: they can turn drills on or off, set the drills per week, or remove the device. A removed device unpairs itself the next time it syncs. The child can **Pause for 24h** or **Unpair**. After unpairing, a new pairing code from a parent is needed.
+Parents control the device from the Data Center: they can turn drills on or off, set the drills per week, or remove the device. A removed device unpairs itself the next time it syncs. The child can **Pause for 24h** or **Unpair**. **Try one now** shows a drill on the page in the current tab straight away (it explains why if that page can't have one). After unpairing, a new pairing code from a parent is needed.
 
 API used (see `packages/shared/src/api.ts`): `POST /api/ext/pair`, `GET /api/ext/config` (every 6 h), `POST /api/ext/logs` (Bearer device token).
 

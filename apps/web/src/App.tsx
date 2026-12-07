@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { connectBackend } from './api';
 import { store, useStore, startHistory } from './state/store';
 import { Landing } from './pages/Landing';
+import { ExtensionPage } from './pages/ExtensionPage';
 import { Auth } from './pages/Auth';
 import { Profiles } from './pages/Profiles';
 import { SettingsPage } from './pages/Settings';
@@ -32,6 +33,7 @@ export function App() {
     case 'profiles': return <Profiles />;
     case 'settings': return <SettingsPage />;
     case 'game': return <GamePage />;
+    case 'extension': return <ExtensionPage />;
     default: return <Landing />;
   }
 }

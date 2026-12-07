@@ -5,7 +5,7 @@ import { DRILL_IDS } from './lib/drills.js';
 
 const DEFAULTS = {
   consent: false,
-  serverUrl: 'http://localhost:8787',
+  serverUrl: 'https://sajag-zeta.vercel.app',
   deviceToken: null,
   device: null,
   playerName: null,
@@ -194,13 +194,16 @@ async function handle(msg, sender) {
       await syncLogs();
       return { ok: true };
     case 'demoDrill': {
-      // Demo mode only: popup shows this button when the server is localhost.
-      if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(s.serverUrl.replace(/\/+$/, ''))) return { ok: false, error: 'demo only on localhost' };
+      // "Try one now" from the popup: the child or parent asks for a drill on the current tab.
       if (!s.consent) return { ok: false, error: 'consent required' };
       await set({ pending: { drillId: msg.drillId && DRILL_IDS.includes(msg.drillId) ? msg.drillId : pickDrill(DRILL_IDS, s.recentDrills, { longSession: true }), createdAt: Date.now(), forced: true } });
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'checkDrill' }).catch(() => {});
-      return { ok: true };
+      let shown = null;
+      if (tab?.id) shown = await chrome.tabs.sendMessage(tab.id, { type: 'checkDrill' }).catch(() => null);
+      if (shown?.shown) return { ok: true };
+      await set({ pending: null });
+      if (shown?.reason === 'sensitive') return { ok: false, error: 'Drills never appear on banking, payment, email, login or government pages. Open an everyday site, like a news or video site, and try again.' };
+      return { ok: false, error: 'Open an everyday website in this tab (a news, video or games site), then try again. Drills cannot appear on browser pages or the new-tab page.' };
     }
     default:
       return { ok: false, error: 'unknown message' };
