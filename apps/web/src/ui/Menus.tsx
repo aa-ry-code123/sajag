@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { CHAPTERS, HOME_MISSIONS, TOWN_MISSIONS, SAGA, LANGUAGES, LANGUAGE_NAMES, NPCS, fmt, loc, tr, type ChapterProgress, type Lang, type WorldState } from '@sajag/shared';
+import { CASE_QUESTION, SAGA, LANGUAGES, LANGUAGE_NAMES, NPCS, tr, type ChapterProgress, type Lang } from '@sajag/shared';
 import type { Game, Quality } from '../game/Game';
-import { chapterUnlocked } from '../state/story';
+import { BEATS } from '../state/content';
 import { store, useStore } from '../state/store';
 import type { Backend } from '../api';
 
@@ -29,72 +29,18 @@ export function PauseMenu({ lang, onResume, onQuit, onLang }: { lang: Lang; onRe
   );
 }
 
-export function MissionLog({ lang, progress, world, onClose, onTravel }: { lang: Lang; progress: ChapterProgress[]; world: WorldState; onClose: () => void; onTravel: (location: string) => void }) {
-  const pr = (id: string) => progress.find((p) => p.chapterId === id);
-  return (
-    <div className="overlay">
-      <div className="panel">
-        <div className="panel-head"><h3>{tr('missions', lang)}</h3><span className="sub">{progress.filter((p) => p.status === 'completed' && p.chapterId.startsWith('c')).length} / {CHAPTERS.length}</span><button className="close-x" onClick={onClose} aria-label={tr('close', lang)}>×</button></div>
-        <div className="panel-body">
-          <CaseBoard lang={lang} progress={progress} solved={!!world.flags.case_solved} />
-          <h4 style={{ fontSize: 20 }}>{tr('school', lang)}</h4>
-          <div style={{ display: 'grid', gap: 8 }}>
-            {CHAPTERS.map((c) => {
-              const p = pr(c.id);
-              const open = chapterUnlocked(c, progress, world);
-              const npc = NPCS.find((n) => n.id === c.npc)!;
-              return (
-                <div key={c.id} className={'mission-row' + (open || p ? '' : ' locked')}>
-                  <b style={{ width: 28, color: 'var(--peacock-3)' }}>{c.number}</b>
-                  <div style={{ flex: 1 }}>
-                    <b>{loc(c.title, lang)}</b>
-                    <div className="note">{c.summary} · {npc.name.replace(/ \(.*\)/, '')}</div>
-                    {!open && !p && <div className="note lock-why">{!world.flags.met_principal ? tr(world.flags.prologue ? 'meetPrincipalFirst' : 'talkMaaFirst', lang) : !world.flags.met_class ? tr('meetClassFirst', lang) : fmt(tr('finishChapterFirst', lang), { n: c.number - 1 })}</div>}
-                  </div>
-                  <span className="stars-mini" aria-label={p?.status === 'completed' ? fmt(tr('starsOf', lang), { n: p.stars }) : tr(open ? 'available' : 'locked', lang)}>{p?.status === 'completed' ? '★'.repeat(p.stars) + '☆'.repeat(3 - p.stars) : open ? '' : '🔒'}</span>
-                  {open && p?.status !== 'completed' && <button className="btn small" onClick={() => onTravel(c.location)}>{tr('travel', lang)}</button>}
-                </div>
-              );
-            })}
-          </div>
-          {([['home', HOME_MISSIONS], ['town', TOWN_MISSIONS]] as const).map(([key, list]) => { const title = tr(key, lang); return (<div key={key}>
-          <h4 style={{ fontSize: 20, marginTop: 20 }}>{title}</h4>
-          <div style={{ display: 'grid', gap: 8 }}>
-            {list.map((m) => {
-              const p = pr(m.id);
-              const open = progress.some((x) => x.chapterId === m.unlockAfter && x.status === 'completed');
-              const failed = m.failFlag && world.flags[m.failFlag];
-              return (
-                <div key={m.id} className={'mission-row' + (open ? '' : ' locked')}>
-                  <div style={{ flex: 1 }}>
-                    <b>{loc(m.title, lang)}</b>
-                    <div className="note">{open ? m.summary : fmt(tr('unlocksAfter', lang), { n: CHAPTERS.find((c) => c.id === m.unlockAfter)?.number ?? '' })}{failed ? tr('consequences', lang) : ''}</div>
-                  </div>
-                  <span style={{ color: 'var(--marigold)', letterSpacing: 2 }}>{p?.status === 'completed' ? '★'.repeat(p.stars) + '☆'.repeat(3 - p.stars) : open ? '' : '🔒'}</span>
-                  {open && (p?.status !== 'completed' || failed) && <button className="btn small" onClick={() => onTravel(m.location)}>{tr('travel', lang)}</button>}
-                </div>
-              );
-            })}
-          </div>
-          </div>); })}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function CaseBoard({ lang, progress, solved }: { lang: Lang; progress: ChapterProgress[]; solved: boolean }) {
   const done = new Set(progress.filter((p) => p.status === 'completed').map((p) => p.chapterId));
-  const clues = CHAPTERS.filter((c) => done.has(c.id) && SAGA[c.id]?.clue).map((c) => ({ n: c.number, ...SAGA[c.id].clue! }));
+  const clues = BEATS().filter((c) => done.has(c.id) && SAGA[c.id]?.clue).map((c) => ({ id: c.id, act: c.act, ...SAGA[c.id].clue! }));
   return (
     <section className="case-board" aria-label={tr('caseBoard', lang)}>
-      <h4>{tr('caseBoard', lang)}</h4>
+      <h4>{CASE_QUESTION}</h4>
       {solved && <p className="case-solved">{tr('caseSolved', lang)}</p>}
       {clues.length === 0 ? <p className="note">{tr('caseEmpty', lang)}</p> : (
         <ul>
           {clues.map((c) => (
-            <li key={c.n} className={c.key ? 'key' : ''}>
-              <b>{c.title}</b><span className="ch">{c.n}</span>
+            <li key={c.id} className={c.key ? 'key' : ''}>
+              <b>{c.title}</b>
               <p>{c.text}</p>
               {c.key && <em>{tr('caseKey', lang)}</em>}
             </li>

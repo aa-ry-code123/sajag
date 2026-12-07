@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeProps } from './props';
 import { EMPTY_CITY, type CityData } from './cityTypes';
+import { Cells } from './city/cells';
 import { WorldKit, tileTexture, woodTexture, noiseTexture, canvasTexture, type AABB } from './builders';
 
 export type Zone = 'home' | 'school' | 'datacenter' | 'town';
@@ -1069,7 +1070,9 @@ export function buildWorld(quality: 'low' | 'medium' | 'high', opts: { captureMo
   };
 
   // ---------- Merge static meshes by material (big draw-call saving) ----------
-  optimize(k.root, new Set<THREE.Object3D>([...k.fadeables, ...roofs]), roofs.map((r) => r.userData.footprint as AABB), k.occluders);
+  const cells = new Cells(quality);
+  cells.ingest(k, new Set<THREE.Object3D>([ground]), roofs, roofs.map((r) => r.userData.footprint as AABB));
+  cells.finalize(k.root);
 
   return {
     kit: k, locations, objects, roofs, animated,

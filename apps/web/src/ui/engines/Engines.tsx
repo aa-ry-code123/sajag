@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   checkPassword, crackTimeText, fmt, itemKind, pwFeedback, tr, verdictLabel,
   type ChatChallenge, type ClassifyChallenge, type DilemmaChallenge, type PasswordChallenge, type PlannerChallenge, type TogglesChallenge,
@@ -19,6 +19,52 @@ function Explain({ g, ctx }: { g: Graded | null; ctx: EngineCtx }) {
   return <button className="link" disabled={busy} onClick={async () => { setBusy(true); try { setTxt(await ctx.explain!(g)); } finally { setBusy(false); } }}>{tr(busy ? 'thinking' : 'explainMore', lang)}</button>;
 }
 
+// How a classify item looks on the device: an SMS thread, a mail, a web page, a news card or a social post.
+type ItemLike = ClassifyChallenge['items'][number];
+function ItemView({ item, renderText, lang }: { item: ItemLike; renderText: (s: string) => React.ReactNode; lang: ReturnType<typeof useLang> }) {
+  const k = item.kind;
+  const first = stripMarks(item.from).replace(/[^\p{L}\p{N}]/gu, '').charAt(0).toUpperCase() || '?';
+  if (k === 'email') return (
+    <div className="iv iv-mail">
+      {item.subject && <h4 className="iv-subject">{renderText(item.subject)}</h4>}
+      <div className="iv-from"><span className="iv-av">{first}</span><span>{renderText(item.from)}</span><span className="iv-kind">{itemKind(k, lang)}</span></div>
+      <div className="iv-body">{renderText(item.body)}</div>
+    </div>
+  );
+  if (k === 'link') return (
+    <div className="iv iv-web">
+      <div className="iv-url"><span aria-hidden="true">⌂</span><span>{renderText(item.from)}</span></div>
+      {item.subject && <h4 className="iv-subject">{renderText(item.subject)}</h4>}
+      <div className="iv-body mono">{renderText(item.body)}</div>
+    </div>
+  );
+  if (k === 'headline') return (
+    <div className="iv iv-news">
+      <div className="iv-outlet">{renderText(item.from)}</div>
+      {item.subject && <h4 className="iv-headline">{renderText(item.subject)}</h4>}
+      <div className="iv-body">{renderText(item.body)}</div>
+    </div>
+  );
+  if (k === 'post' || k === 'media' || k === 'ad') return (
+    <div className={'iv iv-post' + (k === 'ad' ? ' ad' : '')}>
+      <div className="iv-from"><span className="iv-av ring">{first}</span><span>{renderText(item.from)}</span>{k === 'ad' && <span className="iv-kind">{itemKind(k, lang)}</span>}</div>
+      {item.subject && <h4 className="iv-subject">{renderText(item.subject)}</h4>}
+      <div className="iv-body">{renderText(item.body)}</div>
+      <div className="iv-actions" aria-hidden="true">♡ 💬 ↗</div>
+    </div>
+  );
+  // sms, call, chat, app
+  return (
+    <div className={'iv iv-sms kind-' + k}>
+      <div className="iv-from"><span className="iv-av">{first}</span><span>{renderText(item.from)}</span><span className="iv-kind">{itemKind(k, lang)}</span></div>
+      <div className="iv-bubble">
+        {item.subject && <b className="iv-sub">{renderText(item.subject)}</b>}
+        {renderText(item.body)}
+      </div>
+    </div>
+  );
+}
+
 // ---------------- Classify: inspect a message, tap warning signs, decide ----------------
 export function ClassifyEngine({ ch, ctx, onGraded, onDone }: P<ClassifyChallenge>) {
   const lang = useLang();
@@ -28,7 +74,6 @@ export function ClassifyEngine({ ch, ctx, onGraded, onDone }: P<ClassifyChalleng
   const [last, setLast] = useState<Graded | null>(null);
   const t0 = useRef(performance.now());
   const item = ch.items[i];
-  const segs = useMemo(() => [...(item.subject ? [] : []), ...parseMarks(item.body)], [item]);
   const toggle = (id: string) => {
     if (picked !== null) return;
     const n = new Set(found);
@@ -53,19 +98,13 @@ export function ClassifyEngine({ ch, ctx, onGraded, onDone }: P<ClassifyChalleng
   const renderText = (s: string) => parseMarks(s).map((sg, k) => sg.flag
     ? <button key={k} className={'flag' + (found.has(sg.flag) || (picked !== null && item.flags.some((f) => f.id === sg.flag)) ? ' found' : '')} onClick={() => toggle(sg.flag!)}>{sg.text}</button>
     : <span key={k}>{sg.text}</span>);
-  const mono = item.kind === 'link';
   return (
     <div>
-      <div className="ch-prompt">{ch.prompt}</div>
-      <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-        <span className="note">{fmt(tr('itemOf', lang), { i: i + 1, n: ch.items.length })}{item.flags.length > 0 && picked === null ? ` · ${tr('tapSigns', lang)}` : ''}</span>
+      <div className="eng-meta">
+        <span>{ch.items.length > 1 ? fmt(tr('itemOf', lang), { i: i + 1, n: ch.items.length }) : ''}{item.flags.length > 0 && picked === null ? `${ch.items.length > 1 ? ' · ' : ''}${tr('tapSigns', lang)}` : ''}</span>
         {item.flags.length > 0 && picked === null && <span className="counter">{fmt(tr(found.size === 1 ? 'signMarked1' : 'signMarkedN', lang), { n: found.size })}</span>}
       </div>
-      <div className={'msg' + (mono ? ' mono' : '')}>
-        <div className="meta"><span className="kind">{itemKind(item.kind, lang)}</span><span className="from">{renderText(item.from)}</span></div>
-        {item.subject && <div className="subject">{renderText(item.subject)}</div>}
-        <div className="body">{segs.length ? renderText(item.body) : item.body}</div>
-      </div>
+      <ItemView item={item} renderText={renderText} lang={lang} />
       {picked === null ? (
         <div className="verdicts">{ch.verdicts.map((v, k) => <button key={k} className={'btn ' + (k === 0 ? 'teal' : k === 1 ? 'red' : '')} onClick={() => decide(k)}>{verdictLabel(v, lang)}</button>)}</div>
       ) : (
@@ -78,7 +117,7 @@ export function ClassifyEngine({ ch, ctx, onGraded, onDone }: P<ClassifyChalleng
             {item.flags.length > 0 && <div style={{ marginTop: 6, fontWeight: 700 }}>{fmt(tr('spottedOf', lang), { n: [...found].filter((f) => item.flags.some((x) => x.id === f)).length, m: item.flags.length })}</div>}
           </div>
           {picked !== item.answer && <Explain g={last} ctx={ctx} />}
-          <div className="row end"><button className="btn" onClick={next}>{tr(i + 1 >= ch.items.length ? 'finish' : 'next', lang)} ▸</button></div>
+          <div className="eng-foot"><button className="btn" onClick={next}>{tr(i + 1 >= ch.items.length ? 'finish' : 'next', lang)} ▸</button></div>
         </>
       )}
     </div>
@@ -108,8 +147,7 @@ export function TogglesEngine({ ch, onGraded, onDone }: P<TogglesChallenge>) {
   };
   return (
     <div>
-      <div className="ch-prompt">{ch.prompt}</div>
-      <div className="phone"><div className="screen-in">
+      <div className="app-screen">
         <div className="app-bar" style={{ background: ch.app.accent }}><span className="dot">{ch.app.icon}</span><div>{ch.app.name}<small>{tr('settings', lang)}</small></div></div>
         <div className="content toggles">
           {ch.settings.map((s, k) => {
@@ -125,8 +163,8 @@ export function TogglesEngine({ ch, onGraded, onDone }: P<TogglesChallenge>) {
             );
           })}
         </div>
-      </div></div>
-      <div className="row end" style={{ marginTop: 16 }}>
+      </div>
+      <div className="eng-foot">
         {!checked ? <button className="btn" onClick={check}>{tr('saveSettings', lang)}</button> : <button className="btn" onClick={onDone}>{tr('continue', lang)} ▸</button>}
       </div>
     </div>
@@ -171,8 +209,7 @@ export function ChatEngine({ ch, onGraded, onDone }: P<ChatChallenge>) {
   };
   return (
     <div>
-      <div className="ch-prompt">{ch.prompt}</div>
-      <div className="phone"><div className="screen-in">
+      <div className="app-screen chat-screen">
         <div className="app-bar" style={{ background: ch.contact.color }}><span className="dot">{ch.contact.group ? '👥' : ch.contact.name[0]}</span><div>{ch.contact.name}<small>{ch.contact.status}</small></div></div>
         <div className="chat" ref={box} aria-live="polite">
           {lines.map((l, k) => l.who === 'fb'
@@ -182,8 +219,8 @@ export function ChatEngine({ ch, onGraded, onDone }: P<ChatChallenge>) {
         {!ended && shown && current?.options && (
           <div className="chat-opts">{current.options.map((o, k) => <button key={k} onClick={() => choose(k)}>{o.text}</button>)}</div>
         )}
-      </div></div>
-      {ended && <div className="row end" style={{ marginTop: 16 }}><button className="btn" onClick={onDone}>{tr('continue', lang)} ▸</button></div>}
+      </div>
+      {ended && <div className="eng-foot"><button className="btn" onClick={onDone}>{tr('continue', lang)} ▸</button></div>}
     </div>
   );
 }
@@ -212,8 +249,7 @@ export function PasswordEngine({ ch, ctx, onGraded, onDone }: P<PasswordChalleng
   };
   return (
     <div>
-      <div className="ch-prompt">{ch.prompt}</div>
-      <p className="note" style={{ marginTop: -6 }}>{tr('pwFor', lang)} <b>{ch.target}</b>. {tr('pwPractice', lang)}</p>
+      <div className="signup-head"><span className="signup-logo" aria-hidden="true">{ch.target.charAt(0)}</span><div><b>{ch.target}</b><p className="note">{tr('pwFor', lang)} <b>{ch.target}</b>. {tr('pwPractice', lang)}</p></div></div>
       <div className="row" style={{ flexWrap: 'nowrap' }}>
         <input className="pw-input" type={show ? 'text' : 'password'} value={pw} disabled={!!result} onChange={(e) => setPw(e.target.value)} placeholder={tr('pwExample', lang)} autoComplete="off" spellCheck={false} aria-label={tr('newPassword', lang)} />
         <button className="btn ghost small" onClick={() => setShow(!show)}>{tr(show ? 'hide' : 'show', lang)}</button>
@@ -230,9 +266,9 @@ export function PasswordEngine({ ch, ctx, onGraded, onDone }: P<PasswordChalleng
           <div className={'explain ' + (result.score >= ch.minScore ? 'ok' : 'bad')}>
             {tr(result.score >= ch.minScore ? 'pwGood' : 'pwBad', lang)}
           </div>
-          <div className="row end"><button className="btn" onClick={onDone}>{tr('continue', lang)} ▸</button></div>
+          <div className="eng-foot"><button className="btn" onClick={onDone}>{tr('continue', lang)} ▸</button></div>
         </>
-      ) : <div className="row end"><button className="btn" disabled={pw.length < 4} onClick={submit}>{tr('usePw', lang)}</button></div>}
+      ) : <div className="eng-foot"><button className="btn" disabled={pw.length < 4} onClick={submit}>{tr('usePw', lang)}</button></div>}
     </div>
   );
 }
@@ -257,9 +293,9 @@ export function DilemmaEngine({ ch, ctx, onGraded, onDone }: P<DilemmaChallenge>
   const cls = (q: number) => (q >= 0.7 ? 'good' : q >= 0.4 ? 'mid' : 'bad');
   return (
     <div className="dilemma">
-      <div className="ch-prompt">{ch.prompt} <span className="note">({i + 1} / {ch.steps.length})</span></div>
       <div className="scene">{s.scene}</div>
-      <div className="q">{s.question}</div>
+      <div className="q">{s.speaker && <b>{s.speaker}</b>}{s.question}</div>
+      {ch.steps.length > 1 && <div className="eng-meta"><span>{i + 1} / {ch.steps.length}</span></div>}
       <div className="opts">
         {s.options.map((o, k) => <button key={k} className={'opt' + (picked === k ? ` picked ${cls(o.quality)}` : '')} disabled={picked !== null} onClick={() => pick(k)}>{o.text}</button>)}
       </div>
@@ -269,7 +305,7 @@ export function DilemmaEngine({ ch, ctx, onGraded, onDone }: P<DilemmaChallenge>
             {s.options[picked].quality < 0.7 && <div style={{ marginTop: 6 }}><b>{tr('bestChoice', lang)}</b> {[...s.options].sort((a, b) => b.quality - a.quality)[0].text}</div>}
           </div>
           {s.options[picked].quality < 0.7 && <Explain g={last} ctx={ctx} />}
-          <div className="row end"><button className="btn" onClick={() => { if (i + 1 >= ch.steps.length) onDone(); else { setI(i + 1); setPicked(null); setLast(null); t0.current = performance.now(); } }}>{tr(i + 1 >= ch.steps.length ? 'finish' : 'next', lang)} ▸</button></div>
+          <div className="eng-foot"><button className="btn" onClick={() => { if (i + 1 >= ch.steps.length) onDone(); else { setI(i + 1); setPicked(null); setLast(null); t0.current = performance.now(); } }}>{tr(i + 1 >= ch.steps.length ? 'finish' : 'next', lang)} ▸</button></div>
         </>
       )}
     </div>
@@ -308,7 +344,6 @@ export function PlannerEngine({ ch, onGraded, onDone }: P<PlannerChallenge>) {
   };
   return (
     <div>
-      <div className="ch-prompt">{ch.prompt}</div>
       <div className="planner">
         <div className="hours">
           {hours.map((h) => {
@@ -330,7 +365,7 @@ export function PlannerEngine({ ch, onGraded, onDone }: P<PlannerChallenge>) {
           <ul className="rules">{ch.rules.map((rule) => <li key={rule.id} className={checked ? (r[rule.id] ? 'ok' : 'no') : ''}>{checked ? (r[rule.id] ? '✓ ' : '✗ ') : ''}{rule.text}</li>)}</ul>
         </div>
       </div>
-      <div className="row end" style={{ marginTop: 14 }}>
+      <div className="eng-foot">
         {!checked ? <button className="btn" disabled={!filled} onClick={submit}>{tr(filled ? 'checkMyDay' : 'fillEveryHour', lang)}</button> : <button className="btn" onClick={onDone}>{tr('continue', lang)} ▸</button>}
       </div>
     </div>

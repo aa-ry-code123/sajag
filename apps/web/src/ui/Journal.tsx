@@ -1,0 +1,103 @@
+// The player's Journal: a diary that writes itself as the story moves on. It holds the current goal,
+// the story so far (each beat's `journal` line), open side stories with their places, the takeaways,
+// and a link to the Case Board in the phone. Replays live here too.
+import { useEffect, useState } from 'react';
+import { tr, type ChapterProgress, type Lang, type WorldState } from '@sajag/shared';
+import { BEATS, SIDES } from '../state/content';
+import { currentObjective, findActivity, npcName, openHomeMissions, type Activity } from '../state/story';
+
+type Tab = 'now' | 'diary' | 'learnt';
+
+export function Journal({ lang, progress, world, placeName, onWalk, onRide, onReplay, onCase, onClose }: {
+  lang: Lang; progress: ChapterProgress[]; world: WorldState;
+  placeName: (locId: string) => string;
+  onWalk: (locId: string) => void; onRide: (locId: string) => void;
+  onReplay: (a: Activity) => void; onCase: () => void; onClose: () => void;
+}) {
+  const [tab, setTab] = useState<Tab>('now');
+  const pr = (id: string) => progress.find((p) => p.chapterId === id && p.status === 'completed');
+  const obj = currentObjective(progress, world);
+  const sides = openHomeMissions(progress, world.flags);
+  const diary = [...BEATS(), ...SIDES()].map((x) => ({ x, p: pr(x.id) })).filter((e) => e.p)
+    .sort((a, b) => a.p!.updatedAt - b.p!.updatedAt);
+  const takeaways = diary.flatMap((e) => e.x.takeaways.map((t) => ({ t, id: e.x.id })));
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key.toLowerCase() === 'j') { e.preventDefault(); e.stopPropagation(); onClose(); } };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, [onClose]);
+  const stars = (n: number) => <span className="jr-stars" aria-label={`${n} / 3`}>{[1, 2, 3].map((s) => <i key={s} className={s <= n ? 'on' : ''}>★</i>)}</span>;
+  const goButtons = (loc: string) => (
+    <span className="jr-go">
+      <button type="button" className="jr-btn" onClick={() => onWalk(loc)}>{tr('walkThere', lang)}</button>
+      <button type="button" className="jr-btn ghost" onClick={() => onRide(loc)}>{tr('takeAuto', lang)}</button>
+    </span>
+  );
+  return (
+    <div className="journal-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <section className="journal" role="dialog" aria-modal="true" aria-label={tr('journal', lang)}>
+        <header className="jr-head">
+          <h2>{tr('journal', lang)}</h2>
+          <nav className="jr-tabs" role="tablist">
+            {(['now', 'diary', 'learnt'] as Tab[]).map((t) => (
+              <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
+                {tr(t === 'now' ? 'journalNow' : t === 'diary' ? 'journalDiary' : 'journalTakeaways', lang)}
+              </button>
+            ))}
+          </nav>
+          <button type="button" className="jr-close" onClick={onClose} aria-label={tr('close', lang)}>×</button>
+        </header>
+        <div className="jr-page">
+          {tab === 'now' && (
+            <>
+              <article className="jr-goal">
+                {obj ? (
+                  <>
+                    <p className="jr-goal-text">{obj.text}</p>
+                    <p className="jr-where">{placeName(obj.location)}{obj.npc ? ` · ${npcName(obj.npc)}` : ''}</p>
+                    {goButtons(obj.location)}
+                  </>
+                ) : <p className="jr-goal-text">{tr('objFree', lang)}</p>}
+              </article>
+              <h3 className="jr-h">{tr('journalSides', lang)}</h3>
+              {sides.length === 0 ? <p className="jr-empty">{tr('noSides', lang)}</p> : (
+                <ul className="jr-sides">
+                  {sides.map((m) => (
+                    <li key={m.id}>
+                      <div><b>{m.objective}</b><span className="jr-where">{placeName(m.location)} · {npcName(m.npc)}</span></div>
+                      {goButtons(m.location)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <button type="button" className="jr-case" onClick={onCase}>
+                <span aria-hidden="true" className="jr-case-pin" />{tr('openCaseBoard', lang)}
+              </button>
+            </>
+          )}
+          {tab === 'diary' && (
+            diary.length === 0 ? <p className="jr-empty hand">{tr('journalEmpty', lang)}</p> : (
+              <ol className="jr-diary">
+                {diary.map(({ x, p }) => (
+                  <li key={x.id} className={x.id.startsWith('q') ? 'side' : ''}>
+                    <p className="jr-entry">{x.journal}</p>
+                    <div className="jr-entry-foot">
+                      <span className="jr-where">{placeName(x.location)}</span>
+                      {stars(p!.stars)}
+                      <button type="button" className="jr-link" onClick={() => { const a = findActivity(x.id); if (a) onReplay(a); }}>{tr('playAgain', lang)}</button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )
+          )}
+          {tab === 'learnt' && (
+            takeaways.length === 0 ? <p className="jr-empty hand">{tr('journalEmpty', lang)}</p> : (
+              <ul className="jr-learnt">{takeaways.map((t, i) => <li key={t.id + i}>{t.t}</li>)}</ul>
+            )
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

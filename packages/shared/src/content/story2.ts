@@ -1,4 +1,576 @@
-// Act 2 of the story (see docs/story.md). Beats flow into each other; never call them chapters in player-facing text.
+// Act 2 of the story (see docs/story.md): "Going viral", days 5–9. Beats s09–s18.
+// Fame arrives and the world bites back. Subscribers: 312 → 1,000 (s14) → 10k after the morph incident (s16).
+// Under the surface, the Rohan mystery: clues match saga.ts (the kite-dot font, posts at 11:11 PM, the
+// "free diamonds" link that ate his account, his deleted accounts, "your editor already signed", SMK).
+// Act 2 never says it outright. Beats flow into each other; never call them chapters in player-facing text.
 import type { Chapter } from './types';
+import { SACH_BOLO, SAMEER } from './saga';
 
-export const ACT2: Chapter[] = [];
+const t = (en: string, hi: string, bn: string, mr: string, te: string, ta: string) => ({ en, hi, bn, mr, te, ta });
+
+export const ACT2: Chapter[] = [
+  // ---------------------------------------------------------------- s09
+  {
+    id: 's09', number: 9, act: 2, skill: 'cyberbullying', npc: 'zoya', location: 'class_7b',
+    title: t('Comments That Sting', 'चुभती टिप्पणियाँ', 'হুল ফোটানো মন্তব্য', 'बोचणाऱ्या कमेंट्स', 'గుచ్చుకునే కామెంట్లు', 'குத்தும் கருத்துகள்'),
+    summary: '@sach_bolo and a pile of others turn the channel\'s comment section on Zoya. The 7 B group joins in. The player decides what kind of classmate to be.',
+    objective: 'Get to 7 B before the bell. Zoya hasn\'t replied since last night.',
+    hook: { thread: 'zoya', text: 'have u seen the comments on our video. don\'t. actually do. idk. 😶' },
+    intro: [
+      { speaker: 'kabir', text: '"Filter queen 👑🤡"... "Without the beauty app she looks like a—" okay, okay, I\'m not reading that one out.' },
+      { speaker: 'ananya', text: 'Then stop reading ANY of them, Kabir! There are 63 now. Yesterday there were four.' },
+      { speaker: 'zoya', text: 'It\'s fine. It\'s fine! It\'s just... I used one filter. On one shot. Because the sun was in my eyes.' },
+      { speaker: 'kabir', text: 'And look, @sach_bolo even put the caption in our kite-dot font. Copycat. Rohan, bro, they stole your font!' },
+      { speaker: 'rohan', text: 'Just turn the comments off. Please. Turn them off and stop looking at it.' },
+      { speaker: 'zoya', text: 'Now the 7 B group is sharing it too. Dev made it a sticker. Everyone\'s sending 😂.' },
+      { speaker: 'player', text: 'Give me a second. I\'m opening the group.' },
+    ],
+    stages: [{
+      engine: 'chat', prompt: 'You open the class group. Zoya is sitting right next to you, watching your screen.',
+      contact: { name: '7B Official 🔥', status: '41 members', color: '#ff5d8f', group: true },
+      skill: 'cyberbullying', difficulty: 2, start: 'a1',
+      nodes: {
+        a1: { from: 'other', name: 'Dev', text: '[sticker: Zoya\'s face with a crown and clown nose, "FILTER QUEEN 👑"] 😂😂😂', next: 'a2' },
+        a2: { from: 'other', name: 'Mihir', text: 'lolll send the HD one', next: 'a3' },
+        a3: { from: 'narrator', text: 'Seven laughing reactions pop up in ten seconds. Zoya\'s knee has stopped bouncing. She\'s very still.',
+          options: [
+            { text: '"Not funny. She\'s our classmate. Please delete the sticker." Then message Zoya: "I\'m with you."', next: 'b1', quality: 1, feedback: 'Calm, short and public, plus a private message. That\'s an upstander.' },
+            { text: '"Dev you look like a potato without filters 🥔"', next: 'b2', quality: 0.2, feedback: 'Insulting back turns one fight into two. Now the group has a new target and a new show.' },
+            { text: 'Add a 😂 so the group doesn\'t turn on you', next: 'b2', quality: 0, feedback: 'Zoya saw that. Even one emoji tells a bully the room is on his side.' },
+            { text: 'Say nothing and mute the group', next: 'b3', quality: 0.4, feedback: 'You didn\'t join in, which matters. But Zoya can\'t see silent support.' },
+          ] },
+        b1: { from: 'other', name: 'Dev', text: 'arre relax, it\'s a joke. she put it online, she should handle comments 🙄', next: 'c1' },
+        b2: { from: 'other', name: 'Dev', text: 'haha see even the crew is laughing. sending it to 7A also', next: 'b2r' },
+        b2r: { from: 'narrator', text: 'Zoya gets up and walks to the window. Ananya glares at you. It\'s not too late to fix this.',
+          options: [
+            { text: 'Delete your message and write: "That was wrong of me. Dev, please delete the sticker."', next: 'c1', quality: 0.9, feedback: 'Owning a mistake in front of everyone takes guts. It also shows others they can switch sides.' },
+            { text: 'Shrug. It\'s already everywhere anyway.', next: 'e2', quality: 0, feedback: '"It\'s everywhere anyway" is how cruelty spreads. Every forward is a choice.' },
+          ] },
+        b3: { from: 'other', name: 'Mihir', text: 'zoya replied to my story with a heart once, she\'s soooo desperate lol', next: 'b3r' },
+        b3r: { from: 'narrator', text: 'Zoya reads it. She looks at you, then down. The group is getting worse, not better.',
+          options: [
+            { text: 'Unmute. Write: "Enough. Leave her alone." And squeeze Zoya\'s hand.', next: 'c1', quality: 0.9, feedback: 'It is never too late to stand up. One voice often makes others brave too.' },
+            { text: 'Keep scrolling', next: 'e2', quality: 0.1, feedback: 'Watching quietly while someone gets hurt feels safe, but it leaves them alone.' },
+          ] },
+        c1: { from: 'narrator', text: 'Two classmates, Pooja and Arif, add: "yeah stop it." Dev goes quiet. Meanwhile, in the channel comments, @sach_bolo replies directly to you.', next: 'c2' },
+        c2: { from: 'other', name: '@sach_bolo', text: 'Aww the crew defends its filter queen 😇 Ask her what she called YOU in her DMs. sach bolo 👀',
+          options: [
+            { text: 'Don\'t reply. Screenshot it, report the comment, and hide it from the channel.', next: 'd1', quality: 1, feedback: 'Trolls feed on replies. Save, report, hide: no show for them, evidence for you.' },
+            { text: 'Reply: "LIAR. Come say it to our faces, coward."', next: 'c3', quality: 0.2, feedback: 'That\'s exactly the reaction they wanted. Angry replies push their comment to the top.' },
+            { text: 'Ask Zoya quietly: "Did you say stuff about us?"', next: 'c4', quality: 0.1, feedback: 'The troll wanted to split the crew. Doubting your friend on a stranger\'s word does their job for them.' },
+          ] },
+        c3: { from: 'other', name: '@sach_bolo', text: 'So angry 😂 47 likes on my comment now. Thanks for the boost, superstar.', next: 'c3r' },
+        c3r: { from: 'narrator', text: 'Your reply has made the thread the "top comment". Kabir winces.',
+          options: [
+            { text: 'Delete your reply, then screenshot, report and hide their comment.', next: 'd1', quality: 0.9, feedback: 'Good recovery. Take away the stage, keep the evidence.' },
+          ] },
+        c4: { from: 'them', name: 'Zoya', text: 'you actually believe that?? i don\'t even HAVE DMs with anyone except you guys.',
+          options: [
+            { text: '"No. I\'m sorry. That\'s what they want, us fighting. I believe you."', next: 'd1', quality: 0.9, feedback: 'Saying sorry fast repairs trust. Now you\'re a team again.' },
+          ] },
+        d1: { from: 'them', name: 'Zoya (private chat)', text: 'maybe i should just delete my account. and leave the channel. you guys can find another camera person.',
+          options: [
+            { text: '"You don\'t have to decide today. Let\'s turn on the comment filter, and tell Divyesh Sir and your Ammi. You didn\'t do anything wrong."', next: 'e1', quality: 1, feedback: 'Support, practical help and a trusted adult. And the reminder that it isn\'t her fault.' },
+            { text: '"Don\'t be dramatic, just ignore them 😅"', next: 'd2', quality: 0.3, feedback: '"Ignore it" can feel like "your hurt doesn\'t matter". Listen first.' },
+            { text: '"Yeah, maybe delete everything. Safer."', next: 'd2', quality: 0.4, feedback: 'A break can help, but she shouldn\'t lose what she loves because of bullies. And she still needs an adult in the loop.' },
+          ] },
+        d2: { from: 'them', name: 'Zoya (private chat)', text: 'ok. whatever.',
+          options: [
+            { text: '"Sorry, that came out wrong. It\'s really hurting you. Can we tell Divyesh Sir together at lunch?"', next: 'e1', quality: 0.9, feedback: 'Coming back and asking how she really feels is what a friend does.' },
+          ] },
+        e1: { from: 'narrator', text: 'Zoya sends a single 🫂. In the group, Dev quietly deletes the sticker. At lunch you both tell Divyesh Sir, with the screenshots.', end: true },
+        e2: { from: 'narrator', text: 'By lunch the sticker is in three groups. Zoya eats alone in the art room. Later, you find her there. You could still say sorry, and still tell a teacher.', end: true },
+      },
+    }],
+    outro: [
+      { speaker: 'zoya', text: 'Thanks for not laughing. Seriously. That\'s... a lot, today.' },
+      { speaker: 'divyesh', text: 'I\'ve seen the screenshots. Dev and Mihir, my table, after the bell. Zoya, you\'re not in any trouble. Not one bit.' },
+      { speaker: 'kabir', text: '*yawns so wide his jaw clicks* Sorry. Sorry. I played till two. BUT. After school, Game Zone. I found a hack. Free diamonds. Unlimited. 💎' },
+      { speaker: 'ananya', text: 'Kabir, nothing on the internet that says "unlimited" is free.' },
+    ],
+    takeaways: ['Don\'t join in, not even with an emoji', 'Trolls want replies: save, report, hide', 'Stand up in public, support in private, tell an adult'],
+    journal: 'Dev made Zoya into a sticker and the whole class laughed, for about ten seconds. Then two people said "stop it" after me, and it actually stopped.',
+  },
+
+  // ---------------------------------------------------------------- s10
+  {
+    id: 's10', number: 10, act: 2, skill: 'fraud', npc: 'kabir', location: 'game_zone',
+    title: t('Free Diamonds, 2 AM', 'मुफ़्त डायमंड, रात के 2 बजे', 'ফ্রি ডায়মন্ড, রাত ২টো', 'फुकट डायमंड, रात्रीचे २', 'ఉచిత డైమండ్లు, రాత్రి 2 గంటలు', 'இலவச டைமண்ட், இரவு 2 மணி'),
+    summary: 'At the mall\'s Game Zone, Kabir shows off a "free diamonds generator" and the loot crates he bought with his Ammi\'s UPI at 2 AM.',
+    objective: 'Find Kabir at the Game Zone in Palanpur Mall. He says he\'s found a "hack".',
+    hook: { thread: 'kabir', text: 'BRO. game zone. after school. FREE DIAMONDS GENERATOR. works 100%. come fast before they patch it 💎💎💎' },
+    intro: [
+      { speaker: 'tanvi', text: 'Your friend has been on that bench since 3:30. Not playing a single machine. Just his phone. I charge for the bench next time, haan.' },
+      { speaker: 'kabir', text: 'Finally! Look. Look! "BRX Diamond Generator". You type your Battle Royale X username and password, it adds 99,999 diamonds. Free!' },
+      { speaker: 'player', text: 'Your eyes are red, Kabir.' },
+      { speaker: 'kabir', text: 'Ranked season ends Sunday. I played till 2. Also maybe... I bought six Mythic Crates. With Ammi\'s UPI. She gave me the PIN once for a recharge.' },
+      { speaker: 'kabir', text: 'One thousand eight hundred rupees. And I STILL didn\'t get the dragon skin. So the generator is basically my only hope.' },
+      { speaker: 'kabir', text: 'Funny thing, Rohan sent me this exact site months ago. Next day he wrote "don\'t use it, it ate my account". But he\'s dramatic, na?' },
+    ],
+    stages: [{
+      engine: 'dilemma', prompt: 'Kabir pushes his phone into your hands. "You do it. You\'re lucky."',
+      steps: [
+        { id: 's10a', scene: 'The generator page: "Enter username + password ➜ Choose 99,999 💎 ➜ Human verification: enter the OTP we send you." A counter says "2,341 players online now".', speaker: 'kabir', question: 'Kabir is bouncing. "Type it in! What\'s the worst that can happen?"', skill: 'fraud', difficulty: 1,
+          options: [
+            { text: 'Type in his username, password and the OTP', quality: 0, feedback: 'That\'s the worst that can happen: they log in as him, change the password and sell his account. Exactly what "ate" Rohan\'s.' },
+            { text: 'Close it. Games only sell diamonds inside the game. Nobody can "generate" them.', quality: 1, feedback: 'Right. Any site that wants your password and OTP is stealing your account, not giving you anything.' },
+            { text: 'Try it with a spare account first', quality: 0.3, feedback: 'Safer than his main account, but it still hands strangers a login, and some of these sites install junk too. Just close it.' },
+          ] },
+        { id: 's10b', scene: 'A pop-up in the game: "🔥 MYTHIC CRATE 70% OFF. 04:59 left! 1 in 3 players got the Dragon skin today!" Kabir has already spent ₹1,800.', speaker: 'kabir', question: '"One more and I\'ll definitely get it. Then the ₹1,800 isn\'t wasted, right?"', skill: 'fraud', difficulty: 2,
+          options: [
+            { text: 'Buy one more, he\'s so close', quality: 0, feedback: 'Crates are a lucky draw. The game doesn\'t "owe" him the skin because he already spent. The timer is there to stop him thinking.' },
+            { text: '"The money\'s already gone. Chasing it just loses more. Let\'s stop here."', quality: 1, feedback: 'Exactly. Stopping is the only way to stop losing. The countdown is a pressure trick.' },
+            { text: 'Tell him to use his birthday money instead of Ammi\'s', quality: 0.3, feedback: 'At least it\'s his money, but the crate is still a gamble built to keep him paying.' },
+          ] },
+        { id: 's10c', scene: 'Kabir\'s phone, last night: a squad invite at 1:47 AM, "one more match bro??", a 4% battery warning and the charger cable under his pillow.', question: 'How can Kabir actually sleep before ranked season ends?', skill: 'wellbeing', difficulty: 2,
+          options: [
+            { text: 'Turn on the game\'s play-time limit, put the phone on charge in the kitchen at 10, and tell the squad he\'s offline after 10', quality: 1, feedback: 'Settings, a place and a promise to friends. Rank means nothing if he plays half-asleep anyway.' },
+            { text: 'Play with the screen dimmed so Ammi doesn\'t notice', quality: 0, feedback: 'Hiding it doesn\'t change what it does to his sleep, mood or marks.' },
+            { text: 'Only play till 12 on school nights', quality: 0.4, feedback: 'Better than 2, but he needs to wake at 6:30. Midnight still leaves him wrecked.' },
+          ] },
+        { id: 's10d', scene: 'Kabir stares at the UPI history: six payments of ₹300 at 1:12, 1:20, 1:31, 1:40, 1:52 and 2:03 AM. "Ammi will kill me. Maybe I just delete the messages?"', question: 'What now?', skill: 'fraud', difficulty: 2,
+          options: [
+            { text: '"Tell her tonight. I\'ll come with you. Ask her to change the UPI PIN and turn on purchase approval in the game."', quality: 1, feedback: 'The truth plus a fix. Most parents get angry for an hour and then help. A secret like this only grows.' },
+            { text: 'Delete the payment SMS and hope she doesn\'t check', quality: 0, feedback: 'She\'ll see it in the bank statement, and then it\'s about the hiding, not the crates.' },
+            { text: 'Ask Kinjal Didi to pay it back secretly', quality: 0.4, feedback: 'Telling his sister is a start, but Ammi\'s PIN still needs changing. That\'s her money and her account.' },
+          ] },
+      ],
+    }],
+    outro: [
+      { speaker: 'kabir', text: '...Okay. Okay. Tonight. You\'re coming, and you\'re standing in front of me.' },
+      { speaker: 'tanvi', text: 'Smart friend you\'ve got. Half the kids in here have lost an account to those "generators". Diamonds come from the shop, nowhere else.' },
+      { speaker: 'kabir', text: 'Dabeli on me after this. Wait. I have no money. Dabeli on you?' },
+      { speaker: 'papa', text: '(Message from Papa) Beta, come by the workshop tomorrow after school? Nilesh has big news. Very big. 💎📈' },
+    ],
+    takeaways: ['Diamond "generators" steal accounts', 'Never chase money spent on loot crates', 'The phone charges outside the bedroom'],
+    journal: 'Kabir told his Ammi about the ₹1,800. She was furious for exactly one hour, then she made him hot chocolate and changed her PIN. He says I am now his "official conscience".',
+  },
+
+  // ---------------------------------------------------------------- s11
+  {
+    id: 's11', number: 11, act: 2, skill: 'fraud', npc: 'papa', location: 'papa_workshop',
+    title: t('Digital Diamonds', 'डिजिटल हीरे', 'ডিজিটাল হীরে', 'डिजिटल हिरे', 'డిజిటల్ వజ్రాలు', 'டிஜிட்டல் வைரங்கள்'),
+    summary: 'In Papa\'s polishing workshop, everyone is talking about HeeraCoin: "1% daily on digital diamonds". Nilesh has already put in his savings.',
+    objective: 'Visit Papa\'s workshop in Heera Bazaar. He sounds very excited.',
+    hook: { thread: 'papa', text: 'Workshop after school? Nilesh is showing everyone his phone. You\'re the phone expert now! 😄💎' },
+    intro: [
+      { speaker: 'nilesh', text: 'See, see! ₹50,000 on Monday. Today, ₹53,060! The app shows every day\'s profit. Digital diamonds, sheth. No dust, no polishing!' },
+      { speaker: 'papa', text: 'One percent daily, beta. Daily! The bank gives your Maa seven percent in a whole year.' },
+      { speaker: 'nilesh', text: 'Mehta-bhai\'s son is in. Half of Heera Bazaar is in. Sameer sir himself calls me every evening. And the bonus slot closes Friday.' },
+      { speaker: 'player', text: 'Papa, can I see what they\'ve sent you?' },
+      { speaker: 'papa', text: 'Of course. Here. Group, ads, Nilesh\'s app, everything. Tell me which ones are solid. I trust your eyes.' },
+    ],
+    stages: [{
+      engine: 'classify', prompt: 'Papa hands you his phone over the whirring wheels. "Which of these look solid to you, beta?"',
+      verdicts: ['Looks genuine', 'Scam signs'],
+      items: [
+        { id: 'h1', kind: 'ad', from: 'HeeraCoin (sponsored)', body: 'Own DIGITAL DIAMONDS 💎 [[a|Guaranteed 1% daily returns]]. [[b|Trusted by Palanpur\'s diamond families]]. [[c|Only 200 slots left this week!]]', answer: 1,
+          flags: [{ id: 'a', explain: 'No honest investment can guarantee a return, let alone 1% every single day.' }, { id: 'b', explain: 'Name-dropping your own community is social proof, built to make you feel safe.' }, { id: 'c', explain: 'Fake scarcity pushes you to pay before you think.' }],
+          explain: 'Guaranteed sky-high returns, social proof and a deadline: the three signs of an investment scam.', skill: 'fraud', difficulty: 1 },
+        { id: 'h2', kind: 'chat', from: 'HeeraCoin Palanpur 💎 (1,204 members)', body: '[[a|Rameshbhai withdrew ₹2,00,000 today!! 🎉]] [screenshot] Welcome new members. [[b|Refer 3 family members and get 5% bonus]] with code [[c|SMK-PLN-221]]. Regards, Sameer, Senior Relationship Manager.', answer: 1,
+          flags: [{ id: 'a', explain: 'Screenshots of other people\'s "withdrawals" are easy to fake and prove nothing.' }, { id: 'b', explain: 'Paying you to recruit family is how pyramid schemes grow.' }, { id: 'c', explain: 'A referral code that tracks who you brought in. Where else have you seen "SMK"?' }],
+          explain: 'Big group, happy screenshots and rewards for recruiting. The money comes from the people who join next.', skill: 'fraud', difficulty: 2 },
+        { id: 'h3', kind: 'app', from: 'Nilesh\'s HeeraCoin app', body: 'Balance: ₹53,060 ▲ Today +₹525. Withdrawal: [[a|available after 90-day lock-in]]. [[b|Early withdrawal fee 15%]]. [[c|Top up now to keep your 🔥 7-day streak!]]', answer: 1,
+          flags: [{ id: 'a', explain: 'The number goes up on screen, but you can\'t take it out. A screen number is not money.' }, { id: 'b', explain: 'Big fees to get your own money back are a trap.' }, { id: 'c', explain: 'Streaks are a game trick to keep you putting more in.' }],
+          explain: 'A balance you can\'t withdraw is just a number someone typed.', skill: 'fraud', difficulty: 2 },
+        { id: 'h4', kind: 'sms', from: 'NAGBNK', body: 'Dear Customer, your Fixed Deposit ending 4471 has been renewed at 7.10% p.a. for 1 year. For details, visit your branch or use the official Nagar Bank app. Never share your OTP.', answer: 0,
+          flags: [], explain: 'A bank sender ID, a normal yearly rate, no link and no rush. Boring, honest money looks like this.', skill: 'fraud', difficulty: 1 },
+        { id: 'h5', kind: 'post', from: 'Reel by @palanpur_rich_life', body: 'Palanpur ka ladka! [[a|₹10 lakh in 3 months]] from HeeraCoin 🚗🏖️ [[b|Link in bio]], [[c|DM me for "VIP group"]]', answer: 1,
+          flags: [{ id: 'a', explain: 'Overnight-rich stories are adverts, not proof.' }, { id: 'b', explain: 'Links in bio from unknown accounts lead to sign-up pages that take your money.' }, { id: 'c', explain: '"VIP groups" move you somewhere private where the pressure begins.' }],
+          explain: 'Flashy lifestyle reels are paid to make you jealous enough to join.', skill: 'fraud', difficulty: 1 },
+        { id: 'h6', kind: 'chat', from: 'Dineshbhai (CA, family accountant)', body: 'Rajeshbhai, saw the HeeraCoin thing in our society group. Before putting in even one rupee, show me who regulates it and where their office is. Come Saturday, we\'ll look together. 🙏', answer: 0,
+          flags: [], explain: 'Someone you know, asking for checks, with no pressure. This is the advice to follow.', skill: 'fraud', difficulty: 2 },
+        { id: 'h7', kind: 'call', from: 'Missed call + voice note: "Sameer, HeeraCoin"', body: 'Rajeshbhai, namaste! Your worker Nilesh is already earning. [[a|Today is the last day for the diamond family bonus]]. [[b|Don\'t discuss with too many people]], they get jealous. [[c|Just send to this UPI]] and I\'ll activate you personally.', answer: 1,
+          flags: [{ id: 'a', explain: '"Last day" is always the day they call you.' }, { id: 'b', explain: 'Keeping you from asking others is how scammers stop anyone warning you.' }, { id: 'c', explain: 'Real investments don\'t start with a UPI transfer to a person on a phone call.' }],
+          explain: 'Urgency, secrecy and money straight to a UPI ID. Hang up and talk to people you trust.', skill: 'social_engineering', difficulty: 3 },
+      ],
+    }],
+    outro: [
+      { speaker: 'papa', text: 'Hmm. Hmm. When you lay it out like that... But Nilesh\'s number IS going up, beta. I can see it.' },
+      { speaker: 'nilesh', text: 'Sheth, just think about it. Friday is the last day.' },
+      { speaker: 'papa', text: 'Okay, okay. I won\'t put in anything this week. I\'ll ask Dineshbhai on Saturday. Happy, expert?' },
+      { speaker: 'ananya', text: '(Message) EMERGENCY. Library. NOW. Fatima Ma\'am says half our Mithi Vav script is MADE UP?!?! I didn\'t make anything up!! 😭' },
+    ],
+    takeaways: ['Guaranteed high returns = scam', 'A screen balance you can\'t withdraw isn\'t money', 'Ask a trusted expert before investing a rupee'],
+    journal: 'Papa\'s workshop smells of oil and diamond dust, and everyone in it is in love with an app. Papa promised to wait till Saturday. I hope Nilesh waits too.',
+  },
+
+  // ---------------------------------------------------------------- s12
+  {
+    id: 's12', number: 12, act: 2, skill: 'ai', npc: 'ananya', location: 'library',
+    title: t('The Chatbot\'s Stepwell', 'चैटबॉट की बावड़ी', 'চ্যাটবটের ধাপকুয়ো', 'चॅटबॉटची बारव', 'చాట్‌బాట్ మెట్లబావి', 'சாட்பாட்டின் படிக்கிணறு'),
+    summary: 'Ananya\'s AI chatbot wrote the Mithi Vav script with invented "facts" and a fake reference. Mrs. Fatima shows how to check what\'s true.',
+    objective: 'Run to the library. Ananya\'s Mithi Vav script is in trouble.',
+    hook: { thread: 'ananya', text: 'library pls pls pls. fatima ma\'am circled half the script in RED. 😭' },
+    intro: [
+      { speaker: 'ananya', text: 'I asked GyaanBot for "a professional history script about Mithi Vav". It sounded SO professional. It even gave a reference!' },
+      { speaker: 'fatima', text: 'It did. "Gujarat Heritage Journal, Volume 12, page 44". I\'ve run this library for twenty-two years. That journal doesn\'t exist.' },
+      { speaker: 'ananya', text: 'But... why would it make up a book?' },
+      { speaker: 'fatima', text: 'Because it\'s built to sound right, beta, not to be right. It guesses the next likely word. Sometimes the likely word is a lie in a nice sari.' },
+      { speaker: 'ananya', text: 'I was up till two fixing the wording. I wanted it perfect.' },
+      { speaker: 'fatima', text: 'Then let\'s make it true first. Perfect can wait. Come, both of you, go through it line by line.' },
+    ],
+    stages: [{
+      engine: 'classify', prompt: 'Mrs. Fatima spreads the script, the printouts and Ananya\'s laptop across the reading table. "Keep it, or fix it first?"',
+      verdicts: ['Keep it', 'Fix it first'],
+      items: [
+        { id: 'ai1', kind: 'post', from: 'Script, line 1', subject: 'Source: the board at Mithi Vav + Hemant Kaka, caretaker', body: 'Mithi Vav is an old stepwell in Palanpur. The steps go down to the water, and it stays cool even in May.', answer: 0,
+          flags: [], explain: 'Simple, checked at the site, and backed by a person who knows the place. Keep it.', skill: 'ai', difficulty: 1 },
+        { id: 'ai2', kind: 'post', from: 'Script, line 4', subject: 'Source: [[s|GyaanBot (no source)]]', body: 'Mithi Vav was built [[a|in exactly 1347 by Queen Mithibai]], who [[b|drank from it on her wedding day]] and [[c|cursed anyone who lies near its water]].', answer: 1,
+          flags: [{ id: 's', explain: 'A chatbot answer is not a source. Where did it get this?' }, { id: 'a', explain: 'A very exact date and a named queen, with nothing to back them up. Classic made-up "fact".' }, { id: 'b', explain: 'A cute story detail that no book or person confirms.' }, { id: 'c', explain: 'Dramatic legends are fun, but only if you say "legend" and someone actually tells it.' }],
+          explain: 'Confident, specific and completely unchecked. AI often invents names and dates. Check them or cut them.', skill: 'ai', difficulty: 2 },
+        { id: 'ai3', kind: 'post', from: 'Script, references', body: 'Source: [[a|"Gujarat Heritage Journal", Vol. 12, p. 44]]', answer: 1,
+          flags: [{ id: 'a', explain: 'Mrs. Fatima searched the catalogue and the publisher\'s list: this journal does not exist. AI can invent references too.' }],
+          explain: 'Always look up a reference yourself before you cite it.', skill: 'ai', difficulty: 3 },
+        { id: 'ai4', kind: 'media', from: 'Our own footage, day 4', body: 'Dadaji on camera at Mithi Vav: "When I was a boy, we came here after the cricket matches to cool our feet." (Recorded with his permission.)', answer: 0,
+          flags: [], explain: 'A real memory from a real person, recorded with permission. Credit him by name.', skill: 'footprint', difficulty: 1 },
+        { id: 'ai5', kind: 'post', from: 'Ananya\'s homework essay, to be submitted', body: 'Three paragraphs [[a|pasted straight from GyaanBot]], [[b|submitted under her own name]], with [[c|no mention that AI helped]].', answer: 1,
+          flags: [{ id: 'a', explain: 'Copy-paste means it isn\'t her thinking, and it may carry the same invented facts.' }, { id: 'b', explain: 'Handing in work as yours when it isn\'t is dishonest, even if it\'s a machine\'s.' }, { id: 'c', explain: 'If you used AI to brainstorm or check grammar, say so. Teachers usually just want honesty.' }],
+          explain: 'Use AI as a helper, not a ghost-writer. Write in your own words and say how you used it.', skill: 'ai', difficulty: 2 },
+        { id: 'ai6', kind: 'media', from: 'Image for the thumbnail', subject: '"Mithi Vav in 1900", from an AI image app', body: 'A golden, perfect photo. [[a|The water glows like a film poster]], [[b|one person on the steps has six fingers]], and [[c|there is no photographer or archive named]].', answer: 1,
+          flags: [{ id: 'a', explain: 'Too-perfect light is common in AI images.' }, { id: 'b', explain: 'Extra fingers and melted details are giveaways.' }, { id: 'c', explain: 'A real old photo comes from somewhere: an archive, a family album, a museum.' }],
+          explain: 'An AI picture shown as a "real old photo" misleads viewers. Label it as AI art, or use your own footage.', skill: 'ai', difficulty: 2 },
+        { id: 'ai7', kind: 'post', from: 'Library shelf: District Gazetteer (reference section)', body: 'A printed government district handbook with a short entry on stepwells of the area, its publisher and year on the first page.', answer: 0,
+          flags: [], explain: 'A real, findable book with a publisher. Quote it carefully and cite the page.', skill: 'ai', difficulty: 1 },
+      ],
+    }],
+    outro: [
+      { speaker: 'ananya', text: 'So the true version is shorter. And kind of... better? Dadaji\'s cricket story is the best bit.' },
+      { speaker: 'fatima', text: 'Shorter and true beats long and lovely. Now go and sleep, Ananya. A tired brain believes anything.' },
+      { speaker: 'fatima', text: 'Oh, and one more thing. That @sach_bolo account your class keeps whispering about? Every post goes up at exactly 11:11 PM. That\'s not a person staying up. That looks like scheduled posting, the sort of thing video-editing apps do.' },
+      { speaker: 'fatima', text: 'Also, your friend Rohan. He\'s been at that corner computer every free period this week. He shuts the screen whenever anyone walks past. Is he alright?' },
+      { speaker: 'maa', text: '(Message from Maa) Beta, Didi\'s light was on at 3 last night again. Boards in two weeks. Sit with her a little after dinner? Don\'t tell her I asked. ❤️' },
+    ],
+    takeaways: ['AI can sound sure and still be wrong', 'Check every name, date and reference yourself', 'Say when you used AI; write in your own words'],
+    journal: 'GyaanBot invented a whole queen and a book. Mrs. Fatima found out in four minutes. Our script is shorter now, and every line in it is true.',
+  },
+
+  // ---------------------------------------------------------------- s13
+  {
+    id: 's13', number: 13, act: 2, skill: 'wellbeing', npc: 'didi', location: 'didi_room',
+    title: t('Only 40 Likes', 'सिर्फ़ 40 लाइक', 'মাত্র ৪০টা লাইক', 'फक्त ४० लाईक्स', 'కేవలం 40 లైక్‌లు', 'வெறும் 40 லைக்குகள்'),
+    summary: 'The night before a mock board exam, Didi deletes a post with "only" 40 likes, smooths her face in an app and scrolls till 3 AM. A sister talk.',
+    objective: 'Didi\'s light is still on. Knock on her door.',
+    hook: { thread: 'didi', text: 'r u awake. don\'t say anything to maa. just come.' },
+    intro: [
+      { speaker: 'didi', text: 'Close the door. Don\'t look at me, I look terrible. ...I deleted it. The photo from Navratri. Forty likes in three hours. Forty.' },
+      { speaker: 'didi', text: 'Riya posted a coffee cup. A COFFEE CUP. Two thousand. And she has clear skin and a ring light and she\'s already done her physics.' },
+      { speaker: 'player', text: 'I liked that photo. You were laughing in it. Like, properly laughing.' },
+      { speaker: 'didi', text: 'I was going to repost it. With this app. See? It smooths everything. Makes my face thinner. Lighter. ...It doesn\'t really look like me, does it.' },
+      { speaker: 'player', text: 'It looks like a cousin of yours who doesn\'t eat dhokla.' },
+      { speaker: 'didi', text: '*laughs, then wipes her eyes* I opened Reelz at eleven to check one thing. Then it was three. Every night. I\'m so tired, and the mock is on Monday.' },
+      { speaker: 'didi', text: 'Will you set it up for me? The limits and things. If I do it myself, I\'ll cheat. You I\'ll listen to. Maybe.' },
+    ],
+    stages: [{
+      engine: 'toggles', prompt: 'Didi hands you her phone, warm from four hours in her hand. "Make it so 3 AM me can\'t win."',
+      app: { name: 'Digital Wellbeing', icon: '🌙', accent: '#7b6cff' },
+      settings: [
+        { id: 'w1', label: 'Reelz app timer', desc: 'After the limit, the app greys out for the day', options: ['No limit', '1 hour a day', '30 minutes a day'], safe: [1, 2], initial: 0, why: 'A limit decides for tired-you. The feed never ends on its own, so something has to end it.', skill: 'wellbeing' },
+        { id: 'w2', label: 'Bedtime mode (10:30 PM – 6 AM)', desc: 'Screen goes grey, notifications go silent', options: ['Off', 'On'], safe: [1], initial: 0, why: 'A grey screen is boring on purpose. Sleep before boards matters more than any reel.', skill: 'wellbeing' },
+        { id: 'w3', label: 'Like counts on your posts', desc: 'Show or hide the number of likes', options: ['Show', 'Hide'], safe: [1], initial: 0, why: 'Forty or two thousand, the photo is the same photo. Hiding the number breaks the scoreboard.', skill: 'wellbeing' },
+        { id: 'w4', label: 'Camera "Auto-beauty" filter', desc: 'Smooths skin and reshapes the face on every photo', options: ['Always on', 'Off'], safe: [1], initial: 0, why: 'When every photo is edited, your real face starts to feel like a mistake. It isn\'t.', skill: 'wellbeing' },
+        { id: 'w5', label: 'Reelz notifications', desc: '"Riya posted for the first time in a while!"', options: ['All', 'Summary at 7 PM', 'Off'], safe: [1, 2], initial: 0, why: 'Every ping pulls you back in. A summary lets you check once, on your terms.', skill: 'wellbeing' },
+        { id: 'w6', label: 'Accounts that make you feel worse', desc: '14 "perfect life" accounts in your feed', options: ['Keep seeing them', 'Mute them'], safe: [1], initial: 0, why: 'Muting isn\'t rude, and they never know. Your feed should be a place you like being.', skill: 'wellbeing' },
+        { id: 'w7', label: 'Where the phone sleeps', desc: '', options: ['Under the pillow', 'Charging on the study desk'], safe: [1], initial: 0, why: 'Out of reach means out of mind at 3 AM.', skill: 'wellbeing' },
+      ],
+    }],
+    outro: [
+      { speaker: 'didi', text: 'Grey screen. Ugh. It\'s so ugly. ...Thank you. When did you get so wise?' },
+      { speaker: 'player', text: 'I have a good Didi. She taught me everything. Mostly how to hide from Maa.' },
+      { speaker: 'didi', text: 'Deal: if I\'m not okay, I\'ll tell Maa. Not just you. And if you\'re ever not okay, you tell me. Promise?' },
+      { speaker: 'didi', text: 'Oh, and that @sach_bolo creep who keeps writing on your channel? I checked. It follows exactly one account in the whole world: @starmaker.talent. Weird, na?' },
+      { speaker: 'zoya', text: '(Crew group, 7:02 AM) GUYS. 1,000 SUBSCRIBERS!!! 🎉🎉🎉 AND we got a BRAND DEAL DM!!! Cyber Cell open day at 11, Vishal Sir is taking the club. Talk there!!' },
+    ],
+    takeaways: ['Likes measure a feed, not a person', 'Filters and edits shrink how you see your real face', 'App timers and bedtime mode decide for tired-you; asking for help is strong'],
+    journal: 'Didi let me set her phone to grey at 10:30. She fell asleep before 11, first time in weeks. We pinky-promised to tell Maa if we\'re ever not okay.',
+  },
+
+  // ---------------------------------------------------------------- s14
+  {
+    id: 's14', number: 14, act: 2, skill: 'social_engineering', npc: 'inspector', location: 'police',
+    title: t('A Brand Deal from Nowhere', 'अनजान ब्रांड डील', 'অচেনা ব্র্যান্ড ডিল', 'अनोळखी ब्रँड डील', 'ఎక్కడినుంచో బ్రాండ్ డీల్', 'எங்கிருந்தோ ஒரு பிராண்ட் டீல்'),
+    summary: '1,000 subscribers! "Sameer Bhai of StarMaker Talent" offers a brand deal: Aadhaar, home addresses, a ₹999 fee, and "keep it a surprise from parents". The crew reads it with Inspector Kavita at the Cyber Suraksha open day.',
+    objective: 'Cyber Suraksha open day at the police station. Show Inspector Kavita the "brand deal".',
+    hook: { thread: 'crew', text: 'Zoya: 1000!!! 🎉 Kabir: BRAND DEAL BRO WE\'RE FAMOUS. Ananya: it might be fake. Kabir: let me have this one moment ananya' },
+    intro: [
+      { speaker: 'kabir', text: '"Hi Palanpur Diaries! 🌟 I\'m Sameer Bhai, StarMaker Talent. We manage 200+ young creators." Two hundred! We\'re going to be on billboards!' },
+      { speaker: 'zoya', text: 'He said my camera work is "national level". National level!' },
+      { speaker: 'ananya', text: 'He also said "send Aadhaar". That\'s the part I\'m stuck on.' },
+      { speaker: 'inspector', text: 'You\'re the Palanpur Diaries lot? I watched your Mithi Vav episode. Good work. Now, what\'s this "deal" I keep hearing about from across the hall?' },
+      { speaker: 'kabir', text: 'Ma\'am, it\'s real! He sent a voice note and everything. Listen.' },
+      { speaker: SAMEER, text: '(Voice note) Superstars! Congratulations on 1,000! Big brand, big money. Just small formalities, haan? And let\'s keep it a surprise from parents. They\'ll be so proud when the cheque comes. 😉' },
+      { speaker: 'inspector', text: 'Hm. "Surprise from parents." Let\'s go through his messages one by one. And a couple of real ones, so you can see the difference.' },
+    ],
+    stages: [{
+      engine: 'classify', prompt: 'Inspector Kavita scrolls the crew\'s DMs on the big screen at her stall. "Normal, or warning sign?"',
+      verdicts: ['Normal', 'Warning sign'],
+      items: [
+        { id: 'sm1', kind: 'chat', from: 'Sameer Bhai | StarMaker Talent ✨', body: '[[a|You are the most talented kids in Gujarat]] 🌟 [[b|We manage 200+ creators]] (sorry, our website is under maintenance).', answer: 1,
+          flags: [{ id: 'a', explain: 'Big flattery from a stranger is how grooming and scams both begin. It makes you want to say yes.' }, { id: 'b', explain: 'A claim you can\'t check, and a website that conveniently doesn\'t work.' }],
+          explain: 'Flattery and claims you can\'t verify. Nice words are free.', skill: 'social_engineering', difficulty: 2 },
+        { id: 'sm2', kind: 'chat', from: 'Sameer Bhai | StarMaker Talent ✨', body: 'For the contract, send [[a|an Aadhaar photo of each member]] and [[b|your home addresses for the gift hamper]]. [[c|Also your parents\' numbers, for the bank transfer]].', answer: 1,
+          flags: [{ id: 'a', explain: 'Aadhaar photos can be misused for fake SIMs, loans and accounts.' }, { id: 'b', explain: 'A stranger now knows where each of you sleeps.' }, { id: 'c', explain: 'Parents\' numbers are the next targets for OTP and "relative in trouble" scams.' }],
+          explain: 'No brand needs children\'s ID cards and home addresses over DM.', skill: 'privacy', difficulty: 1 },
+        { id: 'sm3', kind: 'chat', from: 'Sameer Bhai | StarMaker Talent ✨', body: 'Small [[a|₹999 portfolio fee]] per member, fully refundable after the first campaign. [[b|Offer valid till midnight only]] ⏰', answer: 1,
+          flags: [{ id: 'a', explain: 'Real sponsors pay you. They never charge you to be sponsored.' }, { id: 'b', explain: 'A midnight deadline leaves no time to ask anyone.' }],
+          explain: 'You pay, they vanish. "Refundable" means nothing from a stranger.', skill: 'fraud', difficulty: 1 },
+        { id: 'sm4', kind: 'chat', from: 'Sameer Bhai | StarMaker Talent ✨', body: '[[a|Let\'s keep it a surprise from your parents]] 😉 And [[b|let\'s move to Chatsy]], Instagram DMs are slow. [[c|Just you, don\'t add the whole group]].', answer: 1,
+          flags: [{ id: 'a', explain: 'An adult asking a child to keep secrets from parents is the biggest warning sign there is.' }, { id: 'b', explain: 'Moving to a private app takes you away from where others can see and report.' }, { id: 'c', explain: 'Splitting you from your friends makes you easier to pressure.' }],
+          explain: 'Secrecy, a private app, one-on-one. That\'s the grooming pattern. Tell a parent at once.', skill: 'social_engineering', difficulty: 2 },
+        { id: 'sm5', kind: 'chat', from: 'Sameer Bhai | StarMaker Talent ✨', body: '[[a|Your editor Rohan already signed with us]] 😉 [[b|Don\'t you trust me?]] Others are ready, only you people are making it complicated.', answer: 1,
+          flags: [{ id: 'a', explain: 'Using a friend\'s name makes it feel safe. Has Rohan told you anything about this?' }, { id: 'b', explain: 'Guilt-tripping you for asking questions is pressure, not kindness.' }],
+          explain: 'Pressure through a friend\'s name and guilt. A real offer can handle questions.', skill: 'social_engineering', difficulty: 3 },
+        { id: 'sm6', kind: 'email', from: 'Hasmukh Patel, Editor <editor@banassamachar.in>', subject: 'Your Mithi Vav video', body: 'Dear Palanpur Diaries team, we\'d like to feature your Mithi Vav episode on our Sunday youth page. Please ask a parent to call our office on the number printed in the newspaper. There is no fee of any kind.', answer: 0,
+          flags: [], explain: 'A known local paper, asks for a parent, tells you to use a number you can check yourself, and no money. Normal.', skill: 'social_engineering', difficulty: 2 },
+        { id: 'sm7', kind: 'chat', from: 'Raju Bhai (Raju\'s Dabeli, food street)', body: 'Beta, can you say my stall name in your next food video? Dabeli free for the whole crew for a week! But first ask your mummy-papa, okay? 😄', answer: 0,
+          flags: [], explain: 'Someone you know, a small fair trade, and he tells you to ask your parents. That\'s what a genuine collab looks like.', skill: 'social_engineering', difficulty: 1 },
+      ],
+    }],
+    outro: [
+      { speaker: 'inspector', text: 'Here\'s my one rule. The moment any adult says "keep it from your parents", that\'s the moment you tell your parents. Every time.' },
+      { speaker: 'inspector', text: 'Block him, report the account, keep the screenshots. And this number lives in your phone from today: 1930. Or cybercrime.gov.in.' },
+      { speaker: 'kabir', text: 'Bye-bye billboards. ...Okay, fine, Raju Bhai\'s dabeli deal is the better deal anyway.' },
+      { speaker: 'zoya', text: 'Weird thing. @sach_bolo just posted a photo of the police station gate. At 11:40. Someone was outside, watching.' },
+      { speaker: 'ananya', text: 'Rohan said he\'d come today. His phone\'s been switched off since morning. And... "your editor already signed"? He never said anything to us.' },
+    ],
+    takeaways: ['Real sponsors pay you; they never charge you', 'No ID, address or parents\' numbers to strangers', '"Keep it from your parents" means tell your parents now; report on 1930'],
+    journal: 'We hit 1,000 subscribers and a stranger tried to buy us for ₹999 each. Inspector Kavita says the secret part was the giveaway. Why would Sameer say Rohan signed?',
+  },
+
+  // ---------------------------------------------------------------- s15
+  {
+    id: 's15', number: 15, act: 2, skill: 'phishing', npc: 'pillai', location: 'bus_stand',
+    title: t('Platform Number One', 'प्लेटफ़ॉर्म नंबर एक', 'এক নম্বর প্ল্যাটফর্ম', 'फलाट क्रमांक एक', 'ఒకటో నంబర్ ప్లాట్‌ఫాం', 'முதலாம் நடைமேடை'),
+    summary: 'Filming Palanpur Junction with Dadaji and his old junior Mr. Pillai: a "free" Wi-Fi, a charging kiosk, a QR "ticket refund", and a strange message from Rohan.',
+    objective: 'Meet Dadaji at Palanpur Junction. He\'s giving the crew a station tour.',
+    hook: { thread: 'dadaji', text: 'Beta, 4 o\'clock, platform 1. Pillai will show us the signal cabin! Bring the camera. Jai Shri Krishna 🚂' },
+    intro: [
+      { speaker: 'dadaji', text: 'Thirty-one years on this platform. Pillai, tell them about the night the signal lamp went out and I walked the line with a lantern!' },
+      { speaker: 'pillai', text: 'Sir, you tell it every time, and every time the lantern gets bigger. Welcome, Palanpur Diaries! Film anything except the tracks. Stay behind the yellow line.' },
+      { speaker: 'dadaji', text: 'First, upload my good side. My phone says "connect to Wi-Fi". Free Wi-Fi! In my day the only free thing at a station was advice.' },
+      { speaker: 'player', text: 'And my phone\'s on 4%. The raw footage is four gigs. Okay. Let\'s be careful.' },
+    ],
+    stages: [{
+      engine: 'dilemma', prompt: 'The 4:20 to Ahmedabad is whistling in. Everyone wants something from your phone at once.',
+      steps: [
+        { id: 's15a', scene: 'Two networks appear. "PalanpurJn_Official", whose login page sends an OTP to your own number, as on the board by the ticket window. And "SMK_Free_WiFi ⚡ FAST", which opens a page: "Log in with your Reelz account to continue".', question: 'You need to upload 4 GB of footage and check the channel.', skill: 'phishing', difficulty: 2,
+          options: [
+            { text: 'SMK_Free_WiFi: it\'s faster, and logging in with Reelz is easy', quality: 0, feedback: 'A Wi-Fi that wants your social login is collecting passwords. Your channel would be theirs by tonight.' },
+            { text: 'Use the station\'s official network for the upload only. No logins to the channel, bank or email on public Wi-Fi.', quality: 1, feedback: 'The name on the official board, an OTP to your own number, and nothing sensitive on public networks.' },
+            { text: 'Wait and upload at home on the family Wi-Fi', quality: 0.9, feedback: 'Safe and simple. Patience beats risk.' },
+          ] },
+        { id: 's15b', scene: 'A shiny kiosk: "FREE FAST CHARGING 🔌 Plug in your USB cable." Next to it, an ordinary wall socket by the waiting-room bench. You have your own adapter in your bag.', question: 'Phone at 3%.', skill: 'malware', difficulty: 2,
+          options: [
+            { text: 'Use the kiosk\'s USB port', quality: 0.2, feedback: 'A USB port can carry data as well as power. A tampered one could try to read or infect a phone. Rare, but easy to avoid.' },
+            { text: 'Use your own adapter in the wall socket', quality: 1, feedback: 'Power only, no data. Same with a power bank. That\'s the safe way.' },
+            { text: 'Borrow a stranger\'s power bank', quality: 0.3, feedback: 'Kind, maybe, but you don\'t know what it is. Your own adapter is right there.' },
+          ] },
+        { id: 's15c', scene: 'Dadaji\'s phone: "RAIL-REFUND: Your cancelled ticket refund of ₹1,240 is pending. Scan the QR to RECEIVE the money in your account." A QR code below. Dadaji never cancelled any ticket.', speaker: 'dadaji', question: '"Free money, beta! Should I scan?"', skill: 'phishing', difficulty: 2,
+          options: [
+            { text: 'Scan it, it\'s only to receive', quality: 0, feedback: 'You never scan a QR or enter a PIN to receive money. Scanning sends money out of your account.' },
+            { text: '"Scanning is for paying, never receiving. And you didn\'t cancel anything. Let\'s ask Mr. Pillai."', quality: 1, feedback: 'Spot on. Real refunds go back automatically to the way you paid. No QR needed.' },
+            { text: 'Reply to the SMS asking if it\'s real', quality: 0.2, feedback: 'Replying tells the scammer the number is alive. Ask someone real instead.' },
+          ] },
+        { id: 's15d', scene: 'Your phone buzzes. Rohan, after two days of silence: "hey. random. can u send me the 7B numbers list? everyone\'s. lost my contacts. need it tonight."', question: 'What do you do?', skill: 'social_engineering', difficulty: 3,
+          options: [
+            { text: 'Forward the whole list. He\'s your friend.', quality: 0.1, feedback: 'Forty classmates\' numbers aren\'t yours to share, even with a friend. And "tonight" is odd. Why the rush?' },
+            { text: '"Why tonight? Everyone\'s in the class group, you can ask there. You okay? You\'ve been quiet."', quality: 0.9, feedback: 'You protected the class and still asked about him. Notice the urgency.' },
+            { text: 'Call him right now instead of texting', quality: 1, feedback: 'A voice tells you more than a text. Something about this message doesn\'t sound like Rohan.' },
+          ] },
+      ],
+    }],
+    outro: [
+      { speaker: 'pillai', text: '"Refund by QR." Ha! Every week someone at the window shows me one. Refunds come back the way you paid, no scanning, no PIN, no "receive" button.' },
+      { speaker: 'dadaji', text: 'See, Pillai? The child is sharper than both of us put together. Now, my lantern story. From the top.' },
+      { speaker: 'player', text: '(Rohan didn\'t pick up. Two ticks, then "last seen" disappears from his profile completely.)' },
+      { speaker: 'zoya', text: '(Crew group, 9:48 PM) guys. check the 7B group. please don\'t laugh. please.' },
+    ],
+    takeaways: ['No passwords on public Wi-Fi; check the official network name', 'Charge from your own adapter or power bank', 'You never scan a QR to receive money'],
+    journal: 'Dadaji\'s lantern story got bigger again. A Wi-Fi called SMK_Free_WiFi wanted my channel password, and Rohan wanted the whole class\'s numbers. Neither got them.',
+  },
+
+  // ---------------------------------------------------------------- s16
+  {
+    id: 's16', number: 16, act: 2, skill: 'cyberbullying', npc: 'divyesh', location: 'class_7b',
+    title: t('The Picture That Wasn\'t Her', 'वो तस्वीर जो वो नहीं थी', 'যে ছবিটা ও ছিল না', 'ती नसलेला फोटो', 'ఆమె కాని ఫొటో', 'அவள் இல்லாத படம்'),
+    summary: 'A morphed meme of Zoya spreads through every school group overnight, and the channel jumps to 10k. Divyesh Sir keeps 7 B back after the bell.',
+    objective: 'Get to 7 B. Divyesh Sir wants the whole class to stay back.',
+    hook: { thread: 'class7b', text: 'Divyesh Sir: 7 B, nobody leaves after the last bell today. Nobody. Phones on your desks, face down.' },
+    intro: [
+      { speaker: 'kabir', text: 'It\'s in 7 A. 8 B. The cricket team group. My cousin in Deesa got it. Someone put Zoya\'s face on a dancing cartoon with a moustache.' },
+      { speaker: 'ananya', text: 'It\'s a frame from our Kirti Stambh footage. The raw one. That clip never went online. How does anyone have it?' },
+      { speaker: 'kabir', text: 'And the channel went from 1,000 to... 10,000. Overnight. Everyone came from the meme. I hate this. I hate that I checked.' },
+      { speaker: 'divyesh', text: 'Sit. All of you. I\'m not going to shout. I\'m going to ask some questions, and I\'d like honest answers.' },
+      { speaker: 'divyesh', text: 'Zoya is with Ms. Lakshmi right now. Her mother is on her way. So whatever you do in the next ten minutes, do it like she\'s sitting here.' },
+    ],
+    stages: [{
+      engine: 'dilemma', prompt: 'Your phone is face down, but you know what\'s on it. Four groups. One meme.',
+      steps: [
+        { id: 's16a', scene: 'Last night, 11:11 PM: the meme arrives in 7B Official, "fwd to all 7th std 😂😂". This morning it\'s in your chats from three more groups.', question: 'What should you have done with it, and what do you do now?', skill: 'cyberbullying', difficulty: 1,
+          options: [
+            { text: 'Forward it to the crew: "Look what they did to her!!"', quality: 0.3, feedback: 'Angry forwards still spread it. Every share puts her face in front of more people.' },
+            { text: 'Don\'t forward. Screenshot who posted it and when, report the post in each app, then delete it from your phone.', quality: 1, feedback: 'Save the evidence, report, and stop it at you. That\'s how a meme dies.' },
+            { text: 'Delete it straight away and say nothing', quality: 0.5, feedback: 'Not spreading it is good, but a screenshot of who posted it helps adults act, and reporting gets it taken down.' },
+          ] },
+        { id: 's16b', scene: 'Divyesh Sir: "Who has this on their phone? I\'m not here to punish the people who received it." Silence. Dev mutters: "It\'s just a joke, sir. Everyone\'s seen it already."', speaker: 'divyesh', question: 'What do you say?', skill: 'cyberbullying', difficulty: 2,
+          options: [
+            { text: 'Stay quiet. Nobody else is talking.', quality: 0.2, feedback: 'Silence protects whoever started it, not Zoya.' },
+            { text: '"I got it in 7B Official at 11:11. I didn\'t forward it. I have screenshots of where it came from."', quality: 1, feedback: 'Honest, useful, and brave. Now the adults have something to work with.' },
+            { text: '"It was Dev, sir. Obviously."', quality: 0.3, feedback: 'Guessing out loud can hurt the wrong person. Share what you know: the screenshots.' },
+          ] },
+        { id: 's16c', scene: 'At the break you find Zoya outside Ms. Lakshmi\'s room, eyes red. "Ammi will see it. Everyone\'s Ammi will see it. I\'m never posting again. I\'m never holding a camera again."', question: 'What do you say?', skill: 'cyberbullying', difficulty: 2,
+          options: [
+            { text: '"It\'s not your fault. You didn\'t make it, someone else did. Your Ammi is coming to help you, not to scold you. I\'m staying right here."', quality: 1, feedback: 'No blame, a trusted adult, and you\'re not leaving. That\'s everything she needs right now.' },
+            { text: '"Just ignore it, it\'ll blow over by next week."', quality: 0.3, feedback: 'It might fade, but right now she needs to feel heard, not hurried.' },
+            { text: '"We\'ll find who did it and post their face everywhere."', quality: 0.2, feedback: 'Revenge makes another victim and can get you in trouble. Leave the finding to adults and the Cyber Cell.' },
+          ] },
+        { id: 's16d', scene: 'Kabir, at lunch: "10K subscribers. If we post a reaction video, “The TRUTH about the Zoya meme”, it\'ll blow up. Like, 100K."', question: 'What should the channel do?', skill: 'footprint', difficulty: 3,
+          options: [
+            { text: 'Make the reaction video. Views are views.', quality: 0, feedback: 'That shows the meme to even more people and turns her pain into content. Zoya never said yes.' },
+            { text: 'Ask Zoya first. If she wants, post a short note: "Someone edited our friend\'s photo. Please report it, don\'t share it." No meme, no drama.', quality: 1, feedback: 'Her face, her choice. And a message that helps kill the meme instead of feeding it.' },
+            { text: 'Delete the channel. It\'s cursed.', quality: 0.4, feedback: 'Understandable, but it punishes the crew for someone else\'s cruelty. Decide together, with Zoya, later.' },
+          ] },
+      ],
+    }],
+    outro: [
+      { speaker: 'divyesh', text: 'Thank you. The screenshots go to Veena Ma\'am and the platform. Two groups have already removed it.' },
+      { speaker: 'divyesh', text: 'Her face, her choice. That\'s the whole rule. Not complicated.' },
+      { speaker: 'ananya', text: 'Rohan wasn\'t in school today. Again. And our raw footage is on the shared drive. Only five of us have that link.' },
+      { speaker: 'kabir', text: 'I tried to tag him in the crew group. It says "This account doesn\'t exist". Reelz, Chatsy, everything. He deleted it all. Last night.' },
+      { speaker: 'zoya', text: '(Message) i saw rohan at chaman bagh. by the lake. alone. he looks... not ok. he won\'t talk to me. can you go?' },
+    ],
+    takeaways: ['A morphed photo is not a joke; don\'t forward it, even angrily', 'Save who posted it, report it, tell an adult', 'Her face, her choice: never post someone without consent'],
+    journal: 'Someone turned Zoya into a cartoon and we got 9,000 new subscribers for it. It\'s the worst number I\'ve ever seen. I sat outside Ms. Lakshmi\'s room with her until her Ammi came.',
+  },
+
+  // ---------------------------------------------------------------- s17
+  {
+    id: 's17', number: 17, act: 2, skill: 'social_engineering', npc: 'rohan', location: 'chaman_bagh',
+    title: t('Rohan by the Lake', 'झील किनारे रोहन', 'হ্রদের ধারে রোহন', 'तलावाकाठी रोहन', 'సరస్సు ఒడ్డున రోహన్', 'ஏரிக்கரையில் ரோஹன்'),
+    summary: 'Rohan sits alone by the lake at Chaman Bagh. He has deleted his accounts, looks exhausted, and snaps at the player. Building trust, one message at a time.',
+    objective: 'Find Rohan by the lake at Chaman Bagh. Go gently.',
+    hook: { thread: 'zoya', text: 'he\'s on the bench by the boats. he told me to go away. maybe he\'ll talk to you.' },
+    intro: [
+      { speaker: 'player', text: '(Rohan is throwing pebbles into the lake, one after another. His phone is face down on the bench. It keeps lighting up: Chatsy. Chatsy. Chatsy.)' },
+      { speaker: 'rohan', text: 'What. Did Zoya send you? I\'m fine. Tell her I\'m fine.' },
+      { speaker: 'player', text: 'I brought dabeli. Two. Kabir didn\'t pay for them, so you know they\'re real.' },
+      { speaker: 'rohan', text: '...' },
+      { speaker: 'rohan', text: '10k subscribers. Congrats. I saw. Everyone saw.' },
+      { speaker: 'player', text: '(He won\'t look at you. Then your phone buzzes. He\'s typing to you, even though you\'re on the same bench.)' },
+    ],
+    stages: [{
+      engine: 'chat', prompt: 'Rohan won\'t say it out loud. He\'s texting you from one metre away. Go slowly.',
+      contact: { name: 'Rohan', status: 'last seen: hidden', color: '#4a6fa5' },
+      skill: 'social_engineering', difficulty: 3, start: 'r1',
+      nodes: {
+        r1: { from: 'them', text: 'why r u actually here',
+          options: [
+            { text: '"Because you\'re my friend and you look really tired. I\'ll just sit. You don\'t have to say anything."', next: 'r2', quality: 1, feedback: 'No questions, no pressure. Just being there is the first step.' },
+            { text: '"Bro what is your problem? You ghosted the whole crew."', next: 'r1b', quality: 0.2, feedback: 'Fair to be hurt, but leading with blame makes a struggling person shut down.' },
+            { text: '"Everyone\'s saying weird stuff about you. Is it true?"', next: 'r1b', quality: 0.1, feedback: 'Sounds like an interrogation. He needs a friend before he needs questions.' },
+          ] },
+        r1b: { from: 'them', text: 'great. so ur here to interrogate me too. just go.',
+          options: [
+            { text: '"Sorry. That came out wrong. I\'m not here to ask anything. I\'m here because I miss you. Dabeli\'s getting cold."', next: 'r2', quality: 0.9, feedback: 'A real apology turns it around. Good recovery.' },
+            { text: 'Get up and leave. He asked you to.', next: 'end_leave', quality: 0.3, feedback: 'Respecting space is okay, but people in trouble often push away the ones they need most.' },
+          ] },
+        r2: { from: 'them', text: '...thanks. i haven\'t slept properly in like 2 weeks. my phone doesn\'t stop.',
+          options: [
+            { text: '"Two weeks? That sounds awful. What\'s keeping you up?"', next: 'r3', quality: 0.9, feedback: 'Reflecting what he said and asking open questions shows you\'re really listening.' },
+            { text: '"Same, Reelz till 2 every night lol"', next: 'r2b', quality: 0.3, feedback: 'It\'s natural to relate, but now the conversation is about you. Bring it back to him.' },
+            { text: '"Just switch it off and sleep, simple."', next: 'r2b', quality: 0.3, feedback: 'Quick advice can make someone feel unheard. If it were simple, he\'d have done it.' },
+          ] },
+        r2b: { from: 'them', text: 'it\'s not like that. forget it.',
+          options: [
+            { text: '"Sorry, I didn\'t mean to make it small. It sounds like more than a phone habit. I\'m listening."', next: 'r3', quality: 0.9, feedback: 'Noticing you got it wrong, and saying so, keeps the door open.' },
+          ] },
+        r3: { from: 'them', text: 'if i switch it off… something bad happens. never mind. you don\'t know what he has.',
+          options: [
+            { text: '"You don\'t have to tell me everything. But if someone\'s scaring you, you don\'t have to handle it alone."', next: 'r4', quality: 1, feedback: 'Gentle, and it tells him the most important thing: he isn\'t alone.' },
+            { text: '"Who\'s he? Give me your phone, I\'ll see who it is."', next: 'r3b', quality: 0.2, feedback: 'Grabbing for the phone feels like an attack to someone who is scared. Let him choose what to share.' },
+            { text: '"Just block whoever it is!"', next: 'r3b', quality: 0.4, feedback: 'Blocking can help later, but he\'s telling you he\'s afraid of what happens if he does. Listen to that first.' },
+          ] },
+        r3b: { from: 'them', text: 'no. NO. you don\'t get it. it\'s not something u can block.',
+          options: [
+            { text: '"Okay. I won\'t touch your phone. I\'m sorry. I\'m still here."', next: 'r4', quality: 0.9, feedback: 'Backing off and staying calm rebuilds his trust.' },
+          ] },
+        r4: { from: 'them', text: 'i can\'t tell anyone. if i tell, it gets worse. for everyone. not just me.',
+          options: [
+            { text: '"I won\'t force you. But nothing is too big to tell. When you\'re ready, I\'ll come with you. Your parents, Ms. Lakshmi, anyone. And whatever it is, it isn\'t your fault."', next: 'r5', quality: 1, feedback: 'You didn\'t promise silence, you promised to be with him. That\'s what gets people to safety.' },
+            { text: '"Okay. Pinky promise, I\'ll never tell anyone."', next: 'r5', quality: 0.2, feedback: 'Never promise to keep a secret that is hurting someone. Some secrets have to go to an adult.' },
+            { text: '"Then I\'m telling your parents right now."', next: 'r4b', quality: 0.6, feedback: 'Getting an adult is the right instinct. But say it with him, not at him, or he may run.' },
+          ] },
+        r4b: { from: 'them', text: 'please don\'t. not yet. please. i need to think.',
+          options: [
+            { text: '"Okay. Not this minute. But I\'m worried about you, and I\'m going to ask Ms. Lakshmi how to help. I won\'t share your stuff. Is that okay?"', next: 'r5', quality: 0.9, feedback: 'Honest about getting help, gentle about his privacy. A good balance.' },
+          ] },
+        r5: { from: 'them', text: 'i have to go. thanks for the dabeli. and for… sitting. don\'t tell zoya i was like this.', next: 'r6' },
+        r6: { from: 'narrator', text: 'Rohan stands, pockets his buzzing phone and walks off fast. As he goes, the screen lights up with a preview: "S.B.: tonight. don\'t forget." His dabeli is still in its paper, untouched.', end: true },
+        end_leave: { from: 'narrator', text: 'You walk to the gate. When you look back, Rohan has his face in his hands. His phone lights up again on the bench. You could still send him one message tonight: "I\'m here, whenever."', end: true },
+      },
+    }],
+    outro: [
+      { speaker: 'player', text: '(S.B. Sameer Bhai? Sach Bolo? Or someone else? And who is "he"?)' },
+      { speaker: 'player', text: '(I\'m not going to spread anything about Rohan. But I am going to tell Ms. Lakshmi I\'m worried about him. Not his secret. Just that a friend isn\'t okay.)' },
+      { speaker: 'lakshmi', text: '(Message) Thank you for telling me. You did the right thing, and you didn\'t break his trust. I\'ll check on him gently. Come and see me any time, for you too.' },
+      { speaker: 'divyesh', text: '(Class 7 B group) Tomorrow, period 3, maths room. Bring a calculator. And bring every HeeraCoin message your families have received. We\'re going to do some very interesting maths.' },
+    ],
+    takeaways: ['Notice when a friend withdraws; sit with them before asking questions', 'Listen more than you advise', 'Never promise to keep a secret that is hurting someone; tell a trusted adult'],
+    journal: 'Rohan texted me from one metre away. He said "I can\'t tell anyone" and then he left his dabeli behind. I told Ms. Lakshmi I\'m worried, only that, nothing that was his to tell.',
+  },
+
+  // ---------------------------------------------------------------- s18
+  {
+    id: 's18', number: 18, act: 2, skill: 'fraud', npc: 'divyesh', location: 'maths_room',
+    title: t('The Impossible Numbers', 'नामुमकिन अंक', 'অসম্ভব সংখ্যা', 'अशक्य आकडे', 'అసాధ్యమైన అంకెలు', 'சாத்தியமற்ற எண்கள்'),
+    summary: 'Divyesh Sir turns HeeraCoin\'s "1% a day" into a class puzzle: compounding, where the money really comes from, and why the app has streaks and a leaderboard.',
+    objective: 'Maths room, period 3. Divyesh Sir has a HeeraCoin puzzle for the class.',
+    hook: { thread: 'divyesh', text: 'Period 3, maths room. Calculators out. Today we find out how rich HeeraCoin will make Palanpur. 🧮' },
+    intro: [
+      { speaker: 'divyesh', text: 'Hands up if someone at home has talked about HeeraCoin this week. ...Keep them up. Look around.' },
+      { speaker: 'kabir', text: 'Sir, that\'s like... two-thirds of the class.' },
+      { speaker: 'divyesh', text: 'Good observation, Kabir. Now. HeeraCoin promises one percent a day. One percent sounds tiny, na? Like one paisa on a rupee.' },
+      { speaker: 'divyesh', text: 'So let\'s be HeeraCoin. Nilesh-bhai puts in ten thousand rupees. Every day, his money becomes 1.01 times itself. Calculators. Go.' },
+      { speaker: 'ananya', text: '*already typing* Sir, is it 1.01 to the power of the number of days?' },
+      { speaker: 'divyesh', text: 'Ananya, wait thirty seconds before you save the class. Let the others suffer a little. That\'s maths.' },
+    ],
+    stages: [{
+      engine: 'dilemma', prompt: 'Divyesh Sir writes ₹10,000 × 1.01ⁿ on the board in huge letters. The class leans in.',
+      steps: [
+        { id: 's18a', scene: 'Board: ₹10,000 × 1.01 × 1.01 × 1.01 … for 30 days.', speaker: 'divyesh', question: '"One month of HeeraCoin. Roughly how much?"', skill: 'fraud', difficulty: 1,
+          options: [
+            { text: '₹10,300', quality: 0.2, feedback: 'That\'s 1% of the starting money once a month. HeeraCoin claims 1% every DAY, and on the growing amount.' },
+            { text: 'About ₹13,500', quality: 1, feedback: 'Correct! 1.01³⁰ ≈ 1.35. A 35% gain in one month. Already more than any bank pays in five years.' },
+            { text: '₹20,000', quality: 0.3, feedback: 'Too high, for now. Hold that thought, though. It gets there faster than you think.' },
+          ] },
+        { id: 's18b', scene: 'Board: ₹10,000 × 1.01³⁶⁵. Kabir mutters, "It\'s just 365 percent, sir, so about forty-six thousand."', speaker: 'divyesh', question: '"One year. Is Kabir right?"', skill: 'fraud', difficulty: 2,
+          options: [
+            { text: 'Yes, about ₹46,500', quality: 0.4, feedback: 'That would be true without compounding. But every day\'s 1% earns its own 1% the next day.' },
+            { text: 'No, about ₹3,78,000', quality: 1, feedback: 'Yes! 1.01³⁶⁵ ≈ 37.8. Ten thousand becomes nearly 3.8 lakh in a year. Gasps from the back row.' },
+            { text: 'Exactly ₹1 crore', quality: 0.2, feedback: 'Not yet. Wait for the next question...' },
+          ] },
+        { id: 's18c', scene: 'Divyesh Sir writes slowly: 3 years = 1,095 days. ₹10,000 × 1.01¹⁰⁹⁵ ≈ ₹54,00,00,000. Fifty-four crore. From one worker\'s savings. The HeeraCoin group has 1,204 members. If each put in ₹10,000, in three years HeeraCoin owes them about ₹65,000 crore. The room goes silent.', speaker: 'divyesh', question: '"So. Where does the money to pay Nilesh-bhai actually come from?"', skill: 'fraud', difficulty: 2,
+          options: [
+            { text: 'From selling digital diamonds abroad', quality: 0.1, feedback: 'No business on earth grows 1% every day forever. There\'s no diamond in "digital diamond".' },
+            { text: 'From new people joining. Early people get paid with later people\'s money, until new people stop coming.', quality: 1, feedback: 'That\'s it. A Ponzi scheme. It doesn\'t "fail". It\'s built to collapse, and the last people in lose everything.' },
+            { text: 'From bank interest', quality: 0.1, feedback: 'Banks pay about 7% a year. HeeraCoin claims 3,700% a year. The maths can\'t meet.' },
+          ] },
+        { id: 's18d', scene: 'Divyesh Sir projects the HeeraCoin app: "🔥 Day 12 streak! Don\'t break it!", a "Top Investors of Palanpur" leaderboard with Nilesh at #48, confetti when you top up, and "Rameshbhai just earned ₹2,100!" popping up every few seconds.', speaker: 'divyesh', question: '"Last puzzle. Why does a money app look like a game?"', skill: 'fraud', difficulty: 3,
+          options: [
+            { text: 'So investing feels fun for young people', quality: 0.3, feedback: 'Fun is the wrapping. The question is what the fun makes you do.' },
+            { text: 'Streaks make stopping feel like losing, leaderboards make you compete, and fake pop-ups make it look like everyone is winning. All to keep you paying in.', quality: 1, feedback: 'Exactly. Persuasive design: the same tricks as loot crates, pointed at your family\'s savings.' },
+            { text: 'Because the company is honest and transparent', quality: 0, feedback: 'A live feed of "winners" you can\'t check isn\'t transparency. It\'s an advert.' },
+          ] },
+      ],
+    }],
+    outro: [
+      { speaker: 'divyesh', text: 'When a number promises to grow forever, someone is lying. And it\'s never the number.' },
+      { speaker: 'kabir', text: 'Sir, my head hurts. In a good way. Mostly.' },
+      { speaker: 'player', text: '(I photograph the board and send it to Papa: "Papa, see this. Please don\'t put anything in. Let\'s talk tonight.")' },
+      { speaker: 'papa', text: '(Message) Very clever, beta! But Nilesh withdrew ₹2,000 yesterday. Real money, in his bank. Maybe it\'s different for small amounts? We\'ll talk. 🙂' },
+      { speaker: 'ananya', text: 'Small withdrawals are the bait, right? They let you win a little so you trust them with a lot. ...Also, Rohan\'s mum called my mum. He didn\'t come home till ten last night.' },
+    ],
+    takeaways: ['1% a day compounds into impossible numbers', 'If new money pays old money, it\'s a Ponzi scheme', 'Streaks, leaderboards and "winner" pop-ups are designed to hook you'],
+    journal: 'Divyesh Sir turned Nilesh\'s ₹10,000 into ₹54 crore on the board and the whole class went quiet. I sent Papa the photo. He said "very clever". That isn\'t the same as "you\'re right".',
+  },
+];

@@ -57,6 +57,12 @@ export class Humanoid {
   waving = 0;
   label?: THREE.Sprite;
   marker?: THREE.Object3D;
+  /** Body pose: standing/walking, seated (hips bent, legs forward) or riding a bicycle. */
+  pose: 'stand' | 'sit' | 'bike' = 'stand';
+  /** What a seated person does: rest, write in a notebook, or look up at the board. */
+  sitAct: 'idle' | 'write' | 'listen' = 'idle';
+  /** Pedalling rate on the bicycle (radians per second of crank). */
+  pedal = 0;
 
   constructor(public look: Look) {
     const s = look.height ?? 1;
@@ -272,7 +278,40 @@ export class Humanoid {
     }
   }
 
-  setLabel(text: string, color = '#ffffff') {
+  /** Seated and cycling poses. The caller places the root so the hips sit on the seat / saddle. */
+  private updateSeated(dt: number, t: number) {
+    this.body.position.y = 0;
+    if (this.pose === 'bike') {
+      this.phase += dt * this.pedal;
+      const c = Math.sin(this.phase);
+      // thighs forward-down to the pedals, alternating
+      this.legL.rotation.x = -0.72 + c * 0.36;
+      this.legR.rotation.x = -0.72 - c * 0.36;
+      this.armL.rotation.x = -1.05; this.armR.rotation.x = -1.05;
+      this.armL.rotation.z = -0.12; this.armR.rotation.z = 0.12;
+      this.body.rotation.x = 0.16;
+      this.head.rotation.x = -0.12; this.head.rotation.y = 0;
+      return;
+    }
+    this.body.rotation.x = 0;
+    this.legL.rotation.x = -1.45; this.legR.rotation.x = -1.38;
+    if (this.sitAct === 'write') {
+      const look = Math.sin(t * 0.35 + this.phase) > 0.6;
+      this.head.rotation.x = look ? 0 : 0.38;
+      this.armR.rotation.x = -1.05 + Math.sin(t * 7) * 0.06; this.armR.rotation.z = 0.25;
+      this.armL.rotation.x = -0.95; this.armL.rotation.z = -0.3;
+    } else if (this.sitAct === 'listen') {
+      this.head.rotation.x = Math.sin(t * 0.5 + this.phase) * 0.06;
+      this.armR.rotation.x = -0.9; this.armL.rotation.x = -0.9; this.armR.rotation.z = 0.3; this.armL.rotation.z = -0.3;
+    } else {
+      this.head.rotation.x = 0;
+      this.head.rotation.y = Math.sin(t * 0.25 + this.phase) * 0.35;
+      this.armL.rotation.x = -0.45; this.armR.rotation.x = -0.45;
+      this.armL.rotation.z = -0.1; this.armR.rotation.z = 0.1;
+    }
+  }
+
+    setLabel(text: string, color = '#ffffff') {
     const c = document.createElement('canvas');
     const g0 = c.getContext('2d')!;
     const font = '700 46px "Baloo 2", "Noto Sans", system-ui, sans-serif';
@@ -318,22 +357,27 @@ export class Humanoid {
   }
 
   update(dt: number, t: number) {
-    const moving = this.speed > 0.2;
-    const rate = moving ? 2.2 + this.speed * 1.4 : 1.2;
-    this.phase += dt * rate;
-    const swing = moving ? Math.min(0.75, 0.25 + this.speed * 0.12) : 0;
-    const s = Math.sin(this.phase * 2);
-    this.legL.rotation.x = s * swing;
-    this.legR.rotation.x = -s * swing;
-    this.armL.rotation.x = -s * swing * 0.8;
-    this.armR.rotation.x = s * swing * 0.8;
-    this.armL.rotation.z = -0.08;
-    this.armR.rotation.z = 0.08;
-    this.body.position.y = moving ? Math.abs(Math.cos(this.phase * 2)) * 0.05 * swing : Math.sin(t * 1.6 + this.phase) * 0.008;
-    this.head.rotation.x = this.talking ? Math.sin(t * 9) * 0.05 : 0;
-    if (this.talking && !moving) {
-      this.armR.rotation.x = -0.4 + Math.sin(t * 3) * 0.25;
-      this.armR.rotation.z = 0.25;
+    if (this.pose !== 'stand') this.updateSeated(dt, t);
+    else {
+      this.body.rotation.x = 0;
+      const moving = this.speed > 0.2;
+      const rate = moving ? 2.2 + this.speed * 1.4 : 1.2;
+      this.phase += dt * rate;
+      const swing = moving ? Math.min(0.75, 0.25 + this.speed * 0.12) : 0;
+      const s = Math.sin(this.phase * 2);
+      this.legL.rotation.x = s * swing;
+      this.legR.rotation.x = -s * swing;
+      this.armL.rotation.x = -s * swing * 0.8;
+      this.armR.rotation.x = s * swing * 0.8;
+      this.armL.rotation.z = -0.08;
+      this.armR.rotation.z = 0.08;
+      this.body.position.y = moving ? Math.abs(Math.cos(this.phase * 2)) * 0.05 * swing : Math.sin(t * 1.6 + this.phase) * 0.008;
+      this.head.rotation.x = this.talking ? Math.sin(t * 9) * 0.05 : 0;
+      this.head.rotation.y = 0;
+      if (this.talking && !moving) {
+        this.armR.rotation.x = -0.4 + Math.sin(t * 3) * 0.25;
+        this.armR.rotation.z = 0.25;
+      }
     }
     if (this.waving > 0) {
       this.waving -= dt;

@@ -3,7 +3,9 @@
 //   pm:<id> = absolute game minute it arrived (day * 1440 + minutes)
 //   pa:<id> = id of the action the player picked
 //   pr:<thread> = how many messages of that thread have been read
-import { CHAPTERS, PHONE_SCRIPTS, PHONE_THREADS, SAGA, SAGA_IN_PERSON, SAGA_THREADS, type ChapterProgress, type PhoneScript, type WorldState } from '@sajag/shared';
+// Beat and side-story hooks are phone messages too (id hook_<itemId>); story.ts decides when they come.
+import { PHONE_SCRIPTS, PHONE_THREADS, SAGA, SAGA_IN_PERSON, SAGA_THREADS, type ChapterProgress, type PhoneScript, type WorldState } from '@sajag/shared';
+import { BEATS, SIDES, contentVersion } from './content';
 
 type Flags = WorldState['flags'];
 
@@ -14,11 +16,12 @@ export const fromAbs = (m: number): Clock => ({ day: Math.floor(m / 1440), minut
 export const isNight = (c: Clock) => c.minutes >= 21 * 60 || c.minutes < 5 * 60;
 
 const done = (progress: ChapterProgress[], id: string) => progress.some((p) => p.chapterId === id && p.status === 'completed');
+const HOOK = '__hook';
 
-/** Chhalia's and "Inspector Vikram's" story lines arrive as night messages, except the two in-person calls. */
+/** Story lines of the online antagonists arrive as night messages, except the in-person ones. */
 function sagaScripts(): PhoneScript[] {
   const out: PhoneScript[] = [];
-  for (const c of CHAPTERS) {
+  for (const c of BEATS()) {
     const s = SAGA[c.id];
     if (!s?.after || SAGA_IN_PERSON.has(c.id)) continue;
     s.after.forEach((l, i) => {
@@ -28,22 +31,35 @@ function sagaScripts(): PhoneScript[] {
   }
   return out;
 }
-export const ALL_SCRIPTS: PhoneScript[] = [...PHONE_SCRIPTS, ...sagaScripts()];
-const byId = new Map(ALL_SCRIPTS.map((s) => [s.id, s]));
+function hookScripts(): PhoneScript[] {
+  return [...BEATS(), ...SIDES()].filter((x) => x.hook).map((x) => ({ id: 'hook_' + x.id, thread: x.hook!.thread, after: HOOK, text: x.hook!.text }));
+}
 
-/** Lines that stay in the face-to-face dialogue after a chapter (phone lines are delivered separately). */
+let cache: { v: number; all: PhoneScript[]; byId: Map<string, PhoneScript> } | null = null;
+function scripts() {
+  if (!cache || cache.v !== contentVersion()) {
+    const all = [...PHONE_SCRIPTS, ...sagaScripts(), ...hookScripts()];
+    cache = { v: contentVersion(), all, byId: new Map(all.map((s) => [s.id, s])) };
+  }
+  return cache;
+}
+export const allScripts = () => scripts().all;
+export const scriptById = (id: string) => scripts().byId.get(id);
+
+/** Lines that stay in the face-to-face dialogue after a beat (phone lines are delivered separately). */
 export function inPersonAfter(chapterId: string) {
   const after = SAGA[chapterId]?.after ?? [];
   return SAGA_IN_PERSON.has(chapterId) ? after : after.filter((l) => !SAGA_THREADS[l.speaker]);
 }
 
-/** Messages whose story moment has come but that have not arrived yet. */
+/** Messages whose story moment has come but that have not arrived yet (hooks excluded). */
 export function dueScripts(progress: ChapterProgress[], flags: Flags, clock: Clock, forceNight = false): PhoneScript[] {
-  if (!flags.prologue) return [];
-  return ALL_SCRIPTS.filter((s) => flags['pm:' + s.id] === undefined
+  return allScripts().filter((s) => s.after !== HOOK && flags['pm:' + s.id] === undefined
     && (s.after === 'start' || done(progress, s.after))
     && (!s.night || forceNight || isNight(clock)));
 }
+
+export const FAMILY_THREADS = new Set(['maa', 'papa', 'didi', 'dadaji']);
 
 export interface ThreadView {
   id: string; name: string; subtitle?: string; color?: string; unknown?: boolean; unread: number;
@@ -52,7 +68,7 @@ export interface ThreadView {
 
 export function buildThreads(flags: Flags): ThreadView[] {
   const threads = new Map<string, ThreadView>();
-  const arrived = ALL_SCRIPTS.filter((s) => typeof flags['pm:' + s.id] === 'number')
+  const arrived = allScripts().filter((s) => typeof flags['pm:' + s.id] === 'number')
     .sort((a, b) => (flags['pm:' + a.id] as number) - (flags['pm:' + b.id] as number));
   for (const s of arrived) {
     const def = PHONE_THREADS[s.thread] ?? { name: s.thread };
@@ -73,5 +89,4 @@ export function buildThreads(flags: Flags): ThreadView[] {
 
 export const unreadCount = (flags: Flags) => buildThreads(flags).reduce((n, t) => n + t.unread, 0);
 /** Scam messages that still wait for a decision. */
-export const openDecisions = (flags: Flags) => ALL_SCRIPTS.filter((s) => s.choices && typeof flags['pm:' + s.id] === 'number' && !flags['pa:' + s.id]).length;
-export const scriptById = (id: string) => byId.get(id);
+export const openDecisions = (flags: Flags) => allScripts().filter((s) => s.choices && typeof flags['pm:' + s.id] === 'number' && !flags['pa:' + s.id]).length;
