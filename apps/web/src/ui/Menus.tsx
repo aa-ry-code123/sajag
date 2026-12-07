@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CHAPTERS, HOME_MISSIONS, LANGUAGES, LANGUAGE_NAMES, NPCS, fmt, loc, tr, type ChapterProgress, type Lang, type WorldState } from '@sajag/shared';
+import { CHAPTERS, HOME_MISSIONS, SAGA, LANGUAGES, LANGUAGE_NAMES, NPCS, fmt, loc, tr, type ChapterProgress, type Lang, type WorldState } from '@sajag/shared';
 import type { Game, Quality } from '../game/Game';
 import { chapterUnlocked } from '../state/story';
 import { store, useStore } from '../state/store';
@@ -36,6 +36,7 @@ export function MissionLog({ lang, progress, world, onClose, onTravel }: { lang:
       <div className="panel">
         <div className="panel-head"><h3>{tr('missions', lang)}</h3><span className="sub">{progress.filter((p) => p.status === 'completed' && p.chapterId.startsWith('c')).length} / {CHAPTERS.length}</span><button className="close-x" onClick={onClose} aria-label={tr('close', lang)}>×</button></div>
         <div className="panel-body">
+          <CaseBoard lang={lang} progress={progress} solved={!!world.flags.case_solved} />
           <h4 style={{ fontSize: 20 }}>{tr('school', lang)}</h4>
           <div style={{ display: 'grid', gap: 8 }}>
             {CHAPTERS.map((c) => {
@@ -77,6 +78,28 @@ export function MissionLog({ lang, progress, world, onClose, onTravel }: { lang:
         </div>
       </div>
     </div>
+  );
+}
+
+function CaseBoard({ lang, progress, solved }: { lang: Lang; progress: ChapterProgress[]; solved: boolean }) {
+  const done = new Set(progress.filter((p) => p.status === 'completed').map((p) => p.chapterId));
+  const clues = CHAPTERS.filter((c) => done.has(c.id) && SAGA[c.id]?.clue).map((c) => ({ n: c.number, ...SAGA[c.id].clue! }));
+  return (
+    <section className="case-board" aria-label={tr('caseBoard', lang)}>
+      <h4>{tr('caseBoard', lang)}</h4>
+      {solved && <p className="case-solved">{tr('caseSolved', lang)}</p>}
+      {clues.length === 0 ? <p className="note">{tr('caseEmpty', lang)}</p> : (
+        <ul>
+          {clues.map((c) => (
+            <li key={c.n} className={c.key ? 'key' : ''}>
+              <b>{c.title}</b><span className="ch">{c.n}</span>
+              <p>{c.text}</p>
+              {c.key && <em>{tr('caseKey', lang)}</em>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

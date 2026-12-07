@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CHAPTERS, HOME_MISSIONS, NPCS, chapterResult, rewardFor, fmt, objectLabel, tr, loc,
+  CHAPTERS, HOME_MISSIONS, NPCS, REVEAL, SAGA, SUSPECTS, chapterResult, rewardFor, fmt, objectLabel, tr, loc,
   type AssessmentEvent, type StrKey, type ChapterProgress, type DialogueLine, type Lang, type PlayerState, type WorldState,
 } from '@sajag/shared';
 import { Game, type FocusTarget, type GameEvent } from '../game/Game';
@@ -172,6 +172,8 @@ export function GamePage() {
           { speaker: 'maa', text: `Good morning, ${player.name}! Today is your first day at Shri Ram Vidyalaya. Excited?` },
           { speaker: 'maa', text: 'The school is just across the road. Look both ways at the zebra crossing!' },
           { speaker: 'maa', text: 'And that dark building with blue lights, west of our house? That\'s the Data Center. Only parents can go in there.' },
+          { speaker: 'maa', text: '*bzzz* ...Another one. "Dear customer, your bank account will be BLOCKED today. Click link to update KYC. Kindly do the needful 🙏"' },
+          { speaker: 'maa', text: 'Third one this week! I work in a bank, so I know it\'s fake. But your Dadaji almost clicked one yesterday. People in town say the messages come from someone called "Chhalia".' },
           { speaker: 'maa', text: 'Principal Rao is waiting for you at reception. Follow the golden light. Go, go, you\'ll be late!' },
         ], undefined, () => { setFlag('prologue', true); setUi({ kind: 'play' }); say(tr('newObjPrincipal', lang)); }, 'maa');
         return;
@@ -263,9 +265,12 @@ export function GamePage() {
     }
     const npc = a.item.npc;
     if (passed) {
-      openDialogue(a.item.outro, undefined, () => {
+      const firstClear = prev?.status !== 'completed';
+      const saga = a.kind === 'chapter' ? SAGA[a.item.id] : undefined;
+      openDialogue([...a.item.outro, ...(firstClear ? saga?.after ?? [] : [])], undefined, () => {
         setUi({ kind: 'play' });
-        if (a.kind === 'chapter' && a.item.id === 'c24') say(tr('fullPrahari', lang));
+        if (a.kind === 'chapter' && a.item.id === 'c24') accuse();
+        else if (a.kind === 'chapter' && firstClear && saga?.clue) say(tr('newClue', lang));
         else if (a.kind === 'chapter') {
           const unlocked = (['h01', 'h02', 'h03', 'h04', 'h05', 'h06'] as const).filter((h) => ({ h01: 'c03', h02: 'c11', h03: 'c12', h04: 'c06', h05: 'c04', h06: 'c13' })[h] === a.item.id);
           say(unlocked.length ? tr('homeNeedsHelp', lang) : `${tr('wellDone', lang)} ${tr('nextUnlocked', lang)}`);
@@ -274,6 +279,17 @@ export function GamePage() {
     } else {
       openDialogue([{ speaker: npc, text: a.kind === 'home' ? 'Oh no... that didn\'t go well. Let\'s learn from it. Talk to me again when you\'re ready to fix it.' : 'That was a tricky one! Read the explanations, and come back to me when you\'re ready to try again.' }], undefined, () => setUi({ kind: 'play' }), npc);
     }
+  }
+
+  /** Finale: the player names Chhalia from the Case Board clues. */
+  function accuse() {
+    openDialogue([{ speaker: 'meera', text: 'Who is Chhalia? Think about the sign-off, the 2:47 AM messages, the number ending in 4417 and the "vr-" websites.' }],
+      SUSPECTS.map((sus) => ({
+        label: sus.name,
+        action: () => sus.culprit
+          ? openDialogue(REVEAL, undefined, () => { setFlag('case_solved', true); setUi({ kind: 'play' }); say(tr('fullPrahari', lang)); }, 'meera')
+          : openDialogue([{ speaker: 'meera', text: sus.hint }], undefined, accuse, 'meera'),
+      })), undefined, 'meera');
   }
 
   function lockDc(teleportOut = true) {
@@ -312,6 +328,8 @@ export function GamePage() {
         if (hm) startActivity({ kind: 'home', item: hm });
       },
       say,
+      accuse: () => accuse(),
+      complete: (ids: string[]) => setPs((p) => ({ ...p, progress: [...p.progress.filter((x) => !ids.includes(x.chapterId)), ...ids.map((chapterId) => ({ chapterId, status: 'completed' as const, bestScore: 90, stars: 3 as const, attempts: 1, updatedAt: Date.now() }))] })),
       flags: (f: Record<string, boolean>) => saveWorld({ ...psRef.current.world, flags: { ...psRef.current.world.flags, ...f } }),
     };
   }

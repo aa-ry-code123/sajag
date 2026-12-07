@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { NPCS, tr, type DialogueLine } from '@sajag/shared';
+import { NPCS, SAGA_SPEAKERS, tr, type DialogueLine } from '@sajag/shared';
 import { sfx } from '../audio/sound';
 import { useLang } from '../state/store';
 
 export interface Choice { label: string; action: () => void; kind?: 'primary' | 'ghost' }
 
-const COLORS: Record<string, string> = {};
+const COLORS: Record<string, string> = { ...SAGA_SPEAKERS };
 export function npcColor(id: string) {
   const n = NPCS.find((x) => x.id === id);
   return COLORS[id] ?? n?.look.top ?? '#145560';

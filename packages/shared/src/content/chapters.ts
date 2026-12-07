@@ -720,7 +720,8 @@ export const CHAPTERS: Chapter[] = [
     title: t('Unmasking Chhalia', 'छलिया का पर्दाफ़ाश', 'ছলিয়ার মুখোশ খোলা', 'छलियाचा पर्दाफाश', 'ఛలియా ముసుగు తీయడం', 'சலியாவின் முகமூடியை அகற்றுதல்'),
     summary: 'The final challenge: everything you have learned.',
     intro: [
-      { speaker: 'meera', text: 'It\'s time. Chhalia has sent one last wave of tricks to the whole school during Annual Day. Every skill you learned will be tested.' },
+      { speaker: 'meera', text: 'Annual Day. Chhalia knows the police are close, so he is sending one last wave of tricks to every phone in the auditorium, all at once.' },
+      { speaker: 'meera', text: 'Stop this wave, and then look at your Case Board. You have collected enough clues to name him.' },
       { speaker: 'principal', text: 'The whole school is watching. Make us proud, Prahari!' },
     ],
     stages: [{
@@ -735,9 +736,8 @@ export const CHAPTERS: Chapter[] = [
       ],
     }],
     outro: [
-      { speaker: 'meera', text: 'You did it! And now... the truth. Chhalia was never one person.' },
-      { speaker: 'meera', text: 'Chhalia is every scammer\'s favourite trick: urgency, fear, greed, secrecy and pretending to be someone you trust. The senior Prahari Club built the drills from real cases.' },
-      { speaker: 'principal', text: 'You can\'t arrest a trick. But you can recognise it. Today you are a full Cyber Prahari of Shri Ram Vidyalaya!' },
+      { speaker: 'meera', text: 'Wave stopped! Not one parent or student fell for it.' },
+      { speaker: 'meera', text: 'Now, detective. Look at everything on the Case Board. Who is Chhalia?' },
     ],
     takeaways: ['Scams share the same tricks: urgency, fear, greed, secrecy, impersonation', 'Pause, check, and ask', 'Teach your family what you learned', 'Report fraud at 1930 / cybercrime.gov.in'],
   },
