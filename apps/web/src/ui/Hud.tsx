@@ -57,7 +57,7 @@ export function Hint({ text, keys }: { text: string; keys?: string[] }) {
 }
 
 // ---------- Result moment ----------
-export function ResultMoment({ npc, stars, xp, coins, line, passed, lang, onDone }: { npc: string; stars: number; xp: number; coins: number; line: string; passed: boolean; lang: Lang; onDone: () => void }) {
+export function ResultMoment({ npc, stars, xp, coins, line, passed, lang, touch, onDone }: { npc: string; stars: number; xp: number; coins: number; line: string; passed: boolean; lang: Lang; touch?: boolean; onDone: () => void }) {
   const n = NPCS.find((x) => x.id === npc);
   const name = (n?.name ?? npc).replace(/ \(.*\)/, '');
   useEffect(() => {
@@ -68,15 +68,17 @@ export function ResultMoment({ npc, stars, xp, coins, line, passed, lang, onDone
   return (
     <div className={'result-moment' + (passed ? '' : ' miss')} role="status" onClick={onDone}>
       <div className="rm-stars" aria-label={`${stars} / 3`}>{[1, 2, 3].map((s) => <i key={s} className={s <= stars ? 'on' : ''} style={{ animationDelay: `${s * 0.14}s` }}>★</i>)}</div>
-      <div className="rm-gain">
-        <span>+{xp} <small>{tr('xp', lang)}</small></span>
-        <span>+{coins} <small>{tr('coins', lang)}</small></span>
-      </div>
+      {(xp > 0 || coins > 0) && (
+        <div className="rm-gain">
+          {xp > 0 && <span>+{xp} <small>{tr('xp', lang)}</small></span>}
+          {coins > 0 && <span>+{coins} <small>{tr('coins', lang)}</small></span>}
+        </div>
+      )}
       <div className="rm-say">
         <span className="rm-av" style={{ background: npcColor(npc) }} aria-hidden="true">{initials(name)}</span>
         <p><b>{name}</b>{line}</p>
       </div>
-      <span className="rm-tap">{tr('clickNext', lang)}</span>
+      <span className="rm-tap">{touch ? `${tr('tap', lang)} ▸` : tr('clickNext', lang)}</span>
     </div>
   );
 }

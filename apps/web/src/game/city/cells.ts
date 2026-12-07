@@ -43,6 +43,8 @@ export class Cells {
   }
 
   // ------------------------------------------------------------------ cells
+  /** Triangles written so far (merged buckets + instances), for build statistics. */
+  tris() { let n = 0; for (const b of this.buckets.values()) n += b.pos.length / 9; for (const e of this.inst.values()) n += (e.proto.geo.index ? e.proto.geo.index.count : e.proto.geo.attributes.position.count) / 3 * e.mats.length; return Math.round(n); }
   private key(x: number, z: number, s = BIG) { return `${Math.floor(x / s)},${Math.floor(z / s)}`; }
   cell(x: number, z: number): Cell {
     const k = this.key(x, z);
@@ -69,6 +71,7 @@ export class Cells {
   }
 
   plainMat(rough = 0.8, metal = 0) {
+    if (this.quality === 'low') { rough = metal > 0.5 ? 0.5 : 0.8; metal = metal > 0.5 ? 0.5 : 0; } // fewer material buckets per cell
     const key = `${Math.round(rough * 4)}:${Math.round(metal * 2)}`;
     let pm = this.plainMats.get(key);
     if (!pm) { pm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: Math.round(rough * 4) / 4, metalness: Math.round(metal * 2) / 2 }); this.plainMats.set(key, pm); }
@@ -101,7 +104,7 @@ export class Cells {
 
   // ------------------------------------------------------------------ fast geometry writers (world space)
   /** Axis-aligned box. uvScale > 0 gives world-scaled UVs (for textured materials). Faces: skip bottom by default. */
-  box(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, paint: Paint, layer: Layer = 'static', o: { uv?: number; bottom?: boolean; shadow?: boolean; top?: boolean } = {}) {
+  box(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, paint: Paint, layer: Layer = 'static', o: { uv?: number; bottom?: boolean; shadow?: boolean; top?: boolean; only?: 'px' | 'nx' | 'pz' | 'nz' } = {}) {
     if (x1 > x2) [x1, x2] = [x2, x1];
     if (y1 > y2) [y1, y2] = [y2, y1];
     if (z1 > z2) [z1, z2] = [z2, z1];
@@ -115,6 +118,13 @@ export class Cells {
       }
     };
     // +x, -x, +y, -y, +z, -z (counter-clockwise seen from outside)
+    if (o.only) { // a single outward face (windows and doors flush on a wall)
+      if (o.only === 'px') f([[x2, y1, z2], [x2, y1, z1], [x2, y2, z1], [x2, y2, z2]], [1, 0, 0], [[z2, y1], [z1, y1], [z1, y2], [z2, y2]]);
+      else if (o.only === 'nx') f([[x1, y1, z1], [x1, y1, z2], [x1, y2, z2], [x1, y2, z1]], [-1, 0, 0], [[z1, y1], [z2, y1], [z2, y2], [z1, y2]]);
+      else if (o.only === 'pz') f([[x1, y1, z2], [x2, y1, z2], [x2, y2, z2], [x1, y2, z2]], [0, 0, 1], [[x1, y1], [x2, y1], [x2, y2], [x1, y2]]);
+      else f([[x2, y1, z1], [x1, y1, z1], [x1, y2, z1], [x2, y2, z1]], [0, 0, -1], [[x2, y1], [x1, y1], [x1, y2], [x2, y2]]);
+      return;
+    }
     f([[x2, y1, z2], [x2, y1, z1], [x2, y2, z1], [x2, y2, z2]], [1, 0, 0], [[z2, y1], [z1, y1], [z1, y2], [z2, y2]]);
     f([[x1, y1, z1], [x1, y1, z2], [x1, y2, z2], [x1, y2, z1]], [-1, 0, 0], [[z1, y1], [z2, y1], [z2, y2], [z1, y2]]);
     if (o.top !== false) f([[x1, y2, z2], [x2, y2, z2], [x2, y2, z1], [x1, y2, z1]], [0, 1, 0], [[x1, z2], [x2, z2], [x2, z1], [x1, z1]]);
@@ -171,10 +181,19 @@ export class Cells {
   }
   /** One instance of a prototype (instanced per 64 m cell). */
   instance(name: string, proto: Proto, x: number, y: number, z: number, rotY = 0, scale = 1) {
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY), new THREE.Vector3(scale, scale, scale));
+    // vertex-coloured prototypes on the shared plain material are baked into the cell's merged mesh instead:
+    // same triangles, but no extra draw call per prototype per cell
+    if ((proto.mat as THREE.MeshStandardMaterial).vertexColors && proto.geo.attributes.color) {
+      if (!proto.geo.boundingBox) proto.geo.computeBoundingBox();
+      const bb = proto.geo.boundingBox!, big = (bb.max.y - bb.min.y) * scale > 2.8 && y < 1;
+      this.stamp(proto.geo, m, big ? 'static' : 'detail', (proto.mat as THREE.MeshStandardMaterial).roughness);
+      return;
+    }
     const ck = this.key(x, z), key = name + '@' + ck;
     let e = this.inst.get(key);
     if (!e) { e = { proto, mats: [], cell: ck }; this.inst.set(key, e); }
-    e.mats.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY), new THREE.Vector3(scale, scale, scale)));
+    e.mats.push(m);
   }
   /** Put an existing object into a cell layer (keeps its world transform). */
   place(o: THREE.Object3D, layer: 'static' | 'detail' | 'signs' | 'near', x?: number, z?: number) {
@@ -209,7 +228,14 @@ export class Cells {
         const m = o as THREE.Mesh;
         if (!m.isMesh || Array.isArray(m.material) || m.userData.dynamic) return;
         const g = prep(m); if (!g) return;
-        const l = byMat.get(m.material as THREE.Material) ?? []; l.push(g); byMat.set(m.material as THREE.Material, l); rm.push(m);
+        let mat = m.material as THREE.Material;
+        const pk = Cells.plainOf(mat);
+        if (pk) { // plain colours of one roof share a vertex-coloured material
+          const n = g.attributes.position.count, arr = new Float32Array(n * 3);
+          for (let i = 0; i < n; i++) { arr[i * 3] = pk.c.r; arr[i * 3 + 1] = pk.c.g; arr[i * 3 + 2] = pk.c.b; }
+          g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); mat = this.plainMat(pk.r, pk.m);
+        }
+        const l = byMat.get(mat) ?? []; l.push(g); byMat.set(mat, l); rm.push(m);
       });
       for (const m of rm) m.parent?.remove(m);
       for (const [mat, gs] of byMat) { const mm = new THREE.Mesh(concat(gs), mat); mm.castShadow = true; mm.receiveShadow = true; r.add(mm); }
@@ -370,5 +396,10 @@ export function concat(gs: THREE.BufferGeometry[]) {
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (gs.length && gs.every((g) => g.attributes.color)) {
+    const col = new Float32Array(n * 3); let q = 0;
+    for (const g of gs) { col.set(g.attributes.color.array as Float32Array, q * 3); q += g.attributes.position.count; }
+    out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
   return out;
 }

@@ -67,9 +67,10 @@ export function slotMaterial(rough = 0.7, metal = 0) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float slot;\nattribute vec3 iC0;\nattribute vec3 iC1;\nattribute vec3 iC2;\nattribute vec3 iC3;\nvarying float vGlow;')
       .replace('#include <color_vertex>', [
-        'vec3 pc = color;',
+        '#include <color_vertex>',
+        'vec3 pc = color.xyz;',
         'if (slot < 0.5) pc = iC0; else if (slot < 1.5) pc = iC1; else if (slot < 2.5) pc = iC2; else if (slot < 3.5) pc = iC3;',
-        'vColor = pc;',
+        'vColor.xyz = pc;',
         'vGlow = slot > 4.5 ? 1.0 : 0.0;',
       ].join('\n'));
     sh.fragmentShader = sh.fragmentShader

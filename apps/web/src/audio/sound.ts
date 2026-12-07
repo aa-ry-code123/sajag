@@ -64,6 +64,20 @@ export const sfx = {
   open: () => { tone(440, 0.1, 'sine', 0.2); tone(660, 0.14, 'sine', 0.2, 0.07); },
   talk: () => tone(500 + Math.random() * 300, 0.04, 'square', 0.04),
   fanfare: () => [392, 523, 659, 784, 659, 1046].forEach((f, i) => tone(f, 0.45, 'triangle', 0.22, i * 0.12)),
+  /** A quiet two-tone vehicle horn; volume 0..1 (fades with distance). */
+  honk: (volume = 0.6) => {
+    const c = ensure(); if (!c || !soundOn || volume <= 0.02) return;
+    const v = Math.min(1, volume) * 0.06;
+    for (const [f, d] of [[392, 0], [440, 0.18]] as const) {
+      const t = c.currentTime + d;
+      const o1 = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+      o1.type = 'square'; o2.type = 'sawtooth'; o1.frequency.value = f; o2.frequency.value = f * 1.26;
+      lp.type = 'lowpass'; lp.frequency.value = 1600;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.02); g.gain.setValueAtTime(v, t + 0.14); g.gain.linearRampToValueAtTime(0, t + 0.17);
+      o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(sfxGain);
+      o1.start(t); o2.start(t); o1.stop(t + 0.2); o2.stop(t + 0.2);
+    }
+  },
   step: () => {
     const c = ensure(); if (!c || !soundOn) return;
     const len = 0.05 * c.sampleRate;

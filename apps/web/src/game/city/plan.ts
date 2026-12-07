@@ -3,7 +3,8 @@
 import type { RoadGraph, Stand } from '../cityTypes';
 
 export interface Road { id: string; a: [number, number]; b: [number, number]; w: number; name: string; busy?: number }
-export interface Rect { minX: number; minZ: number; maxX: number; maxZ: number }
+/** A footprint. noFoot: false means it does not narrow the footpaths next to it. */
+export interface Rect { minX: number; minZ: number; maxX: number; maxZ: number; noFoot?: boolean }
 
 /** City extent (the ground and the 'town' zone). */
 export const EXTENT: Rect = { minX: -255, minZ: -205, maxX: 255, maxZ: 255 };
@@ -118,3 +119,6 @@ export function roadRects(margin = 0): Rect[] {
   });
 }
 export const hit = (a: Rect, b: Rect) => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
+
+/** Mithi Vav stepwell: the pit (a hole in the ground) and the walkable gallery around it. */
+export const VAV = { pit: { x1: -194, x2: -180, z1: -180, z2: -146 }, gallery: { x1: -199, x2: -175, z1: -185, z2: -140 } };

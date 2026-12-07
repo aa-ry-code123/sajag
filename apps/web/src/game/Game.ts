@@ -5,6 +5,12 @@ import { NPCS, type AvatarConfig } from '@sajag/shared';
 import { Humanoid, NPC_EXTRAS } from './characters';
 import { buildWorld, type BuiltWorld, type Zone } from './world';
 import type { AABB } from './builders';
+import type { Stand } from './cityTypes';
+import { Crowd } from './crowd';
+import { Traffic, Bicycle } from './vehicles';
+import { Rides, type RideState, type RideEvent } from './rides';
+import { nightUniform } from './parts';
+import { sfx } from '../audio/sound';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -30,6 +36,14 @@ interface NpcActor {
 }
 
 const PLAYER_RADIUS = 0.32;
+const BIKE_RADIUS = 0.42;
+/** Walking speed, running speed and how fast A/D turn the character (rad/s). */
+const WALK = 3.4, RUN = 6.2, TURN_RATE = 2.7;
+/** Bicycle: about 2.2x walking. */
+const BIKE_MAX = WALK * 2.2;
+/** Default camera pitch and distance (behind the player's back). */
+const CAM_PITCH = 0.36, CAM_DIST = 6.2;
+const angDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const NPC_RADIUS = 0.3;
 /** Free space kept around an NPC's standing spot, so arms and bodies don't sink into tables. */
 const NPC_CLEARANCE = 0.55;
@@ -60,9 +74,36 @@ export class Game {
   private pos = new THREE.Vector3();
   private vel = new THREE.Vector3();
   private yaw = 0; // player facing
-  private camYaw = Math.PI; // camera orbit angle around player
-  private camPitch = 0.42;
-  private camDist = 6.5;
+  private camYaw = Math.PI; // camera orbit angle around player (camera sits at yaw + PI: behind the back)
+  private camPitch = CAM_PITCH;
+  private camDist = CAM_DIST;
+  /** The player orbited the camera by dragging; it stays put until they move again. */
+  private camHold = false;
+  private camInit = false;
+  private camDistEff = CAM_DIST;
+  private camPitchEff = CAM_PITCH;
+  /** Establishing move after load: starts close behind the player and settles (seconds since 'ready'). */
+  private introT = 0;
+  private frames = 0;
+  private readySent = false;
+  /** Movement input this frame (keys or stick): the camera swings back behind the player. */
+  private moving = false;
+  private joyActive = false;
+  private crowd!: Crowd;
+  private traffic!: Traffic;
+  private rides!: Rides;
+  private bike!: Bicycle;
+  private bikeOn = false;
+  private bikeSpeed = 0;
+  private bikeYawRate = 0;
+  private crank = 0;
+  private energy = 1;
+  private vignette!: THREE.Mesh;
+  private dcBox: AABB | null = null;
+  /** Fired on ride milestones (arrived, cancelled, boarding; dest '' = boarding at a stand, ask for a destination). */
+  onRideEvent?: (e: RideEvent) => void;
+  /** Fired when E is pressed next to an auto waiting at a stand. */
+  onStandInteract?: (standId: string) => void;
   private keys = new Set<string>();
   private joy = { x: 0, y: 0 };
   private inputEnabled = true;
@@ -196,11 +237,37 @@ export class Game {
       this.npcs.push({ id: n.id, name: n.name, actor: h, home: p.clone(), target: p.clone(), wait: Math.random() * 3, facing: Math.random() * 6 });
     }
     this.spreadNpcs();
-    this.spawnAmbientStudents();
+    this.dcBox = this.world.zones.find((z) => z.zone === 'datacenter')?.box ?? null;
+
+    // City life: ambient people, traffic, auto rides and the bicycle.
+    this.crowd = new Crowd(this.scene, q);
+    this.traffic = new Traffic(this.scene, q);
+    this.rides = new Rides(this.traffic, (e) => this.onRideEvent?.(e));
+    this.bike = new Bicycle();
+    this.scene.add(this.bike.root);
+    this.resetCity();
+
+    // Low-energy vignette: a quad in front of the camera.
+    this.vignette = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.ShaderMaterial({
+        transparent: true, depthTest: false, depthWrite: false,
+        uniforms: { uStrength: { value: 0 } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform float uStrength; varying vec2 vUv; void main(){ vec2 d = (vUv - 0.5) * vec2(1.0, 0.85); float r = length(d) * 2.0; float a = smoothstep(0.55, 1.15, r) * uStrength; gl_FragColor = vec4(0.03, 0.02, 0.06, a); }',
+      }),
+    );
+    this.vignette.position.z = -0.2;
+    this.vignette.renderOrder = 9999;
+    this.vignette.frustumCulled = false;
+    this.vignette.visible = false;
+    this.camera.add(this.vignette);
+    this.scene.add(this.camera);
 
     this.bindInput();
     this.resize();
-    this.opts.onEvent({ type: 'ready' });
+    // The very first frame is already behind the player; 'ready' fires once it has been drawn.
+    this.placeCamera(0, true);
     this.loop();
   }
   private clouds!: THREE.Group;
@@ -234,6 +301,24 @@ export class Game {
       this.scene.add(h.root);
       this.npcs.push({ id: 'student_' + i, name: 'Student', actor: h, home: p.clone(), target: p.clone(), wait: Math.random() * 4, facing: Math.random() * 6, ambient: true });
     });
+  }
+
+  /**
+   * (Re)build ambient people, traffic, auto stands and the bicycle from the city data (world.seats, roads,
+   * stands, walkways, crowdSpots, bikeSpot). Call again after changing world data (dev / tests).
+   */
+  resetCity() {
+    const w = this.world;
+    const empty = !w.seats.length && !w.walkways.length && !w.crowdSpots.length;
+    const old = this.npcs.filter((n) => n.ambient);
+    if (empty && !old.length) this.spawnAmbientStudents();
+    if (!empty && old.length) { for (const n of old) this.scene.remove(n.actor.root); this.npcs = this.npcs.filter((n) => !n.ambient); }
+    this.rides.abort();
+    this.crowd.setCity(w, (x, z, r) => this.blockedAt(x, z, r));
+    this.traffic.setCity(w.roads, w.stands);
+    if (this.bikeOn) this.setBikeMounted(false);
+    const b = w.bikeSpot;
+    this.bike.place(b.x, b.z, b.yaw);
   }
 
   /** NPCs sharing a location stand side by side instead of on top of each other. */
@@ -301,15 +386,41 @@ export class Game {
     if (!b) { this.keys.clear(); this.joy = { x: 0, y: 0 }; }
   }
   setJoystick(x: number, y: number) { this.joy = { x, y }; }
-  jump() { if (this.pos.y <= 0.001 && this.inputEnabled) this.vel.y = 4.6; }
+  jump() { if (this.pos.y <= 0.001 && this.inputEnabled && !this.bikeOn && !this.rides.locked) this.vel.y = 4.6; }
   interact() {
-    if (this.focus && this.inputEnabled) this.opts.onEvent({ type: 'interact', target: this.focus });
+    if (!this.inputEnabled || this.rides.locked) return;
+    const f = this.focus;
+    if (this.bikeOn && (!f || f.id === 'bike')) { this.dismountBike(); return; }
+    if (!f) return;
+    if (f.id === 'bike') { this.mountBike(); return; }
+    if (f.id === 'ride_auto') { this.rides.board(this.pos); return; }
+    if (f.id.startsWith('stand_auto:')) {
+      const v = this.traffic.vehicles.find((x) => 'stand_auto:' + x.id === f.id);
+      if (v && v.mode === 'parked') {
+        this.rides.standInteract(v);
+        this.onStandInteract?.(v.standId ?? '');
+        this.onRideEvent?.({ type: 'boarding', dest: '' });
+      }
+      return;
+    }
+    this.opts.onEvent({ type: 'interact', target: f });
   }
+  /** Instant move (dev tests, sleep). Not how players travel: they walk, cycle or take an auto. */
   teleport(x: number, z: number, yaw?: number) {
+    this.rides.abort();
+    if (this.bikeOn) { this.setBikeMounted(false); const b = this.world.bikeSpot; this.bike.place(b.x, b.z, b.yaw); }
+    this.player.pose = 'stand';
     const p = this.freeSpot(x, z);
     this.pos.set(p.x, 0, p.z);
     this.vel.set(0, 0, 0);
     if (yaw !== undefined) { this.yaw = yaw; this.camYaw = yaw + Math.PI; }
+    this.camHold = false;
+    this.camInit = false; // snap the camera behind the player next frame
+  }
+  /** Inside the Data Center while it's locked. */
+  private inLockedDc(x: number, z: number) {
+    const b = this.dcBox;
+    return !this.dcUnlocked && !!b && x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ;
   }
   /** Nearest spot to (x, z) where the player fits without overlapping furniture, walls or people. */
   private freeSpot(x: number, z: number) {
@@ -319,7 +430,7 @@ export class Game {
         const cx = Math.max(b.minX, Math.min(px, b.maxX)), cz = Math.max(b.minZ, Math.min(pz, b.maxZ));
         return (px - cx) ** 2 + (pz - cz) ** 2 >= r * r;
       }) && this.npcs.every((n) => (n.actor.root.position.x - px) ** 2 + (n.actor.root.position.z - pz) ** 2 >= (r + 0.32) ** 2)
-      && (this.dcUnlocked || !(px < -44 && px > -62 && pz > -12 && pz < 4));
+      && !this.inLockedDc(px, pz);
     if (fits(x, z)) return { x, z };
     for (let ring = 1; ring <= 12; ring++) {
       const rad = ring * 0.35;
@@ -352,11 +463,81 @@ export class Game {
   }
   wave(id: string) { const n = this.npcs.find((x) => x.id === id); if (n) n.actor.waving = 1.2; }
 
+  // ---------------- Rides, bicycle, energy ----------------
+  /** Current auto ride, or null. */
+  get ride(): RideState | null { return this.rides?.ride ? { ...this.rides.ride } : null; }
+  /**
+   * Take an auto to a location. Uses an auto parked right here (or the one just chosen at a stand),
+   * otherwise one is called and drives to the nearest road. False if there is no route or a ride is on.
+   */
+  requestRide(destLocationId: string): boolean {
+    const l = this.world.locations[destLocationId];
+    if (!l || this.rides.active) return false;
+    if (this.bikeOn) this.setBikeMounted(false);
+    return this.rides.request(destLocationId, l, this.pos, this.camera);
+  }
+  /** 4x driving speed (the "Fast" button; holding Space while riding does the same). */
+  setRideFast(on: boolean) { this.rides.fast = on; }
+  /** Cancel a ride that hasn't started driving with the player in it. */
+  cancelRide() { return this.rides.cancel(); }
+  /** The auto stand nearest the player (any distance), or null when the city has none. */
+  nearestStand(): Stand | null {
+    let best: Stand | null = null, bd = Infinity;
+    for (const st of this.world.stands) { const d = Math.hypot(st.x - this.pos.x, st.z - this.pos.z); if (d < bd) { bd = d; best = st; } }
+    return best;
+  }
+  get onBike() { return this.bikeOn; }
+  /** Get on the bicycle (the player must be next to it, outdoors). */
+  mountBike() {
+    if (this.bikeOn || this.rides.locked || this.indoors) return false;
+    if (Math.hypot(this.bike.x - this.pos.x, this.bike.z - this.pos.z) > 3) return false;
+    this.setBikeMounted(true);
+    return true;
+  }
+  /** Get off and leave the bicycle where you are. */
+  dismountBike() {
+    if (!this.bikeOn) return false;
+    this.setBikeMounted(false);
+    return true;
+  }
+  private setBikeMounted(on: boolean) {
+    if (on) {
+      this.bikeOn = true;
+      this.pos.set(this.bike.x, 0, this.bike.z);
+      this.yaw = this.bike.yaw;
+      this.bikeSpeed = 0; this.bikeYawRate = 0;
+      this.player.pose = 'bike';
+      this.vel.set(0, 0, 0);
+    } else {
+      this.bikeOn = false;
+      this.bike.place(this.pos.x, this.pos.z, this.yaw);
+      this.bike.animate(0, 0, this.crank);
+      // step off to the left of the bike
+      const f = this.freeSpot(this.pos.x + Math.cos(this.yaw) * 0.7, this.pos.z - Math.sin(this.yaw) * 0.7);
+      this.pos.set(f.x, 0, f.z);
+      this.player.pose = 'stand';
+      this.player.root.rotation.set(0, this.yaw, 0);
+      this.bikeSpeed = 0;
+    }
+    this.focus = null;
+  }
+  /** Energy 0..1. Below 0.3 the player can't sprint, walks a little slower and the view darkens at the edges. */
+  setEnergy(f: number) { this.energy = Math.max(0, Math.min(1, f)); }
+  /** Smoothed CPU time of the simulation part of a frame (ms). */
+  private cpuMs = 0;
+  /** Debug / perf numbers for tests: draw calls and triangles of the last frame (all passes, incl. shadows). */
+  stats() {
+    const r = this.renderer.info.render;
+    return { calls: r.calls, triangles: r.triangles, simMs: +this.cpuMs.toFixed(2), crowd: this.crowd.stats(), traffic: this.traffic.stats() };
+  }
+
   setQuality(q: Quality) {
     this.opts.quality = q;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1));
     this.renderer.shadowMap.enabled = q !== 'low';
     this.sun.castShadow = q !== 'low';
+    this.crowd?.setQuality(q);
+    this.traffic?.setQuality(q);
     this.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; });
   }
 
@@ -366,7 +547,9 @@ export class Game {
     if (!this.inputEnabled) return;
     const k = e.key.toLowerCase();
     this.keys.add(k);
+    if (e.repeat) return;
     if (k === 'e' || k === 'enter') this.interact();
+    if (k === 'b' && !this.rides.locked) { if (this.bikeOn) this.dismountBike(); else this.mountBike(); }
     if (k === ' ') { e.preventDefault(); this.jump(); }
   };
   private onKeyUp = (e: KeyboardEvent) => this.keys.delete(e.key.toLowerCase());
@@ -380,6 +563,7 @@ export class Game {
     if (!this.dragging || this.dragging.id !== e.pointerId) return;
     const dx = e.clientX - this.dragging.x, dy = e.clientY - this.dragging.y;
     this.dragging.x = e.clientX; this.dragging.y = e.clientY;
+    if (Math.abs(dx) + Math.abs(dy) > 0) this.camHold = true;
     this.camYaw -= dx * 0.006;
     this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.004, 0.08, 1.25);
   };
@@ -403,6 +587,10 @@ export class Game {
     this.camera.aspect = w / h;
     this.camera.fov = w < h ? 68 : 55;
     this.camera.updateProjectionMatrix();
+    if (this.vignette) {
+      const vh = 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 0.2 * 1.02;
+      this.vignette.scale.set(vh * this.camera.aspect, vh, 1);
+    }
   }
 
   // ---------------- Simulation ----------------
@@ -471,42 +659,89 @@ export class Game {
   }
 
   private updatePlayer(dt: number) {
-    let ix = 0, iz = 0;
+    // An auto ride owns the body while boarding, riding and stepping out.
+    const ride = this.rides.update(dt, this.pos, this.keys.has(' '), (x, z) => this.freeSpot(x, z));
+    if (ride.minutes) this.advanceClock(ride.minutes);
+    if (ride.pose) {
+      const p = ride.pose, h = this.player.look.height ?? 1;
+      this.pos.set(p.x, 0, p.z);
+      this.yaw = p.yaw;
+      this.vel.set(0, 0, 0);
+      this.player.pose = p.pose;
+      this.player.sitAct = 'idle';
+      this.player.speed = p.speed;
+      this.player.root.position.set(p.x, p.pose === 'sit' ? p.y + 0.085 * h - 0.9 * h : p.y, p.z);
+      this.player.root.rotation.set(0, p.yaw, 0);
+      this.moving = false;
+      if (p.locked) return;
+      this.camHold = false;
+    }
+
+    // Input: keyboard (W/S along the facing, A/D turn) or the touch stick (direction relative to the camera).
+    let fwdIn = 0, turnIn = 0;
+    const joyLen = Math.min(1, Math.hypot(this.joy.x, this.joy.y));
+    const useJoy = this.inputEnabled && joyLen > 0.08;
     if (this.inputEnabled) {
-      if (this.keys.has('w') || this.keys.has('arrowup')) iz += 1;
-      if (this.keys.has('s') || this.keys.has('arrowdown')) iz -= 1;
-      if (this.keys.has('a') || this.keys.has('arrowleft')) ix -= 1;
-      if (this.keys.has('d') || this.keys.has('arrowright')) ix += 1;
-      ix += this.joy.x; iz += this.joy.y;
+      if (this.keys.has('w') || this.keys.has('arrowup')) fwdIn += 1;
+      if (this.keys.has('s') || this.keys.has('arrowdown')) fwdIn -= 1;
+      if (this.keys.has('a') || this.keys.has('arrowleft')) turnIn += 1;
+      if (this.keys.has('d') || this.keys.has('arrowright')) turnIn -= 1;
     }
-    const len = Math.hypot(ix, iz);
-    if (len > 1) { ix /= len; iz /= len; }
-    const sprint = this.keys.has('shift') || Math.hypot(this.joy.x, this.joy.y) > 0.95;
-    const speed = (sprint ? 6.2 : 3.4) * Math.min(1, len);
-    // camera-relative direction: forward = from camera towards player
-    const fwd = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
-    const right = new THREE.Vector3().crossVectors(fwd, UP).normalize();
-    const move = fwd.multiplyScalar(iz).add(right.multiplyScalar(ix));
-    if (move.lengthSq() > 1e-4) {
-      move.normalize();
-      const targetYaw = Math.atan2(move.x, move.z);
-      let d = targetYaw - this.yaw;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
-      this.yaw += d * Math.min(1, dt * 12);
+    this.joyActive = useJoy;
+    this.moving = useJoy || fwdIn !== 0 || turnIn !== 0;
+    // stick direction in the world: camera forward (from camera towards player) and camera right
+    let stickYaw = this.yaw;
+    if (useJoy) {
+      const cfx = -Math.sin(this.camYaw), cfz = -Math.cos(this.camYaw);
+      const crx = -cfz, crz = cfx;
+      const dx = cfx * this.joy.y + crx * this.joy.x, dz = cfz * this.joy.y + crz * this.joy.x;
+      stickYaw = Math.atan2(dx, dz);
     }
-    const desired = move.multiplyScalar(speed);
+    const tired = this.energy < 0.3;
+
+    if (this.bikeOn) { this.updateBike(dt, fwdIn, turnIn, useJoy, joyLen, stickYaw, tired); return; }
+
+    const sprint = !tired && (this.keys.has('shift') || joyLen > 0.95);
+    const base = (sprint ? RUN : WALK) * (tired ? 0.82 : 1);
+    let speed = 0;
+    if (useJoy) {
+      const d = angDiff(stickYaw, this.yaw);
+      this.yaw += d * Math.min(1, dt * 8);
+      // don't slide sideways while turning round
+      speed = base * joyLen * Math.max(0.15, Math.cos(Math.min(Math.abs(d), Math.PI / 2)));
+    } else {
+      this.yaw += turnIn * TURN_RATE * dt;
+      speed = fwdIn > 0 ? base : fwdIn < 0 ? -WALK * 0.55 : 0;
+    }
+    this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     const accel = this.pos.y > 0.01 ? 4 : 14;
-    this.vel.x += (desired.x - this.vel.x) * Math.min(1, dt * accel);
-    this.vel.z += (desired.z - this.vel.z) * Math.min(1, dt * accel);
+    this.vel.x += (fx * speed - this.vel.x) * Math.min(1, dt * accel);
+    this.vel.z += (fz * speed - this.vel.z) * Math.min(1, dt * accel);
     this.vel.y -= 13 * dt;
     this.pos.addScaledVector(this.vel, dt);
     if (this.pos.y < 0) { this.pos.y = 0; this.vel.y = 0; }
-    this.collide(this.pos, PLAYER_RADIUS, this.world.kit.colliders);
+    this.solve(PLAYER_RADIUS);
+
+    const hs = Math.hypot(this.vel.x, this.vel.z);
+    this.player.pose = 'stand';
+    this.player.speed = this.pos.y > 0.05 ? 0 : hs;
+    this.player.root.position.copy(this.pos);
+    this.player.root.rotation.set(0, this.yaw, 0);
+    if (hs > 0.5 && this.pos.y < 0.01) {
+      this.stepAcc += dt * hs;
+      if (this.stepAcc > 1.15) { this.stepAcc = 0; this.opts.onEvent({ type: 'step' }); }
+    }
+  }
+
+  /** Collisions for the player body: walls and furniture, people, ambient crowd, vehicles, world bounds, the DC gate. */
+  private solve(r: number) {
+    this.collide(this.pos, r, this.world.kit.colliders);
     // People are solid too: slide around them instead of walking through.
     for (const n of this.npcs) {
       const q = n.actor.root.position;
       const dx = this.pos.x - q.x, dz = this.pos.z - q.z;
-      const min = PLAYER_RADIUS + 0.32;
+      const min = r + 0.32;
       const d2 = dx * dx + dz * dz;
       if (d2 < min * min && this.pos.y < 1.2) {
         const d = Math.sqrt(d2) || 1e-3;
@@ -514,21 +749,62 @@ export class Game {
         this.pos.z = q.z + (dz / d) * min;
       }
     }
-    this.collide(this.pos, PLAYER_RADIUS, this.world.kit.colliders);
-    // keep inside the world
-    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -180, 180);
-    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -180, 180);
+    if (this.pos.y < 1.2) { this.crowd.pushPlayer(this.pos, r); this.traffic.pushOut(this.pos, r, this.rides.auto); }
+    this.collide(this.pos, r, this.world.kit.colliders);
+    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -300, 300);
+    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -300, 300);
     // Data Center: children cannot walk in unless a guardian unlocked it this session.
-    if (!this.dcUnlocked && this.pos.x < -44 && this.pos.x > -62 && this.pos.z > -12 && this.pos.z < 4) this.pos.x = -43.4;
-
-    const hs = Math.hypot(this.vel.x, this.vel.z);
-    this.player.speed = this.pos.y > 0.05 ? 0 : hs;
-    this.player.root.position.copy(this.pos);
-    this.player.root.rotation.y = this.yaw;
-    if (hs > 0.5 && this.pos.y < 0.01) {
-      this.stepAcc += dt * hs;
-      if (this.stepAcc > 1.15) { this.stepAcc = 0; this.opts.onEvent({ type: 'step' }); }
+    if (this.inLockedDc(this.pos.x, this.pos.z)) {
+      const b = this.dcBox!;
+      const opts = [[this.pos.x - b.minX, b.minX - 0.4, this.pos.z], [b.maxX - this.pos.x, b.maxX + 0.4, this.pos.z], [this.pos.z - b.minZ, this.pos.x, b.minZ - 0.4], [b.maxZ - this.pos.z, this.pos.x, b.maxZ + 0.4]];
+      opts.sort((p, q) => p[0] - q[0]);
+      this.pos.x = opts[0][1]; this.pos.z = opts[0][2];
     }
+  }
+
+  /** Cycling: ~2.2x walking speed, turning with inertia, pedalling, the bike under the player. */
+  private updateBike(dt: number, fwdIn: number, turnIn: number, useJoy: boolean, joyLen: number, stickYaw: number, tired: boolean) {
+    const vmax = BIKE_MAX * (tired ? 0.8 : 1);
+    let throttle = 0, steer = 0;
+    if (useJoy) {
+      const d = angDiff(stickYaw, this.yaw);
+      steer = THREE.MathUtils.clamp(d * 1.6, -1, 1);
+      throttle = joyLen * (0.35 + 0.65 * Math.max(0, Math.cos(Math.min(Math.abs(d), Math.PI / 2))));
+    } else {
+      throttle = fwdIn > 0 ? 1 : fwdIn < 0 ? -0.3 : 0;
+      steer = turnIn;
+    }
+    const want = throttle * vmax;
+    const acc = (want > this.bikeSpeed && this.bikeSpeed >= 0) ? 2.6 : 6;
+    this.bikeSpeed += THREE.MathUtils.clamp(want - this.bikeSpeed, -acc * dt, acc * dt);
+    if (Math.abs(this.bikeSpeed) < 0.02 && !throttle) this.bikeSpeed = 0;
+    // turning: rate builds up and dies down (inertia); tighter when slow, but you can't spin on the spot
+    const grip = THREE.MathUtils.clamp(0.25 + Math.abs(this.bikeSpeed) / 3, 0, 1) * (1 - Math.min(0.45, Math.abs(this.bikeSpeed) / vmax * 0.45));
+    this.bikeYawRate = THREE.MathUtils.damp(this.bikeYawRate, steer * 2.1 * grip * (this.bikeSpeed < -0.05 ? -1 : 1), 4.5, dt);
+    this.yaw += this.bikeYawRate * dt;
+    this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+    const ox = this.pos.x, oz = this.pos.z;
+    this.pos.x += fx * this.bikeSpeed * dt; this.pos.z += fz * this.bikeSpeed * dt;
+    this.pos.y = 0;
+    this.solve(BIKE_RADIUS);
+    // bumped into something: lose speed
+    const moved = Math.hypot(this.pos.x - ox, this.pos.z - oz), expect = Math.abs(this.bikeSpeed) * dt;
+    if (expect > 1e-4 && moved < expect * 0.5) this.bikeSpeed *= Math.pow(0.05, dt);
+    const dist = moved * Math.sign(this.bikeSpeed || 1);
+    this.crank += dist / 0.33 * 0.45;
+    const lean = THREE.MathUtils.clamp(-this.bikeYawRate * Math.abs(this.bikeSpeed) * 0.045, -0.3, 0.3);
+    this.bike.place(this.pos.x, this.pos.z, this.yaw);
+    this.bike.animate(dist, lean, this.crank);
+    // rider on the saddle (hips over the seat, 0.22 m behind the bike's centre)
+    const h = this.player.look.height ?? 1;
+    this.player.pose = 'bike';
+    this.player.pedal = Math.abs(this.bikeSpeed) / 0.33 * 0.45;
+    this.player.speed = 0;
+    this.player.root.position.set(this.pos.x - fx * 0.24, 0.97 - 0.9 * h, this.pos.z - fz * 0.24);
+    this.player.root.rotation.set(0, this.yaw, 0);
+    this.player.root.rotateZ(lean);
+    this.vel.set(fx * this.bikeSpeed, 0, fz * this.bikeSpeed);
   }
 
   private updateNpcs(dt: number) {
@@ -581,24 +857,44 @@ export class Game {
   private updateFocus() {
     let best: FocusTarget | null = null;
     let bestD = Infinity;
-    const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
-    for (const n of this.npcs) {
-      if (n.ambient) continue;
-      const d = n.actor.root.position.distanceTo(this.pos);
-      if (d < 2.4) {
-        const dir = new THREE.Vector3().subVectors(n.actor.root.position, this.pos).normalize();
-        const score = d - dir.dot(fwd) * 0.8;
-        if (score < bestD) { bestD = score; best = { id: n.id, kind: 'npc', label: n.name }; }
+    if (this.rides.locked) best = null;
+    else if (this.bikeOn) best = { id: 'bike', kind: 'object', label: 'Get off bicycle' };
+    else {
+      const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+      for (const n of this.npcs) {
+        if (n.ambient) continue;
+        const d = n.actor.root.position.distanceTo(this.pos);
+        if (d < 2.4) {
+          const dir = new THREE.Vector3().subVectors(n.actor.root.position, this.pos).normalize();
+          const score = d - dir.dot(fwd) * 0.8;
+          if (score < bestD) { bestD = score; best = { id: n.id, kind: 'npc', label: n.name }; }
+        }
+      }
+      for (const o of this.world.objects) {
+        if (o.id === 'bike') continue; // the engine owns the bicycle
+        const d = Math.hypot(o.x - this.pos.x, o.z - this.pos.z);
+        if (d < o.radius) {
+          const score = d + 0.3;
+          if (score < bestD) { bestD = score; best = { id: o.id, kind: 'object', label: o.label }; }
+        }
+      }
+      // the bicycle, the auto that came for you, autos waiting at stands
+      const db = Math.hypot(this.bike.x - this.pos.x, this.bike.z - this.pos.z);
+      if (db < 1.9 && !this.indoors && db + 0.1 < bestD) { bestD = db + 0.1; best = { id: 'bike', kind: 'object', label: 'Ride bicycle' }; }
+      const ra = this.rides.auto;
+      if (ra && this.rides.waiting) {
+        const d = Math.hypot(ra.x - this.pos.x, ra.z - this.pos.z) - 1;
+        if (d < 3.5 && d < bestD) { bestD = d; best = { id: 'ride_auto', kind: 'object', label: 'Get in the auto' }; }
+      }
+      if (!this.rides.active) {
+        const v = this.traffic.parkedNear(this.pos.x, this.pos.z, 3.4);
+        if (v) {
+          const d = Math.hypot(v.x - this.pos.x, v.z - this.pos.z) - 0.8;
+          if (d < bestD) { bestD = d; best = { id: 'stand_auto:' + v.id, kind: 'object', label: 'Take an auto' }; }
+        }
       }
     }
-    for (const o of this.world.objects) {
-      const d = Math.hypot(o.x - this.pos.x, o.z - this.pos.z);
-      if (d < o.radius) {
-        const score = d + 0.3;
-        if (score < bestD) { bestD = score; best = { id: o.id, kind: 'object', label: o.label }; }
-      }
-    }
-    if (best?.id !== this.focus?.id) {
+    if (best?.id !== this.focus?.id || best?.label !== this.focus?.label) {
       this.focus = best;
       this.opts.onEvent({ type: 'focus', target: best });
     }
@@ -624,19 +920,76 @@ export class Game {
       if (inside) indoors = true;
     }
     if (indoors !== this.indoors) { this.indoors = indoors; this.lastLit = -1; }
+    // No cycling indoors: get off at the door.
+    if (indoors && this.bikeOn) this.setBikeMounted(false);
+  }
+
+  /**
+   * Third-person camera behind the player's back. It swings behind the character as they turn (with a little lag),
+   * stays where a drag left it until the player moves again, follows the auto during a ride, pulls in to stay
+   * inside the building indoors, and does a short establishing move after loading.
+   */
+  private placeCamera(dt: number, snap = false) {
+    const ra = this.rides.locked ? this.rides.auto : null;
+    let fx: number, fy: number, fz: number, followYaw: number, wantDist: number, wantPitch: number, k: number;
+    if (ra) {
+      fx = ra.x; fy = 1.3; fz = ra.z; followYaw = ra.yaw;
+      wantDist = 7.4; wantPitch = 0.3; k = 3.2;
+      this.camHold = false;
+    } else {
+      fx = this.pos.x; fy = this.pos.y + 1.45; fz = this.pos.z; followYaw = this.yaw;
+      wantDist = this.camDist; wantPitch = this.camPitch;
+      // stick: a softer follow, so pushing sideways curves the path; keys: quick swing behind
+      k = this.joyActive ? 2.4 : this.bikeOn ? 3.5 : 5;
+      if (this.moving || (this.bikeOn && Math.abs(this.bikeSpeed) > 0.5)) this.camHold = false;
+      if (this.dragging) this.camHold = true;
+    }
+    if (!this.camHold) {
+      const want = followYaw + Math.PI;
+      this.camYaw += angDiff(want, this.camYaw) * (snap ? 1 : 1 - Math.exp(-k * dt));
+      // pitch eases back to the default too
+      if (this.moving || ra) this.camPitch += (CAM_PITCH - this.camPitch) * (1 - Math.exp(-1.5 * dt));
+    }
+    // Indoors: keep the camera inside the building's footprint (no peeking at the void), looking down more if tight.
+    if (this.indoors && !ra) {
+      const dx = Math.sin(this.camYaw), dz = Math.cos(this.camYaw);
+      let room = Infinity;
+      for (const r of this.world.roofs) {
+        const f = r.userData.footprint as AABB;
+        if (fx < f.minX || fx > f.maxX || fz < f.minZ || fz > f.maxZ) continue;
+        const tx = dx > 1e-4 ? (f.maxX - 0.25 - fx) / dx : dx < -1e-4 ? (f.minX + 0.25 - fx) / dx : Infinity;
+        const tz = dz > 1e-4 ? (f.maxZ - 0.25 - fz) / dz : dz < -1e-4 ? (f.minZ + 0.25 - fz) / dz : Infinity;
+        room = Math.min(room, Math.max(0, Math.min(tx, tz)));
+      }
+      if (room < Infinity) {
+        wantPitch = Math.max(wantPitch, 0.5);
+        if (room / Math.cos(wantPitch) < 3.2) wantPitch = Math.max(wantPitch, 0.82);
+        wantDist = Math.min(wantDist, Math.max(2.6, room / Math.cos(wantPitch)));
+      }
+    }
+    // Establishing move: starts close behind the player and settles over ~1.8 s.
+    if (this.introT < 2.2 && !ra) {
+      const e = THREE.MathUtils.smootherstep(this.introT / 2.2, 0, 1);
+      wantDist = 2.8 + (wantDist - 2.8) * e;
+      wantPitch = 0.16 + (wantPitch - 0.16) * e;
+    }
+    if (snap || !this.camInit) { this.camDistEff = wantDist; this.camPitchEff = wantPitch; }
+    else {
+      // pull in fast, ease out slowly
+      this.camDistEff += (wantDist - this.camDistEff) * (1 - Math.exp(-(wantDist < this.camDistEff ? 10 : 3) * dt));
+      this.camPitchEff += (wantPitch - this.camPitchEff) * (1 - Math.exp(-6 * dt));
+    }
+    const target = new THREE.Vector3(fx, fy, fz);
+    const cp = Math.cos(this.camPitchEff);
+    this.camera.position.set(fx + Math.sin(this.camYaw) * cp * this.camDistEff, fy + Math.sin(this.camPitchEff) * this.camDistEff, fz + Math.cos(this.camYaw) * cp * this.camDistEff);
+    if (this.camera.position.y < 0.4) this.camera.position.y = 0.4;
+    this.camera.lookAt(target);
+    this.camera.updateMatrixWorld();
+    this.camInit = true;
   }
 
   private updateCamera(dt: number) {
-    const target = new THREE.Vector3(this.pos.x, this.pos.y + 1.45, this.pos.z);
-    const off = new THREE.Vector3(
-      Math.sin(this.camYaw) * Math.cos(this.camPitch),
-      Math.sin(this.camPitch),
-      Math.cos(this.camYaw) * Math.cos(this.camPitch),
-    ).multiplyScalar(this.camDist);
-    const desired = target.clone().add(off);
-    if (desired.y < 0.4) desired.y = 0.4;
-    this.camera.position.lerp(desired, Math.min(1, dt * 10));
-    this.camera.lookAt(target);
+    this.placeCamera(dt, !this.camInit);
 
     // Cut-away interiors, like a dollhouse: a wall between the camera and the player drops to a solid
     // knee-high stub (lintels and things mounted on it are hidden). Nothing turns see-through.
@@ -754,20 +1107,42 @@ export class Game {
     this.raf = requestAnimationFrame(this.loop);
     const dt = Math.min(0.05, this.clock.getDelta());
     this.t += dt;
+    this.renderer.info.autoReset = false;
+    this.renderer.info.reset();
+    const t0 = performance.now();
+    if (this.readySent) this.introT += dt;
     this.updatePlayer(dt);
     this.player.update(dt, this.t);
     this.updateNpcs(dt);
+    this.crowd.update(dt, {
+      player: this.pos, day: this.gameDay, minutes: this.gameMinutes, camera: this.camera,
+      namedNear: (x, z, r) => this.npcs.some((n) => !n.ambient && (n.home.x - x) ** 2 + (n.home.z - z) ** 2 < r * r),
+    });
+    this.traffic.update(dt, {
+      player: this.pos, playerOnRoad: !this.rides.locked, minutes: this.gameMinutes, camera: this.camera,
+      personNear: (x, z, r) => this.crowd.personNear(x, z, r),
+      honk: (v) => sfx.honk?.(v),
+    });
     this.updateFocus();
     this.updateZone();
     this.updateCamera(dt);
     for (const f of this.world.animated) f(this.t);
     this.clouds.rotation.y += dt * 0.004;
-    if (this.clockRunning && this.inputEnabled) this.advanceClock(dt * Game.MINUTES_PER_SECOND);
+    // During a ride the clock moves with the distance driven instead (about 1 game minute per 100 m).
+    if (this.clockRunning && this.inputEnabled && !this.rides.locked) this.advanceClock(dt * Game.MINUTES_PER_SECOND);
     this.applyDaylight();
+    nightUniform.value = this.nightness();
+    const vs = this.energy < 0.3 ? 0.35 + (0.3 - this.energy) / 0.3 * 0.5 : 0;
+    const vm = this.vignette.material as THREE.ShaderMaterial;
+    vm.uniforms.uStrength.value += (vs - vm.uniforms.uStrength.value) * Math.min(1, dt * 2);
+    this.vignette.visible = vm.uniforms.uStrength.value > 0.01;
+    this.frames++;
+    if (!this.readySent && this.frames >= 2) { this.readySent = true; this.opts.onEvent({ type: 'ready' }); }
     if (this.objectiveBeam.visible) {
       const mat = this.objectiveBeam.material as THREE.MeshBasicMaterial;
       mat.opacity = 0.16 + Math.sin(this.t * 3) * 0.06;
     }
+    this.cpuMs = this.cpuMs * 0.9 + (performance.now() - t0) * 0.1;
     if (!this.playerHidden) { this.renderer.render(this.scene, this.camera); return; }
     // The player (layer 1) is partly behind furniture: draw the world, then an outline of the player only
     // where the world is in front of them, then the player normally on top.
@@ -791,6 +1166,9 @@ export class Game {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
+    this.rides.abort();
+    this.crowd.dispose();
+    this.traffic.dispose();
     this.renderer.dispose();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;

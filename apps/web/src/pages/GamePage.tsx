@@ -82,6 +82,11 @@ function SkyDial({ minutes }: { minutes: number }) {
   );
 }
 
+/** The story runs from 1 January (the birthday, day 1) to 14 January (Uttarayan). */
+const dateText = (day: number, lang: Lang) => {
+  try { return new Intl.DateTimeFormat(`${lang}-IN`, { day: 'numeric', month: 'short' }).format(new Date(2027, 0, day)); } catch { return `${day} Jan`; }
+};
+
 const rand = (a: number, b: number) => Math.round(a + Math.random() * (b - a));
 
 export function GamePage() {
@@ -119,6 +124,7 @@ export function GamePage() {
   const [meters, setMeters] = useState<WB.Meters>(() => WB.readMeters(ps.world.flags));
   const metersRef = useRef(meters); metersRef.current = meters;
   const isTouch = useMemo(() => matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && Math.min(innerWidth, innerHeight) < 820), []);
+  const buzzText = () => (isTouch ? tr('phoneBuzz', lang).replace(/\s*\(P\)$/, '') : tr('phoneBuzz', lang));
   // Panels cover the screen, so the HUD steps aside instead of peeking out from behind them.
   const panelOpen = !['play', 'dialogue', 'record', 'result'].includes(ui.kind);
 
@@ -262,7 +268,7 @@ export function GamePage() {
     due.forEach((id, i) => { patch['pm:hook_' + id] = nowAbs + i; });
     if (Object.keys(patch).length) setFlags(patch);
     if (due.length && buzz) {
-      onPing(true, nowAbs % 1440, tr('phoneBuzz', lang)); // story hooks always get through
+      onPing(true, nowAbs % 1440, buzzText()); // story hooks always get through
       if (!psRef.current.world.flags.h_phone) setHint('phone');
     }
     return due;
@@ -286,7 +292,7 @@ export function GamePage() {
       // Meters follow the clock.
       const dt = now - lastTick.current; lastTick.current = now;
       if (dt > 0 && dt < 600) {
-        const zone = (g as unknown as { zone?: Zone }).zone;
+        const zone = g.currentZone;
         setMetersTo(WB.tick(metersRef.current, flags, dt, { minutes: c.minutes, outdoors: zone === 'town' }));
       }
       // Screen time while the phone is in the player's hand (real seconds at the game's pace).
@@ -303,7 +309,7 @@ export function GamePage() {
       if (uiRef.current.kind !== 'play') return;
       // Messages and hooks.
       const arrived = deliver();
-      if (arrived.length) onPing(arrived.some((a) => FAMILY_THREADS.has(a.thread)), c.minutes, tr('phoneBuzz', lang));
+      if (arrived.length) onPing(arrived.some((a) => FAMILY_THREADS.has(a.thread)), c.minutes, buzzText());
       runHooks(now);
       // The class group never sleeps: ambient pings during the day nibble at focus.
       if (now >= nextGroupPing.current) {
@@ -324,7 +330,7 @@ export function GamePage() {
   const hintRef = useRef(hint); hintRef.current = hint;
   const spawnPose = useRef<{ x: number; z: number } | null>(null);
   // Daytime messages arrive as soon as the story reaches them.
-  useEffect(() => { if (ready && uiRef.current.kind === 'play' && deliver().length) say(tr('phoneBuzz', lang)); }, [ready, ps.progress]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ready && uiRef.current.kind === 'play' && deliver().length) say(buzzText()); }, [ready, ps.progress]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- the opening: s01 plays by itself on the birthday morning ----------
   const opened = useRef(false);
@@ -643,7 +649,19 @@ export function GamePage() {
     const p = g.getPose();
     const locs = Object.values(g.locations).filter((l) => l.zone !== 'datacenter' && !l.id.endsWith('_front'));
     const here = locs.reduce<{ id: string; d: number } | null>((best, l) => { const d = Math.hypot(l.x - p.x, l.z - p.z); return !best || d < best.d ? { id: l.id, d } : best; }, null);
-    return locs.map((l) => ({ id: l.id, name: l.name, area: l.zone === 'home' ? 'Home' : l.zone === 'school' ? 'School' : 'Town', unlocked: true, here: here?.id === l.id && (here?.d ?? 99) < 6, target: l.id === target }));
+    const zoneNow = g.currentZone;
+    // An auto goes to every town place and to one gate per building (home, school).
+    const GATE: Partial<Record<Zone, string>> = { home: 'living', school: 'reception' };
+    return locs.map((l) => {
+      const isHere = here?.id === l.id && (here?.d ?? 99) < 6;
+      const gate = GATE[l.zone as Zone];
+      const ride = l.zone === 'town' ? { name: l.name, here: isHere }
+        : gate === l.id ? { name: tr(l.zone === 'home' ? 'home' : 'school', lang), here: zoneNow === l.zone } : undefined;
+      return {
+        id: l.id, name: l.name, area: l.zone === 'home' ? 'Home' : l.zone === 'school' ? 'School' : 'Town', unlocked: true, here: isHere, target: l.id === target,
+        ride, auto: l.zone === 'town' ? !isHere : zoneNow !== l.zone,
+      };
+    });
   }
   function phoneContacts(): PhoneContact[] {
     const done = (id: string) => isDone(ps.progress, id);
@@ -727,7 +745,7 @@ export function GamePage() {
       <canvas ref={canvasRef} className="view" onPointerDown={() => unlockAudio()} />
       {reveal !== 'done' && <Loading lang={lang} leaving={reveal === 'fading'} />}
       {reveal !== 'loading' && (
-        <div className={'hud' + (panelOpen ? ' hidden' : '') + (ui.kind === 'dialogue' || ui.kind === 'result' ? ' talking' : '')} aria-hidden={panelOpen}>
+        <div className={'hud' + (panelOpen || ui.kind === 'record' ? ' hidden' : '') + (ui.kind === 'dialogue' || ui.kind === 'result' ? ' talking' : '')} aria-hidden={panelOpen}>
           <div className="hud-top">
             <div className="hud-left">
               <button type="button" className={'objective' + (objective?.kind === 'side' ? ' side' : '') + (objective ? '' : ' free')} onClick={() => setUi({ kind: 'log' })} aria-label={`${tr('journal', lang)}: ${objText}`}>
@@ -743,8 +761,8 @@ export function GamePage() {
             <div style={{ flex: 1 }} />
             <div className={'clock-chip' + (clock.minutes >= 19 * 60 || clock.minutes < 6 * 60 ? ' night' : '')} role="timer" aria-label={`${fmt(tr('dayN', lang), { n: clock.day })}, ${clockText(clock.minutes)}`}>
               <SkyDial minutes={clock.minutes} />
-              <span className="when"><b>{clockText(clock.minutes)}</b><small>{fmt(tr('dayN', lang), { n: clock.day })}</small></span>
-              <span className="purse"><span title={tr('xp', lang)}>⚡{ps.world.xp}</span><span title={tr('coins', lang)}>🪙{ps.world.coins}</span></span>
+              <span className="when"><b>{clockText(clock.minutes)}</b><small>{dateText(clock.day, lang)}</small></span>
+              <span className="purse"><span title={tr('xp', lang)}>★{ps.world.xp}</span><span title={tr('coins', lang)}>🪙{ps.world.coins}</span></span>
             </div>
             <button className={'icon-btn phone-btn' + (unread ? ' ringing' : '')} aria-label={`${tr('phoneBtn', lang)}${unread ? ` (${unread})` : ''}`} onClick={() => openPhone()}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></svg>
@@ -758,8 +776,8 @@ export function GamePage() {
             </button>
           </div>
           <Minimap game={game} objective={objectivePos} />
-          {zoneToast && <div className="zone-toast" key={zoneToast.key}>{tr('entering', lang)}<b>{zoneToast.text}</b></div>}
-          {toast && <div className="toast" key={toast.key}>{toast.text}</div>}
+          {zoneToast && <div className="zone-toast" key={'z' + zoneToast.key}>{tr('entering', lang)}<b>{zoneToast.text}</b></div>}
+          {toast && <div className="toast" key={'t' + toast.key}>{toast.text}</div>}
           {nudge && <Nudge key={nudge.key} npc={nudge.npc} text={nudge.text} onClose={() => setNudge(null)} />}
           {ride && <RideBanner ride={ride} lang={lang} onFast={setRideFast} onCancel={cancelRide} />}
           {ui.kind === 'play' && focus && !ride && (
@@ -786,7 +804,7 @@ export function GamePage() {
           onQuit={() => closeToPlay(ui.activity.item.npc)}
           onFinish={(r) => finishActivity(ui.activity, r)} />
       )}
-      {ui.kind === 'result' && <ResultMoment npc={ui.npc} stars={ui.stars} xp={ui.xp} coins={ui.coins} line={ui.line} passed={ui.passed} lang={lang} onDone={ui.onDone} />}
+      {ui.kind === 'result' && <ResultMoment npc={ui.npc} stars={ui.stars} xp={ui.xp} coins={ui.coins} line={ui.line} passed={ui.passed} lang={lang} touch={isTouch} onDone={ui.onDone} />}
       {ui.kind === 'record' && <Recorder place={ui.place} lang={lang} onDone={() => postcardDone(ui.id, ui.place)} />}
       {ui.kind === 'computer' && (
         <Computer lang={lang} onClose={() => setUi({ kind: 'play' })} onEvents={postEvents} progress={ps.progress} infected={!!ps.world.flags.pc_infected && ui.owner === 'home'} ctx={ctx} playerId={player.id} owner={tr(ui.owner === 'home' ? 'computerHome' : ui.owner === 'cafe' ? 'computerCafe' : 'computerLab', lang)} />
@@ -824,13 +842,13 @@ export function GamePage() {
       {ui.kind === 'pause' && <PauseMenu lang={lang} onResume={() => setUi({ kind: 'play' })} onQuit={quit} onLang={changeLang} />}
       {ui.kind === 'log' && (
         <Journal lang={lang} progress={ps.progress} world={ps.world} placeName={placeName}
-          onWalk={walkTo} onRide={(l) => { requestRide(l); }} onReplay={(a) => startActivity(a)}
+          onWalk={walkTo} onRide={(l) => { requestRide(l); }} canRide={(l) => !!phonePlaces().find((p) => p.id === l)?.auto} onReplay={(a) => startActivity(a)}
           onCase={() => openPhone('case')} onClose={() => setUi({ kind: 'play' })} />
       )}
       {ui.kind === 'ask' && <AskTeacher npcId={ui.npc} backend={backend} playerId={player.id} lang={lang} ageBand={player.ageBand} onClose={() => setUi({ kind: 'play' })} />}
       {ui.kind === 'food' && <FoodSheet vendor={ui.vendor?.replace(/ \(.*\)/, '')} coins={ps.world.coins} lang={lang} onBuy={buyFood} onClose={() => setUi({ kind: 'play' })} />}
       {ui.kind === 'stand' && (
-        <StandSheet lang={lang} places={phonePlaces().filter((p) => p.area !== 'Home' && !p.here).map((p) => ({ id: p.id, name: p.name, area: p.area === 'School' ? tr('school', lang) : tr('town', lang) }))}
+        <StandSheet lang={lang} places={phonePlaces().filter((p) => p.ride && !p.ride.here).map((p) => ({ id: p.id, name: p.ride!.name, area: p.area === 'Town' ? tr('town', lang) : p.name }))}
           onPick={(id) => { requestRide(id); }} onClose={() => setUi({ kind: 'play' })} />
       )}
     </div>

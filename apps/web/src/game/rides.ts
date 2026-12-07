@@ -10,7 +10,9 @@ export type RideEvent = { type: 'arrived' | 'cancelled' | 'boarding'; dest: stri
 /** Passenger bench in the auto's local frame: metres behind the centre, and bench-top height. */
 const SEAT_Z = -0.6, SEAT_Y = 0.72;
 /** Average speeds used for ETAs (m/s at 1x). */
-const AVG_COMING = 7, AVG_RIDE = 8;
+const AVG_COMING = 9, AVG_RIDE = 10;
+/** Top speed of the auto you ride in (m/s): a cross-city ride takes about half a minute. */
+const RIDE_VMAX = 14;
 
 export interface RidePose {
   /** Player body is controlled by the ride (input ignored). */
@@ -60,9 +62,10 @@ export class Rides {
     this.pendingStand = null;
     if (v) {
       // check the route exists before committing
-      if (!this.traffic.routeTo(v, target.x, target.z)) return false;
+      if (!this.traffic.routeTo(v, target.x, target.z, this.destPos)) return false;
       if (v.standId) this.traffic.refillStand(v.standId);
       v.mode = 'ride';
+      v.vmax = RIDE_VMAX;
       this.auto = v;
       this.ride = { phase: 'boarding', dest, etaSec: 0 };
       this.beginBoarding(player);
@@ -73,9 +76,10 @@ export class Rides {
     if (near.a < 0) return false;
     const a = this.traffic.spawnRideAuto(player.x, player.z, camera);
     if (!a) return false;
-    const c = this.traffic.routeTo(a, near.x, near.z);
+    const c = this.traffic.routeTo(a, near.x, near.z, { x: player.x, z: player.z });
     if (!c) { this.traffic.vehicles.splice(this.traffic.vehicles.indexOf(a), 1); return false; }
     this.traffic.setPath(a, c);
+    a.vmax = RIDE_VMAX;
     this.pickup = { x: near.x, z: near.z };
     a.mult = this.fast ? 4 : 1;
     this.auto = a;
@@ -144,14 +148,14 @@ export class Rides {
       case 'coming': {
         r.etaSec = v.arrived ? 0 : this.traffic.remaining(v) / (AVG_COMING * mult);
         const d = Math.hypot(v.x - player.x, v.z - player.z);
-        if (v.arrived && d < 3.2) { this.board(player); break; }
+        if (v.arrived && d < 5.5) { this.board(player); break; }
         // the player walked off: come to where they are now
         const moved = Math.hypot(this.pickup.x - player.x, this.pickup.z - player.z);
         this.waitFar = moved > 18 ? this.waitFar + dt : 0;
         if (this.waitFar > 2.5) {
           this.waitFar = 0;
           const near = this.traffic.nav!.nearestEdgePoint(player.x, player.z);
-          const c = this.traffic.routeTo(v, near.x, near.z);
+          const c = this.traffic.routeTo(v, near.x, near.z, { x: player.x, z: player.z });
           if (c) { this.traffic.setPath(v, c); this.pickup = { x: near.x, z: near.z }; }
         }
         return { pose: null, minutes: 0 };
@@ -174,7 +178,7 @@ export class Rides {
         }
         // off we go
         const target = this.traffic.nav!.nearestEdgePoint(this.destPos.x, this.destPos.z);
-        const c = this.traffic.routeTo(v, target.x, target.z);
+        const c = this.traffic.routeTo(v, target.x, target.z, this.destPos);
         if (!c) { const dest = r.dest; this.finish(); this.emit({ type: 'cancelled', dest }); return { pose: null, minutes: 0 }; }
         this.traffic.setPath(v, c);
         this.lastOdo = v.odo;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  checkPassword, crackTimeText, fmt, itemKind, pwFeedback, tr, verdictLabel,
+  NPCS, checkPassword, crackTimeText, fmt, itemKind, pwFeedback, tr, verdictLabel,
   type ChatChallenge, type ClassifyChallenge, type DilemmaChallenge, type PasswordChallenge, type PlannerChallenge, type TogglesChallenge,
 } from '@sajag/shared';
 import { sfx } from '../../audio/sound';
@@ -208,7 +208,7 @@ export function ChatEngine({ ch, onGraded, onDone }: P<ChatChallenge>) {
     setNode(o.next);
   };
   return (
-    <div>
+    <div className="eng-fill">
       <div className="app-screen chat-screen">
         <div className="app-bar" style={{ background: ch.contact.color }}><span className="dot">{ch.contact.group ? '👥' : ch.contact.name[0]}</span><div>{ch.contact.name}<small>{ch.contact.status}</small></div></div>
         <div className="chat" ref={box} aria-live="polite">
@@ -294,7 +294,7 @@ export function DilemmaEngine({ ch, ctx, onGraded, onDone }: P<DilemmaChallenge>
   return (
     <div className="dilemma">
       <div className="scene">{s.scene}</div>
-      <div className="q">{s.speaker && <b>{s.speaker}</b>}{s.question}</div>
+      <div className="q">{s.speaker && <b>{(NPCS.find((n) => n.id === s.speaker)?.name ?? s.speaker).replace(/ \(.*\)/, '')}</b>}{s.question}</div>
       {ch.steps.length > 1 && <div className="eng-meta"><span>{i + 1} / {ch.steps.length}</span></div>}
       <div className="opts">
         {s.options.map((o, k) => <button key={k} className={'opt' + (picked === k ? ` picked ${cls(o.quality)}` : '')} disabled={picked !== null} onClick={() => pick(k)}>{o.text}</button>)}

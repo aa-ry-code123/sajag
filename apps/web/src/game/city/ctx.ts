@@ -45,5 +45,8 @@ export interface Ctx {
   chart: (title: string, rows: string[], bg?: string, head?: string, w?: number, h?: number) => THREE.Material;
   plane: (m: THREE.Material, w: number, h: number, x: number, y: number, z: number, rot: number) => THREE.Mesh;
   /** Free-standing text board (not on a wall): both faces, on posts if `posts`. */
-  board: (text: string, x: number, y: number, z: number, rot: number, size: number, color: string, bg: string, height?: number) => THREE.Mesh;
+  board: (text: string, x: number, y: number, z: number, rot: number, size: number, color: string, bg: string, height?: number) => void;
+  /** Atlas sign (shared texture, merges per cell) and a world quad for it, written into the cells. */
+  atlasSign: (top: string, bottom: string | null, fg: string, bg: string) => { u0: number; v0: number; u1: number; v1: number; mat: THREE.Material };
+  atlasQuad: (s: { u0: number; v0: number; u1: number; v1: number; mat: THREE.Material }, x: number, y: number, z: number, rot: number, w: number, h?: number) => void;
 }

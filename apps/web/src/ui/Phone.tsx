@@ -15,7 +15,11 @@ export interface PhoneMessage {
   good?: boolean;            // whether the chosen action was the safe one (colour the feedback)
 }
 export interface PhoneThread { id: string; name: string; subtitle?: string; color?: string; unknown?: boolean; /* unknown number styling + warning chip */ messages: PhoneMessage[]; unread: number }
-export interface PhonePlace { id: string; name: string; area: 'Home' | 'School' | 'Town'; unlocked: boolean; here?: boolean; target?: boolean }
+export interface PhonePlace { id: string; name: string; area: 'Home' | 'School' | 'Town'; unlocked: boolean; here?: boolean; target?: boolean;
+  /** Set when an auto can take you there (one gate per building, every town place): the name shown in the ride app. */
+  ride?: { name: string; here: boolean };
+  /** The map offers an auto to this place (false inside the building you are already in). */
+  auto?: boolean }
 export interface PhoneContact { id: string; name: string; role: string; color?: string; tip: string /* what they say when you "call" */ }
 export type PhoneApp = 'home' | 'messages' | 'map' | 'case' | 'calls' | 'help' | 'reelz' | 'wellbeing' | 'ride' | 'channel';
 export interface PhoneWellbeing { screenMin: number; reelzMin: number; focus: boolean; bedtime: boolean; summary: boolean; timer: number; held: number }
@@ -406,7 +410,7 @@ export function Phone(props: PhoneProps) {
                       {p.here ? <span className="ph-place-tag here">{t('youAreHere')}</span> : !p.unlocked ? <span className="ph-place-tag">{t('locked')}</span> : (
                         <span className="ph-place-acts">
                           <button type="button" className="ph-place-btn" onClick={() => props.onWalk(p.id)} aria-label={`${t('mapWalk')}: ${p.name}`}><IconWalk />{t('mapWalk')}</button>
-                          {area !== 'Home' && <button type="button" className="ph-place-btn auto" onClick={() => props.onRequestRide(p.id)} aria-label={`${t('appRide')}: ${p.name}`}><IconRide /></button>}
+                          {p.auto && <button type="button" className="ph-place-btn auto" onClick={() => props.onRequestRide(p.id)} aria-label={`${t('appRide')}: ${p.name}`}><IconRide /></button>}
                         </span>
                       )}
                     </li>
@@ -422,7 +426,7 @@ export function Phone(props: PhoneProps) {
 
   function RideScreen() {
     const r = props.ride;
-    const dests = places.filter((p) => p.unlocked && p.area !== 'Home');
+    const dests = places.filter((p) => p.unlocked && p.ride);
     return (
       <>
         {header(t('appRide'), { sub: t('rideHint') })}
@@ -443,10 +447,10 @@ export function Phone(props: PhoneProps) {
           <ul className="ph-ride-list">
             {dests.map((p) => (
               <li key={p.id}>
-                <button type="button" className="ph-ride-dest" disabled={!!r || p.here} onClick={() => props.onRequestRide(p.id)}>
+                <button type="button" className="ph-ride-dest" disabled={!!r || p.ride!.here} onClick={() => props.onRequestRide(p.id)}>
                   <span className="ph-place-pin"><IconPin /></span>
-                  <span className="ph-place-name">{p.name}</span>
-                  <span className="ph-ride-book">{p.here ? t('youAreHere') : t('rideBook')}</span>
+                  <span className="ph-place-name">{p.ride!.name}</span>
+                  <span className="ph-ride-book">{p.ride!.here ? t('youAreHere') : t('rideBook')}</span>
                 </button>
               </li>
             ))}

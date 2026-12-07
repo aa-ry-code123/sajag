@@ -491,7 +491,7 @@ export class Traffic {
    * Centre line from a vehicle's position to a target point on the road, via the shortest road path.
    * Allows a U-turn when the target lies behind.
    */
-  routeTo(v: Vehicle, tx: number, tz: number): P[] | null {
+  routeTo(v: Vehicle, tx: number, tz: number, side?: { x: number; z: number }): P[] | null {
     const nav = this.nav;
     if (!nav || nav.empty) return null;
     const from = nav.nearestEdgePoint(v.x, v.z), to = nav.nearestEdgePoint(tx, tz);
@@ -505,7 +505,14 @@ export class Traffic {
     const best: { cost: number; centre: P[] }[] = [];
     // same edge, target ahead: straight there
     const sameEdge = (to.a === from.a && to.b === from.b) || (to.a === from.b && to.b === from.a);
-    if (sameEdge && ((to.x - here.x) * fx + (to.z - here.z) * fz) > 2) best.push({ cost: Math.hypot(to.x - here.x, to.z - here.z), centre: [here, { x: to.x, z: to.z }] });
+    // Stop with the kerb (our left) towards `side` (the player / the destination), else it's across the road.
+    const wrongSide = (ax: number, az: number) => {
+      if (!side) return 0;
+      const dx = to.x - ax, dz = to.z - az, l = Math.hypot(dx, dz);
+      if (l < 0.5) return 0;
+      return ((dz / l) * (side.x - to.x) + (-dx / l) * (side.z - to.z)) < 0 ? 60 : 0;
+    };
+    if (sameEdge && ((to.x - here.x) * fx + (to.z - here.z) * fz) > 2 && !wrongSide(here.x, here.z)) best.push({ cost: Math.hypot(to.x - here.x, to.z - here.z), centre: [here, { x: to.x, z: to.z }] });
     for (const [start, uturn] of [[ahead, false], [behind, true]] as const) {
       const { dist, prev } = nav.dijkstra(start);
       const S = nav.node(start);
@@ -517,11 +524,19 @@ export class Traffic {
         // reaching `end` then doubling back along the target edge isn't needed when the target edge is the last hop
         if (nodes.length >= 2) { const last = nodes[nodes.length - 2]; const other = end === to.a ? to.b : to.a; if (last === nav.node(other)) nodes.pop(); }
         let centre: P[] = [here, ...nodes, { x: to.x, z: to.z }];
+        const last = centre[centre.length - 2];
+        let sidePenalty = 0;
+        if (wrongSide(last.x, last.z)) {
+          // drive a little past, U-turn and pull up on the near kerb
+          const dx = to.x - last.x, dz = to.z - last.z, l = Math.hypot(dx, dz) || 1;
+          centre = [...centre.slice(0, -1), { x: to.x + (dx / l) * 7, z: to.z + (dz / l) * 7 }, { x: to.x, z: to.z }];
+          sidePenalty = 22;
+        }
         if (uturn) {
           const turn = { x: here.x + fx * 3, z: here.z + fz * 3 };
           centre = [{ x: here.x - fx * 2, z: here.z - fz * 2 }, turn, ...nodes, { x: to.x, z: to.z }];
         }
-        best.push({ cost, centre });
+        best.push({ cost: cost + sidePenalty, centre });
       }
     }
     if (!best.length) return null;
@@ -644,7 +659,7 @@ export class Traffic {
     const here = this.at(v, v.s), ahead = this.at(v, v.s + 5 + v.speed * 0.7);
     const turn = Math.acos(Math.max(-1, Math.min(1, here.dx * ahead.dx + here.dz * ahead.dz)));
     let want = v.vmax * Math.max(0.28, 1 - turn / 1.5);
-    if (v.stopAtEnd) want = Math.min(want, Math.sqrt(2 * 4 * Math.max(0, this.remaining(v) - 0.2)) / Math.max(1, v.mult));
+    if (v.stopAtEnd) want = Math.min(want, Math.max(0.9, Math.sqrt(2 * 4 * Math.max(0, this.remaining(v) - 0.2))) / Math.max(1, v.mult));
     // obstacles: the player, other vehicles, cows, people on the road
     let blockedBy: 'player' | 'vehicle' | null = null;
     const lookA = v.hl + 6;
@@ -655,7 +670,7 @@ export class Traffic {
     if (v.ghostT > 0) v.ghostT -= dt;
     else {
       for (const o of this.vehicles) {
-        if (o === v) continue;
+        if (o === v || o.mode === 'parked') continue; // autos at a stand wait at the kerb
         const rx = o.x - v.x, rz = o.z - v.z;
         if (Math.abs(rx) > 20 || Math.abs(rz) > 20) continue;
         const a = rx * fx + rz * fz;

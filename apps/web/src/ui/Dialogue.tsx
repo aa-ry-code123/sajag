@@ -6,9 +6,19 @@ import { useLang } from '../state/store';
 export interface Choice { label: string; action: () => void; kind?: 'primary' | 'ghost' }
 
 const COLORS: Record<string, string> = { ...SAGA_SPEAKERS };
+/** Kite and dye colours for speakers whose shirt colour is too pale to carry white initials. */
+const FALLBACK = ['#1e2a5e', '#b3262d', '#2e8b57', '#c2185b', '#5b3fa0', '#145560', '#a85d00'];
+const lum = (hex: string) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex); if (!m) return 0;
+  const v = parseInt(m[1], 16);
+  return (0.299 * ((v >> 16) & 255) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255;
+};
 export function npcColor(id: string) {
   const n = NPCS.find((x) => x.id === id);
-  return COLORS[id] ?? n?.look.top ?? '#145560';
+  const c = COLORS[id] ?? n?.look.top;
+  if (c && lum(c) < 0.62) return c;
+  let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return FALLBACK[h % FALLBACK.length];
 }
 
 /** Shows lines one at a time with a typewriter effect; the last line can offer choices. */

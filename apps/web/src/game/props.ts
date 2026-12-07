@@ -829,8 +829,10 @@ export function makeProps(k: WorldKit, { W, wood, darkWood, rnd, animated }: Pro
       const flag = new THREE.Group();
       ['#ff9933', '#ffffff', '#138808'].forEach((c, i) => { const b = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.4), new THREE.MeshStandardMaterial({ color: c, side: THREE.DoubleSide })); b.position.set(0.9, -i * 0.4, 0); flag.add(b); });
       const navy = new THREE.MeshBasicMaterial({ color: '#000080', side: THREE.DoubleSide });
-      const chakra = new THREE.Mesh(new THREE.RingGeometry(0.09, 0.12, 24), navy); chakra.position.set(0.9, -0.4, 0.01); flag.add(chakra);
-      for (let i = 0; i < 12; i++) { const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.2), navy); sp.position.set(0.9, -0.4, 0.012); sp.rotation.z = (i / 12) * Math.PI; flag.add(sp); } // 24 spokes
+      // Ashoka chakra: ring + 24 spokes merged into one mesh (one draw call)
+      const parts: THREE.BufferGeometry[] = [new THREE.RingGeometry(0.09, 0.12, 24).translate(0, 0, -0.002)];
+      for (let i = 0; i < 12; i++) parts.push(new THREE.PlaneGeometry(0.012, 0.2).rotateZ((i / 12) * Math.PI));
+      const chakra = new THREE.Mesh(mergeGeometries(parts.map((p) => p.toNonIndexed()), false)!, navy); chakra.position.set(0.9, -0.4, 0.012); flag.add(chakra); // 24 spokes
       flag.position.set(0, 8.7, 0);
       g.add(flag);
       g.traverse((o) => { if (o === flag || flag.children.includes(o)) o.userData.dynamic = true; });

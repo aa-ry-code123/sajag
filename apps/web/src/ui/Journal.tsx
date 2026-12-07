@@ -8,10 +8,10 @@ import { currentObjective, findActivity, npcName, openHomeMissions, type Activit
 
 type Tab = 'now' | 'diary' | 'learnt';
 
-export function Journal({ lang, progress, world, placeName, onWalk, onRide, onReplay, onCase, onClose }: {
+export function Journal({ lang, progress, world, placeName, onWalk, onRide, canRide, onReplay, onCase, onClose }: {
   lang: Lang; progress: ChapterProgress[]; world: WorldState;
   placeName: (locId: string) => string;
-  onWalk: (locId: string) => void; onRide: (locId: string) => void;
+  onWalk: (locId: string) => void; onRide: (locId: string) => void; canRide?: (locId: string) => boolean;
   onReplay: (a: Activity) => void; onCase: () => void; onClose: () => void;
 }) {
   const [tab, setTab] = useState<Tab>('now');
@@ -30,7 +30,7 @@ export function Journal({ lang, progress, world, placeName, onWalk, onRide, onRe
   const goButtons = (loc: string) => (
     <span className="jr-go">
       <button type="button" className="jr-btn" onClick={() => onWalk(loc)}>{tr('walkThere', lang)}</button>
-      <button type="button" className="jr-btn ghost" onClick={() => onRide(loc)}>{tr('takeAuto', lang)}</button>
+      {(canRide?.(loc) ?? true) && <button type="button" className="jr-btn ghost" onClick={() => onRide(loc)}>{tr('takeAuto', lang)}</button>}
     </span>
   );
   return (
