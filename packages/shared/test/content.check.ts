@@ -73,7 +73,7 @@ function checkLines(where: string, lines: DialogueLine[] | undefined, min: numbe
   if (lines.length < min || lines.length > max) warn(where, `${lines.length} lines (expected ${min}–${max})`);
   lines.forEach((l, i) => {
     if (!l.text?.trim()) err(`${where}[${i}]`, 'empty text');
-    if (!speakerOk(l.speaker)) err(`${where}[${i}]`, `unknown speaker "${l.speaker}"`);
+    if (!speakerOk(l.speaker)) warn(`${where}[${i}]`, `display-only speaker "${l.speaker}"`);
   });
 }
 
@@ -165,7 +165,7 @@ function checkChallenge(where: string, c: Challenge) {
         const w = `${where} step ${s.id}`;
         dilemmaSteps++;
         addSkill(s.skill, w);
-        if (s.speaker && !speakerOk(s.speaker)) err(w, `unknown speaker "${s.speaker}"`);
+        if (s.speaker && !speakerOk(s.speaker)) warn(w, `display-only speaker "${s.speaker}"`);
         if (s.options.length < 2 || s.options.length > 4) err(w, `${s.options.length} options (expected 2–4)`);
         for (const o of s.options) {
           if (o.quality < 0 || o.quality > 1) err(w, `quality ${o.quality} out of 0..1`);

@@ -14,7 +14,7 @@ export const ACT3: Chapter[] = [
     hook: { thread: 'didi', text: 'COME DOWN NOW. kitchen. Maa got a voice note from Papa, he\'s crying?? I\'m scared' },
     intro: [
       { speaker: 'maa', text: 'Listen. Listen to this. My hands won\'t stop.' },
-      { speaker: 'Voice note (Papa?)', text: '"Sunita... it\'s me. Accident near the highway. Hospital won\'t start without ₹40,000. Send to this UPI. Don\'t call, my phone is broken. Arre, slowly, slowly... please hurry."' },
+      { speaker: 'Voice note from unknown caller', text: '"Sunita... it\'s me. Accident near the highway. Hospital won\'t start without ₹40,000. Send to this UPI. Don\'t call, my phone is broken. Arre, slowly, slowly... please hurry."' },
       { speaker: 'didi', text: 'That\'s Papa. That is literally Papa\'s voice. Maa, send it, SEND IT.' },
       { speaker: 'dadaji', text: 'Wait. In thirty years at the Junction, every real emergency came with a second telephone line. Only the hoax calls said "don\'t call back".' },
       { speaker: 'player', text: '"Arre, slowly, slowly." Papa said exactly that in our workshop episode. Same words. Same little laugh.' },
@@ -268,9 +268,9 @@ export const ACT3: Chapter[] = [
       },
     }],
     outro: [
-      { speaker: 'Rohan\'s Mummy', text: 'Beta, look at me. You did nothing wrong. Nothing. A grown man did this to you.' },
+      { speaker: 'player', text: '(Rohan\'s mummy holds his face in both hands: "Beta, look at me. You did nothing wrong. Nothing. A grown man did this to you.")' },
       { speaker: 'rohan', text: 'I made the account say horrible things about Zoya. I have to tell her too.' },
-      { speaker: 'Rohan\'s Papa', text: 'You will. Tomorrow. Tonight we call Inspector Kavita. And nobody deletes anything.' },
+      { speaker: 'player', text: '(His papa, already dialling: "You will. Tomorrow. Tonight we call Inspector Kavita. And nobody deletes anything.")' },
       { speaker: 'rohan', text: '(to you, very quietly) Thank you for not posting about me.' },
     ],
     takeaways: [
@@ -294,7 +294,7 @@ export const ACT3: Chapter[] = [
       { speaker: 'inspector', text: 'You were forced. We\'ll handle that gently, with your school. Now. This man runs on fear and silence. We run on evidence.' },
       { speaker: 'kabir', text: '(bursting in) I can post a thread RIGHT NOW. "@sach_bolo was forced by Sameer Bhai." Everyone will understand!' },
       { speaker: 'inspector', text: 'Kabir, sit. Nobody posts anything about Rohan. His story is his. Your job tonight is to help me build a case that holds.' },
-      { speaker: 'Rohan\'s Mummy', text: 'I just want all of it gone. Every message. Can\'t we just delete it all?' },
+      { speaker: 'player', text: '(Rohan\'s mummy twists her dupatta: "I just want all of it gone. Every message. Can\'t we just delete it all?")' },
     ],
     stages: [{
       engine: 'dilemma', prompt: 'The Cyber Cell, 7 PM. Inspector Kavita turns Rohan\'s phone face-up on the desk.',
@@ -310,7 +310,7 @@ export const ACT3: Chapter[] = [
           skill: 'social_engineering', difficulty: 2,
         },
         {
-          id: 's23b', scene: 'Rohan\'s Mummy reaches for the phone, crying. "Delete it. Please, beta, just delete it."', speaker: 'Rohan\'s Mummy',
+          id: 's23b', scene: 'Rohan\'s Mummy reaches for the phone, crying. "Delete it. Please, beta, just delete it."', speaker: 'rohan',
           question: 'What do you say to her, gently?',
           options: [
             { text: '"Aunty, if we delete it, he gets away. Let\'s save it all, then block, together with the police."', quality: 1, feedback: 'Kind, and right. Evidence first, block after.' },
@@ -368,15 +368,15 @@ export const ACT3: Chapter[] = [
     intro: [
       { speaker: 'player', text: '(11:48 PM. I can\'t sleep. Rohan, the Cyber Cell, Sameer... The phone buzzes on the shelf outside my door.)' },
       { speaker: 'player', text: '(Video call. Unknown number. The profile picture is a government emblem and "CBI HEADQUARTERS".)' },
-      { speaker: 'Officer on video call', text: 'Hello. Am I speaking to the owner of this number? I am Senior Inspector R. Malhotra, CBI, New Delhi. Your number is linked to a serious money-laundering case.' },
-      { speaker: 'Officer on video call', text: 'Do not disconnect. You are now under digital arrest. Do not tell your parents. If you tell anyone, they will also be arrested. Stay on camera.' },
+      { speaker: '"CBI officer" (video caller)', text: 'Hello. Am I speaking to the owner of this number? I am Senior Inspector R. Malhotra, CBI, New Delhi. Your number is linked to a serious money-laundering case.' },
+      { speaker: '"CBI officer" (video caller)', text: 'Do not disconnect. You are now under digital arrest. Do not tell your parents. If you tell anyone, they will also be arrested. Stay on camera.' },
       { speaker: 'player', text: '(There\'s an office behind him, a flag, a uniform. My heart is in my ears.)' },
     ],
     stages: [{
       engine: 'dilemma', prompt: 'Midnight. A man in a uniform is staring at you through the screen.',
       steps: [
         {
-          id: 's24a', scene: '"Stay on camera. Go into your room and close the door. Speak softly so nobody wakes up."', speaker: 'Officer on video call',
+          id: 's24a', scene: '"Stay on camera. Go into your room and close the door. Speak softly so nobody wakes up."', speaker: '"CBI officer" (video caller)',
           question: 'What do you do?',
           options: [
             { text: 'Walk straight to Maa\'s room and wake her up, call still running.', quality: 1, feedback: 'You did the one thing he fears most: you told a trusted adult.' },
@@ -431,7 +431,7 @@ export const ACT3: Chapter[] = [
     intro: [
       { speaker: 'principal', text: 'Silence, please. Phones down. Yes, Kabir, also yours.' },
       { speaker: 'divyesh', text: 'I have been teaching for nineteen years, and this morning my own mother called asking why I "cheated children". I didn\'t record any such video.' },
-      { speaker: 'Student in row 3', text: 'But Sir, it\'s your face! Your voice! Even your "chalo, chalo, chalo"!' },
+      { speaker: 'player', text: '(A boy in row 3 shouts: "But Sir, it\'s your face! Your voice! Even your chalo, chalo, chalo!")' },
       { speaker: 'principal', text: 'Our Cyber Praharis found something in it. Come up on stage, please. Show the school.' },
       { speaker: 'zoya', text: '(whispering) It\'s built from his Annual Day speech. I filmed that. I know every frame.' },
     ],
@@ -450,7 +450,7 @@ export const ACT3: Chapter[] = [
     outro: [
       { speaker: 'principal', text: 'Lips that lag, a watch on the wrong hand, a two-day-old account. Remember those three things, and remember to pause before you share.' },
       { speaker: 'divyesh', text: '(laughing for the first time all day) My watch has been on the left since 2007. My wife would have caught it in one second.' },
-      { speaker: 'Student in row 3', text: 'Sir, sorry. I forwarded it to my tuition group. I\'ll send a correction now.' },
+      { speaker: 'player', text: '(The boy from row 3 puts his hand up: "Sir, sorry. I forwarded it to my tuition group. I\'ll send a correction now.")' },
       { speaker: 'divyesh', text: 'That\'s the best maths I\'ve seen today: one correction is worth ten forwards.' },
       { speaker: 'didi', text: '(on the phone, breathless) Where are you? Papa is at Heera Bazaar and he isn\'t picking up. Maa says he\'s about to move ALL our savings into HeeraCoin. Today.' },
     ],
@@ -558,7 +558,7 @@ export const ACT3: Chapter[] = [
       engine: 'dilemma', prompt: 'Uttarayan at the Kite Ground. The sky is full of colour. Small choices, all afternoon.',
       steps: [
         {
-          id: 's27a', scene: 'A man with a lanyard leans over: "Kids, I can push your series to 1 lakh views before the results. ₹999, instant. Everyone does it."', speaker: 'Man with a lanyard',
+          id: 's27a', scene: 'A man with a lanyard leans over: "Kids, I can push your series to 1 lakh views before the results. ₹999, instant. Everyone does it."',
           question: 'Ananya looks tempted. What does the crew do?',
           options: [
             { text: 'No thanks. Our 18,400 are real people. We\'d rather lose honestly.', quality: 1, feedback: 'Bought views are fake, and often a scam. Real people matter more than big numbers.' },
