@@ -461,7 +461,7 @@ export function GamePage() {
   function phonePlaces(): PhonePlace[] {
     const g = gameRef.current; if (!g) return [];
     const p = g.getPose();
-    const locs = Object.values(g.locations).filter((l) => l.zone !== 'datacenter');
+    const locs = Object.values(g.locations).filter((l) => l.zone !== 'datacenter' && l.id !== 'class_7b_front');
     const here = locs.reduce<{ id: string; d: number } | null>((best, l) => { const d = Math.hypot(l.x - p.x, l.z - p.z); return !best || d < best.d ? { id: l.id, d } : best; }, null);
     const metSchool = !!ps.world.flags.met_principal;
     return locs.map((l) => ({ id: l.id, name: l.name, area: l.zone === 'home' ? 'Home' : l.zone === 'school' ? 'School' : 'Town', unlocked: l.zone !== 'school' || metSchool || l.id === 'principal_office', here: here?.id === l.id && (here?.d ?? 99) < 6 }));

@@ -83,7 +83,7 @@ export function makeProps(k: WorldKit, { W, wood, darkWood, rnd, animated }: Pro
   };
 
   // =================================================================== TOWN
-  function streetLight(x: number, z: number, dir: number) {
+  function streetLight(x: number, z: number, dir: number, rot?: number) {
     k.model('Street light', 'Town', () => {
       const g = grp();
       C(g, 0, 0, 0, 0.2, 0.24, 0.35, W.stone, 10);           // plinth
@@ -95,7 +95,7 @@ export function makeProps(k: WorldKit, { W, wood, darkWood, rnd, animated }: Pro
       R(g, -0.22, 5.24, 0.95, 0.22, 5.42, 1.5, 0.05, W.black); // lamp housing
       dyn(B(g, -0.18, 5.22, 1.0, 0.18, 5.26, 1.45, W.lamp, false)); // glowing panel
       C(g, 0, 5.5, 0, 0.0, 0.06, 0.12, W.black, 8);            // finial
-      put(g, x, z, dir > 0 ? 0 : Math.PI);
+      put(g, x, z, rot ?? (dir > 0 ? 0 : Math.PI));
       k.collide(x - 0.2, z - 0.2, x + 0.2, z + 0.2);
     });
   }
@@ -1045,6 +1045,15 @@ export function makeProps(k: WorldKit, { W, wood, darkWood, rnd, animated }: Pro
   function studentDesk(dx: number, dz: number, withBag: boolean) {
     k.model('Student desk and bench', 'School furniture', () => {
       const g = grp();
+      studentDeskShape(g, withBag);
+      put(g, dx, dz);
+      k.colliders.push({ minX: dx, maxX: dx + 1.6, minZ: dz, maxZ: dz + 0.6, maxY: 0.72 });
+    });
+  }
+
+  /** Desk + bench in local coordinates (desk z 0..0.6, bench z 0.8..1.2: the pupil faces -z). */
+  function studentDeskShape(g: G, withBag: boolean) {
+    {
       const top = B(g, 0, 0.66, 0, 1.6, 0.72, 0.6, wood); top.rotation.x = -0.06;   // slanted top
       B(g, 0, 0.72, -0.02, 1.6, 0.75, 0.12, wood, false);                    // pen ledge
       for (const a of [0.02, 1.54]) B(g, a, 0, 0.05, a + 0.04, 0.66, 0.55, darkWood);
@@ -1054,8 +1063,25 @@ export function makeProps(k: WorldKit, { W, wood, darkWood, rnd, animated }: Pro
       B(g, 0.1, 0.12, 0.98, 1.5, 0.15, 1.02, darkWood, false);               // footrest bar
       if (withBag) { R(g, 0.2, 0.46, 0.85, 0.6, 0.8, 1.05, 0.05, k.mat(['#c0392b', '#2f6f8f', '#7e57c2'][Math.floor(rnd() * 3)])); }
       B(g, 1.0, 0.75, 0.15, 1.3, 0.77, 0.45, M.paper, false);                // notebook
-      put(g, dx, dz);
-      k.colliders.push({ minX: dx, maxX: dx + 1.6, minZ: dz, maxZ: dz + 0.6, maxY: 0.72 });
+    }
+  }
+
+  /**
+   * A whole row of desks + benches as ONE model (one occluder per material instead of one per desk).
+   * facing -1: pupils face -z (north); +1: pupils face +z (south). Each desk spans x0+i*step .. +1.6, z0 .. z0+1.2.
+   */
+  function deskRow(x0: number, z0: number, n: number, step: number, facing: 1 | -1, bagAt = -1) {
+    k.model('Row of student desks', 'School furniture', () => {
+      const row = grp();
+      for (let i = 0; i < n; i++) {
+        const g = grp();
+        studentDeskShape(g, i === bagAt || rnd() < 0.3);
+        if (facing < 0) g.position.set(x0 + i * step, 0, z0); else { g.position.set(x0 + i * step + 1.6, 0, z0 + 1.2); g.rotation.y = Math.PI; }
+        row.add(g);
+        const dz = facing < 0 ? z0 : z0 + 0.6;
+        k.colliders.push({ minX: x0 + i * step, maxX: x0 + i * step + 1.6, minZ: dz, maxZ: dz + 0.6, maxY: 0.72 });
+      }
+      put(row, 0, 0);
     });
   }
 
@@ -1120,7 +1146,7 @@ export function makeProps(k: WorldKit, { W, wood, darkWood, rnd, animated }: Pro
     });
   }
 
-  function qrStand(x: number, z: number) {
+  function qrStand(x: number, z: number, rot = 0) {
     k.model('UPI QR stand', 'School', () => {
       const g = grp();
       B(g, -0.15, 0, -0.08, 0.15, 0.03, 0.08, M.darkPlastic);              // base
@@ -1129,7 +1155,7 @@ export function makeProps(k: WorldKit, { W, wood, darkWood, rnd, animated }: Pro
       for (let i = 0; i < 25; i++) if (rnd() > 0.45 || i % 6 === 0) B(g, -0.14 + (i % 5) * 0.06, 0.14 + Math.floor(i / 5) * 0.05, 0.011, -0.1 + (i % 5) * 0.06, 0.18 + Math.floor(i / 5) * 0.05, 0.012, M.black, false); // QR pattern
       const lbl = k.text('Scan & Pay', { size: 0.34, color: '#fff', bg: '#5b2d8f', width: 256, height: 64 }); lbl.position.set(0, 0.46, 0.005); g.add(lbl);
       void card;
-      put(g, x, z, 0, 1.05);
+      put(g, x, z, rot, 1.05);
     });
   }
 
@@ -1226,7 +1252,7 @@ export function makeProps(k: WorldKit, { W, wood, darkWood, rnd, animated }: Pro
     });
   }
 
-  function neighbourHouse(x: number, z: number, i: number, cols: string[], roofMat: THREE.Material, mm: { box: { minX: number; maxX: number; minZ: number; maxZ: number }; color: string }[]) {
+  function neighbourHouse(x: number, z: number, i: number, cols: string[], roofMat: THREE.Material, mm: { box: { minX: number; maxX: number; minZ: number; maxZ: number }; color: string }[], rot = 0) {
     k.model("Neighbour's house", 'Building', () => {
       const g = grp();
       const w = 8 + (i % 3), d = 7 + ((i + 1) % 3);
@@ -1242,9 +1268,504 @@ export function makeProps(k: WorldKit, { W, wood, darkWood, rnd, animated }: Pro
       for (let st = 0; st < 2; st++) B(g, -0.9, 0, d / 2 + 0.1 + st * 0.3, 0.9, 0.3 - st * 0.15, d / 2 + 0.4 + st * 0.3, W.stone); // steps
       C(g, w / 2 - 1.2, 3.4, -d / 2 + 1.2, 0.6, 0.6, 1.0, M.black, 14);          // water tank
       C(g, w / 2 - 1.2, 4.4, -d / 2 + 1.2, 0.3, 0.6, 0.15, M.black, 14);
+      put(g, x, z, rot);
+      const sw = Math.abs(Math.sin(rot)) > 0.5, hw = sw ? d / 2 : w / 2, hd = sw ? w / 2 : d / 2;
+      k.colliders.push({ minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd, maxY: 3.4 });
+      mm.push({ box: { minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd }, color: '#b9a48c' });
+    });
+  }
+
+  // =================================================================== TOWN BUILDINGS, SHOPS AND TRANSPORT
+  const palette = ['#c0392b', '#2f6f8f', '#d9a13b', '#2f8f83', '#7e57c2', '#e67e22', '#27ae60', '#f5e6c8', '#d46a92', '#1d3a8a'];
+  const pick = () => k.mat(palette[Math.floor(rnd() * palette.length)]);
+  const burlap = k.mat('#b89b6a', { rough: 1 });
+
+  /** One shared "desktop" texture (wallpaper, icons, taskbar) for every lit computer monitor. */
+  let desktopMat: THREE.MeshBasicMaterial | null = null;
+  function desktop() {
+    if (desktopMat) return desktopMat;
+    const c = document.createElement('canvas'); c.width = 256; c.height = 160;
+    const g = c.getContext('2d')!;
+    const grd = g.createLinearGradient(0, 0, 256, 160); grd.addColorStop(0, '#1e6fd9'); grd.addColorStop(0.6, '#38b6c9'); grd.addColorStop(1, '#7be0a8');
+    g.fillStyle = grd; g.fillRect(0, 0, 256, 160);
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.arc(190, 70, 46, 0, Math.PI * 2); g.fill();     // wallpaper sun
+    g.fillStyle = 'rgba(20,60,40,0.35)'; g.beginPath(); g.moveTo(0, 140); g.lineTo(80, 90); g.lineTo(150, 140); g.fill(); // hills
+    const icons = ['#ffd23d', '#ff8a3d', '#ffffff', '#7bdc5b', '#ff5d8f'];
+    icons.forEach((col, i) => { g.fillStyle = col; g.fillRect(12, 10 + i * 24, 16, 14); g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(8, 26 + i * 24, 24, 3); });
+    g.fillStyle = '#ffffff'; g.fillRect(70, 30, 90, 60); g.fillStyle = '#1e6fd9'; g.fillRect(70, 30, 90, 10);   // an open window
+    g.fillStyle = '#c9d6e3'; for (let i = 0; i < 4; i++) g.fillRect(76, 46 + i * 10, 60 - i * 8, 4);
+    g.fillStyle = 'rgba(10,20,40,0.85)'; g.fillRect(0, 146, 256, 14);                                         // taskbar
+    g.fillStyle = '#45e0c0'; g.fillRect(4, 149, 10, 8); g.fillStyle = '#fff'; g.fillRect(226, 150, 24, 6);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    desktopMat = new THREE.MeshBasicMaterial({ map: t });
+    return desktopMat;
+  }
+
+  /** Flat monitor with a lit desktop, local front +z, standing on a surface at y. */
+  function monitorShape(g: G, x: number, y: number, z: number, w = 0.62) {
+    R(g, x - w / 2, y + 0.08, z - 0.03, x + w / 2, y + 0.08 + w * 0.62, z + 0.02, 0.012, W.black);
+    mesh(g, new THREE.PlaneGeometry(w - 0.05, w * 0.62 - 0.05), desktop(), [x, y + 0.08 + w * 0.31, z + 0.021], [0, 0, 0], [1, 1, 1], false);
+    B(g, x - 0.03, y, z - 0.08, x + 0.03, y + 0.1, z - 0.03, M.darkPlastic);
+    B(g, x - 0.14, y, z - 0.16, x + 0.14, y + 0.015, z + 0.02, M.darkPlastic);
+  }
+
+  /** Computer-lab workstation: a 3 m desk with two lit PCs; the pupils sit on the local +z side. */
+  function labStation(x: number, z: number, rot: number) {
+    k.model('Computer lab workstation', 'School furniture', () => {
+      const g = grp();
+      const lam = k.mat('#d8d2c8'), side = k.mat('#9aa3ad', { metal: 0.4 });
+      B(g, -1.5, 0.72, -0.4, 1.5, 0.76, 0.4, lam);
+      for (const a of [-1.48, -0.02, 1.44]) B(g, a, 0, -0.35, a + 0.04, 0.72, 0.35, side);
+      B(g, -1.44, 0.35, -0.38, 1.44, 0.7, -0.35, lam, false);
+      for (const s of [-0.75, 0.75]) {
+        monitorShape(g, s, 0.76, -0.15);
+        B(g, s - 0.35, 0.76, 0.05, s + 0.35, 0.785, 0.22, M.darkPlastic, false);     // keyboard
+        R(g, s + 0.42, 0.76, 0.08, s + 0.5, 0.8, 0.2, 0.02, M.darkPlastic);          // mouse
+        B(g, s - 0.6, 0, -0.3, s - 0.38, 0.45, 0.15, M.darkPlastic);                 // CPU tower
+        B(g, s - 0.42, 0.38, 0.15, s - 0.39, 0.41, 0.152, W.teal, false);
+      }
+      put(g, x, z, rot);
+      solid(g, 0, 0.76);
+    });
+  }
+
+  /** Service counter (shop, post office, bank, ticket window). Customer side is local +z. */
+  function counter(x: number, z: number, rot: number, len: number, body: THREE.Material, top: THREE.Material = W.stone, glass = false) {
+    k.model('Service counter', 'Town furniture', () => {
+      const g = grp();
+      B(g, -len / 2, 0, -0.4, len / 2, 1.0, 0.4, body);
+      B(g, -len / 2 - 0.04, 1.0, -0.45, len / 2 + 0.04, 1.05, 0.45, top);
+      B(g, -len / 2 + 0.05, 0, 0.4, len / 2 - 0.05, 0.1, 0.43, M.black, false);  // kick plate
+      const n = Math.max(1, Math.round(len / 1.4));
+      for (let i = 0; i < n; i++) { const a = -len / 2 + (i + 0.5) * (len / n); B(g, a - len / n / 2 + 0.1, 0.22, 0.4, a + len / n / 2 - 0.1, 0.88, 0.42, darkWood, false); }
+      if (glass) {
+        B(g, -len / 2, 1.05, -0.04, len / 2, 2.15, 0.0, M.glassClear, false);    // glass partition
+        for (let i = 0; i <= n; i++) { const a = -len / 2 + i * (len / n); B(g, a - 0.03, 1.05, -0.06, a + 0.03, 2.2, 0.02, M.chrome, false); }
+        B(g, -len / 2, 2.15, -0.07, len / 2 + 0.0, 2.25, 0.03, M.chrome, false);
+        for (let i = 0; i < n; i++) { const a = -len / 2 + (i + 0.5) * (len / n); B(g, a - 0.25, 1.05, -0.1, a + 0.25, 1.1, 0.25, M.steel, false); } // cash trays
+      }
+      put(g, x, z, rot);
+      solid(g, 0, 1.05);
+    });
+  }
+
+  /** Shelf rack full of goods: 'kirana' (packets and jars), 'parcel' (brown boxes) or 'phone' (phone boxes). Front is local +z. */
+  function goodsShelf(x: number, z: number, rot: number, len: number, kind: 'kirana' | 'parcel' | 'phone' = 'kirana') {
+    k.model('Goods shelf', 'Town furniture', () => {
+      const g = grp();
+      const frame = kind === 'kirana' ? darkWood : k.mat('#7f8c8d', { metal: 0.5 });
+      for (const s of [-1, 1]) B(g, s * len / 2 - 0.03, 0, -0.25, s * len / 2 + 0.03, 2.1, 0.25, frame);
+      B(g, -len / 2, 0, -0.25, len / 2, 2.1, -0.22, frame);
+      for (let s = 0; s < 5; s++) {
+        const y = 0.08 + s * 0.48;
+        B(g, -len / 2, y, -0.22, len / 2, y + 0.03, 0.25, frame, false);
+        if (s === 4) break;
+        let bx = -len / 2 + 0.06;
+        while (bx < len / 2 - 0.25) {
+          if (kind === 'parcel') {
+            const w = 0.25 + rnd() * 0.25, h = 0.15 + rnd() * 0.25;
+            B(g, bx, y + 0.03, -0.18, bx + w, y + 0.03 + h, 0.18, k.mat(rnd() > 0.5 ? '#c8a06a' : '#b88a52'), false);
+            B(g, bx + w * 0.3, y + 0.03 + h, -0.18, bx + w * 0.42, y + 0.035 + h, 0.18, k.mat('#d9c18f'), false); // tape
+            bx += w + 0.05;
+          } else if (kind === 'phone') {
+            B(g, bx, y + 0.03, -0.1, bx + 0.16, y + 0.06, 0.18, rnd() > 0.5 ? M.white : M.black, false);
+            B(g, bx, y + 0.06, -0.1, bx + 0.16, y + 0.09, 0.18, rnd() > 0.5 ? M.white : k.mat('#1d3a8a'), false);
+            bx += 0.2;
+          } else if (rnd() < 0.35) {
+            C(g, bx + 0.08, y + 0.03, 0, 0.07, 0.07, 0.24, M.glassClear, 10);
+            C(g, bx + 0.08, y + 0.03, 0, 0.064, 0.064, 0.15, pick(), 10);
+            C(g, bx + 0.08, y + 0.27, 0, 0.075, 0.075, 0.03, M.red, 10);
+            bx += 0.18;
+          } else {
+            const w = 0.12 + rnd() * 0.16, h = 0.18 + rnd() * 0.2;
+            B(g, bx, y + 0.03, -0.12, bx + w, y + 0.03 + h, 0.14, pick(), false);
+            bx += w + 0.02;
+          }
+        }
+      }
+      put(g, x, z, rot);
+      solid(g);
+    });
+  }
+
+  /** Open sacks of rice, dal and wheat with a steel scoop. */
+  function sacks(x: number, z: number) {
+    k.model('Grain sacks', 'Town furniture', () => {
+      const g = grp();
+      ['#f3efe4', '#e6b333', '#d9b36a'].forEach((c, i) => {
+        const sx = (i - 1) * 0.62;
+        C(g, sx, 0, 0, 0.27, 0.3, 0.6, burlap, 12);
+        T(g, [sx, 0.6, 0], 0.27, 0.04, burlap, [Math.PI / 2, 0, 0], Math.PI * 2, 14);
+        S(g, sx, 0.58, 0, 0.25, k.mat(c, { rough: 1 }), [1, 0.35, 1], 12);
+      });
+      bar(g, [0.05, 0.66, 0], [0.2, 0.75, 0.1], 0.04, M.steel);
       put(g, x, z);
-      k.colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, maxY: 3.4 });
-      mm.push({ box: { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 }, color: '#b9a48c' });
+      solid(g);
+    });
+  }
+
+  /** A bazaar stall: wooden takht, poles, striped canopy and goods. Seller side is local -z. */
+  function stall(x: number, z: number, rot: number, kind: 'veg' | 'fruit' | 'bangle' | 'toy', canopy: string) {
+    k.model('Market stall', 'Town', () => {
+      const g = grp();
+      const ply = k.mat('#a8794a'), cloth = k.mat(canopy, { rough: 0.9 });
+      const table = B(g, -1.3, 0, -0.6, 1.3, 0.8, 0.6, ply);
+      B(g, -1.35, 0.8, -0.65, 1.35, 0.84, 0.65, burlap);
+      for (const [a, b, h] of [[-1.25, 0.55, 2.3], [1.25, 0.55, 2.3], [-1.25, -0.55, 2.6], [1.25, -0.55, 2.6]] as const) C(g, a, 0, b, 0.035, 0.04, h, k.mat('#6b4a2a'), 6);
+      const cp = B(g, -1.6, -0.03, -1.0, 1.6, 0.03, 1.0, cloth); cp.position.set(0, 2.5, 0); cp.rotation.x = 0.16;
+      for (let i = 0; i < 8; i++) B(g, -1.6 + i * 0.4, 2.15, 0.98, -1.4 + i * 0.4, 2.35, 1.0, i % 2 ? M.white : cloth, false); // valance
+      C(g, 0, 0, -1.05, 0.18, 0.2, 0.42, M.red, 10);                          // seller's stool
+      const pile = (cx: number, cz: number, r: number, m: THREE.Material, n: number, s: V3 = [1, 1, 1]) => {
+        for (let i = 0; i < n; i++) { const a = i * 2.4, rr = (i % 5) * r * 0.9; S(g, cx + Math.cos(a) * rr, 0.84 + r + Math.floor(i / 5) * r * 1.4, cz + Math.sin(a) * rr * 0.7, r, m, s, 8); }
+      };
+      const basket = (cx: number, cz: number) => { C(g, cx, 0.84, cz, 0.32, 0.25, 0.14, k.mat('#8a6a3a', { rough: 1 }), 12); };
+      if (kind === 'veg') {
+        for (const cx of [-0.85, 0, 0.85]) basket(cx, 0.15);
+        pile(-0.85, 0.15, 0.07, k.mat('#d62f2f', { rough: 0.4 }), 12);        // tomatoes
+        pile(0, 0.15, 0.08, k.mat('#a8794a'), 10);                            // potatoes
+        pile(0.85, 0.15, 0.075, k.mat('#8e3b6b', { rough: 0.5 }), 11);        // onions
+        for (let i = 0; i < 4; i++) S(g, -0.9 + i * 0.6, 0.95, -0.35, 0.13, i % 2 ? k.mat('#3f8f3a') : M.white, [1, 0.8, 1], 10); // cabbage / cauliflower
+        for (let i = 0; i < 8; i++) bar(g, [-0.3 + i * 0.07, 0.86, 0.45], [-0.25 + i * 0.07, 0.86, 0.6], 0.025, k.mat('#2e9e3a')); // chillies
+      } else if (kind === 'fruit') {
+        for (const cx of [-0.85, 0, 0.85]) basket(cx, 0.15);
+        pile(-0.85, 0.15, 0.08, k.mat('#c0392b', { rough: 0.35 }), 12);       // apples
+        pile(0, 0.15, 0.085, k.mat('#f39c12', { rough: 0.6 }), 11);           // oranges
+        pile(0.85, 0.15, 0.04, k.mat('#9acd32', { rough: 0.4 }), 20);         // grapes
+        S(g, 0.6, 1.0, -0.35, 0.2, k.mat('#2e7d32'), [1.4, 1, 1], 12);        // watermelon
+        for (let h = 0; h < 2; h++) for (let i = 0; i < 6; i++) T(g, [-0.9 + h * 1.6 + i * 0.04, 2.0, 0.5], 0.18, 0.025, k.mat('#f2d43b'), [0, 0.3 * i, -0.4], Math.PI * 0.6, 8); // banana bunches
+        for (const a of [-0.9, 0.7]) bar(g, [a + 0.1, 2.3, 0.5], [a + 0.1, 2.0, 0.5], 0.015, M.black);
+      } else if (kind === 'bangle') {
+        const cols = ['#e2b84a', '#c0392b', '#27ae60', '#1d3a8a', '#d46a92', '#7e57c2'];
+        for (let p = 0; p < 6; p++) {
+          const px = -1.0 + p * 0.4;
+          C(g, px, 0.84, 0, 0.012, 0.012, 0.6, M.chrome, 6);
+          for (let i = 0; i < 9; i++) T(g, [px, 0.9 + i * 0.05, 0], 0.045, 0.008, k.mat(cols[(p + i) % cols.length], { metal: 0.5, rough: 0.3 }), [Math.PI / 2, 0, 0], Math.PI * 2, 12);
+        }
+        B(g, -1.1, 0.84, 0.3, 1.1, 0.9, 0.55, k.mat('#8b1e2d'));             // velvet tray
+        for (let i = 0; i < 10; i++) T(g, [-1.0 + i * 0.22, 0.92, 0.42], 0.05, 0.01, k.mat(cols[i % cols.length], { metal: 0.5, rough: 0.3 }), [Math.PI / 2, 0, 0], Math.PI * 2, 12);
+        B(g, 0.8, 0.84, -0.4, 1.1, 1.3, -0.38, M.chrome, false);              // mirror
+      } else {
+        for (let i = 0; i < 6; i++) S(g, -1.0 + i * 0.4, 0.97, 0.3, 0.12, pick(), [1, 1, 1], 10);   // balls
+        for (let i = 0; i < 5; i++) mesh(g, new THREE.ConeGeometry(0.06, 0.12, 10), pick(), [-0.9 + i * 0.45, 0.9, -0.1], [Math.PI, 0, 0]); // lattu tops
+        for (let i = 0; i < 3; i++) { R(g, -0.9 + i * 0.7, 0.84, -0.45, -0.55 + i * 0.7, 1.0, -0.25, 0.04, pick()); for (const w of [-0.82, -0.63]) C(g, w + i * 0.7, 0.84, -0.25, 0.04, 0.04, 0.02, M.black, 8); } // toy cars
+        for (let i = 0; i < 4; i++) { const kite = mesh(g, new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshStandardMaterial({ color: palette[i * 2], side: THREE.DoubleSide }), [-1.0 + i * 0.65, 1.9, 0.55], [0, 0, Math.PI / 4]); kite.castShadow = false; } // kites
+      }
+      put(g, x, z, rot);
+      solid(table);
+    });
+  }
+
+  /** Bus (local length along x, front at +x). */
+  function bus(x: number, z: number, rot: number, body: string, stripe: string, label: string, side?: string) {
+    k.model('Bus', 'Town', () => {
+      const g = grp();
+      const bm = k.mat(body, { rough: 0.5 }), sm = k.mat(stripe, { rough: 0.5 }), dark = k.mat('#25323a', { rough: 0.15, metal: 0.3 });
+      R(g, -5, 0.45, -1.25, 5, 3.0, 1.25, 0.15, bm);
+      B(g, -5.02, 0.9, -1.27, 5.02, 1.15, 1.27, sm);
+      B(g, -5.02, 2.75, -1.27, 5.02, 2.85, 1.27, sm);
+      for (let i = 0; i < 7; i++) for (const s of [-1, 1]) B(g, -4.5 + i * 1.2, 1.55, s * 1.25 - 0.02, -3.55 + i * 1.2, 2.5, s * 1.25 + 0.02, dark, false);
+      B(g, 4.99, 1.4, -1.1, 5.03, 2.6, 1.1, dark, false);                    // windscreen
+      B(g, -5.03, 1.6, -1.0, -4.99, 2.5, 1.0, dark, false);
+      B(g, 3.7, 0.5, 1.24, 4.6, 2.6, 1.28, dark, false);                      // door
+      for (const a of [-3.3, 3.2]) for (const s of [-1, 1]) {
+        mesh(g, new THREE.CylinderGeometry(0.5, 0.5, 0.3, 16), M.rubber, [a, 0.5, s * 1.1], [Math.PI / 2, 0, 0]);
+        mesh(g, new THREE.CylinderGeometry(0.25, 0.25, 0.32, 10), M.chrome, [a, 0.5, s * 1.1], [Math.PI / 2, 0, 0]);
+      }
+      for (const s of [-0.8, 0.8]) B(g, 5.0, 0.8, s - 0.18, 5.05, 1.0, s + 0.18, k.mat('#fff4d6', { emissive: '#ffe9b0', emissiveIntensity: 0.6 }), false);
+      B(g, 5.0, 0.45, -1.2, 5.15, 0.7, 1.2, M.black);                         // bumper
+      B(g, -3, 3.0, -0.8, 0, 3.3, 0.8, bm);                                    // roof box
+      const board = k.text(label, { size: 2.0, color: '#ffd23d', bg: '#111', width: 512, height: 64 });
+      board.position.set(5.035, 2.68, 0); board.rotation.y = Math.PI / 2; g.add(board);
+      if (side) for (const s of [-1, 1]) { const t = k.text(side, { size: 4.5, color: stripe, bg: body, width: 1024, height: 96 }); t.position.set(-0.5, 1.3, s * 1.275); if (s < 0) t.rotation.y = Math.PI; g.add(t); }
+      put(g, x, z, rot);
+      solid(g, 0.05);
+    });
+  }
+
+  /** Police jeep (white with a blue stripe and a light bar), local length along x. */
+  function policeJeep(x: number, z: number, rot: number) {
+    k.model('Police jeep', 'Town', () => {
+      const g = grp();
+      const wh = k.mat('#f2f2f0', { rough: 0.4 }), bl = k.mat('#1d3a8a', { rough: 0.4 }), dark = k.mat('#25323a', { rough: 0.15, metal: 0.3 });
+      R(g, -2.1, 0.45, -0.95, 2.1, 1.35, 0.95, 0.12, wh);
+      R(g, -2.0, 1.3, -0.9, 0.7, 2.15, 0.9, 0.1, wh);
+      B(g, -2.12, 0.95, -0.97, 2.12, 1.1, 0.97, bl);
+      for (const s of [-1, 1]) { B(g, -1.8, 1.45, s * 0.9 - 0.02, -0.9, 1.95, s * 0.9 + 0.02, dark, false); B(g, -0.7, 1.45, s * 0.9 - 0.02, 0.5, 1.95, s * 0.9 + 0.02, dark, false); }
+      B(g, 0.7, 1.4, -0.8, 0.74, 2.0, 0.8, dark, false);                      // windscreen
+      B(g, 2.1, 0.5, -0.9, 2.25, 0.75, 0.9, M.black);
+      B(g, 2.1, 0.75, -0.75, 2.14, 1.25, 0.75, M.black, false);               // grille
+      for (const s of [-0.6, 0.6]) C(g, 2.12, 1.0, s, 0.1, 0.1, 0.05, k.mat('#fff4d6', { emissive: '#ffe9b0', emissiveIntensity: 0.5 }), 12).rotation.z = Math.PI / 2;
+      B(g, -1.0, 2.15, -0.5, 0.2, 2.3, 0, k.mat('#e53935', { emissive: '#e53935', emissiveIntensity: 0.8 }));
+      B(g, -1.0, 2.15, 0, 0.2, 2.3, 0.5, k.mat('#1e5bff', { emissive: '#1e5bff', emissiveIntensity: 0.8 }));
+      for (const a of [-1.35, 1.35]) for (const s of [-1, 1]) mesh(g, new THREE.CylinderGeometry(0.42, 0.42, 0.28, 16), M.rubber, [a, 0.42, s * 0.92], [Math.PI / 2, 0, 0]);
+      C(g, -2.25, 0.9, 0, 0.38, 0.38, 0.2, M.rubber, 14).rotation.z = Math.PI / 2; // spare wheel
+      for (const s of [-1, 1]) { const t = k.text('POLICE · पुलिस', { size: 1.6, color: '#1d3a8a', bg: '#f2f2f0', width: 512, height: 96 }); t.position.set(0.3, 1.02, s * 0.975); if (s < 0) t.rotation.y = Math.PI; g.add(t); }
+      put(g, x, z, rot);
+      solid(g, 0.05);
+    });
+  }
+
+  /** Red cylindrical post box. */
+  function postBox(x: number, z: number, rot = 0) {
+    k.model('Post box', 'Town', () => {
+      const g = grp();
+      const red = k.mat('#c8102e', { rough: 0.45 });
+      C(g, 0, 0, 0, 0.32, 0.34, 0.12, W.stone, 16);
+      C(g, 0, 0.12, 0, 0.26, 0.26, 1.15, red, 18);
+      S(g, 0, 1.27, 0, 0.27, red, [1, 0.55, 1], 18);
+      T(g, [0, 1.2, 0], 0.265, 0.025, k.mat('#f2c230'), [Math.PI / 2, 0, 0], Math.PI * 2, 20);
+      B(g, -0.12, 1.0, 0.22, 0.12, 1.04, 0.27, M.black);                     // slot
+      B(g, -0.11, 0.55, 0.245, 0.11, 0.8, 0.262, k.mat('#f2c230'), false);    // collection plate
+      put(g, x, z, rot);
+      k.collide(x - 0.34, z - 0.34, x + 0.34, z + 0.34);
+    });
+  }
+
+  /** ATM machine, local front +z. */
+  function atmMachine(x: number, z: number, rot: number) {
+    k.model('ATM machine', 'Town', () => {
+      const g = grp();
+      const body = k.mat('#2b3e66', { rough: 0.4, metal: 0.3 });
+      B(g, -0.45, 0, -0.35, 0.45, 1.8, 0.3, body);
+      B(g, -0.42, 0.95, 0.3, 0.42, 1.05, 0.5, M.darkPlastic);                // keypad shelf
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) B(g, -0.12 + c * 0.09, 1.05, 0.33 + r * 0.035, -0.06 + c * 0.09, 1.06, 0.36 + r * 0.035, r === 3 && c === 2 ? k.mat('#2e9e3a') : M.chrome, false);
+      const scr = B(g, -0.24, 1.15, 0.3, 0.24, 1.5, 0.32, W.screen, false); scr.rotation.x = -0.15;
+      B(g, 0.22, 1.08, 0.3, 0.34, 1.11, 0.34, M.black, false);               // card slot
+      B(g, -0.3, 0.75, 0.3, 0.3, 0.82, 0.33, M.black, false);                // cash slot
+      const head = k.text('ATM', { size: 0.8, color: '#fff', bg: '#c4653a', width: 256, height: 96 }); head.position.set(0, 1.65, 0.305); g.add(head);
+      B(g, -0.5, 1.6, 0.0, 0.5, 1.63, 0.55, M.darkPlastic);                  // privacy hood
+      put(g, x, z, rot);
+      solid(g);
+    });
+  }
+
+  /** Round steel vault door on a wall, local front +z, centre at height y. */
+  function vaultDoor(x: number, y: number, z: number, rot: number) {
+    k.model('Bank vault door', 'Town', () => {
+      const g = grp();
+      const st = k.mat('#aab3bb', { metal: 0.8, rough: 0.3 });
+      B(g, -1.1, -1.1, 0, 1.1, 1.1, 0.1, k.mat('#6d767e', { metal: 0.6 }));
+      C(g, 0, 0.1, 0, 0.95, 0.95, 0.15, st, 28).rotation.x = Math.PI / 2;
+      g.children[g.children.length - 1].position.set(0, 0, 0.18);
+      C(g, 0, 0, 0, 0.2, 0.2, 0.1, M.chrome, 16).rotation.x = Math.PI / 2;
+      g.children[g.children.length - 1].position.set(0, 0, 0.3);
+      for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; bar(g, [0, 0, 0.33], [Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0.33], 0.05, M.chrome); }
+      put(g, x, z, rot, y);
+    });
+  }
+
+  /** Painting easel with a canvas, local front +z. */
+  function easel(x: number, z: number, rot: number, art: THREE.Material) {
+    k.model('Easel', 'School furniture', () => {
+      const g = grp();
+      for (const s of [-1, 1]) bar(g, [s * 0.4, 0, 0.25], [s * 0.08, 1.75, 0], 0.04, wood);
+      bar(g, [0, 0, -0.45], [0, 1.6, 0], 0.04, wood);
+      B(g, -0.42, 0.78, 0.08, 0.42, 0.82, 0.22, wood);                        // ledge
+      const cv = B(g, -0.4, 0.82, 0.1, 0.4, 1.62, 0.13, M.paper); cv.rotation.x = -0.12;
+      const p = mesh(g, new THREE.PlaneGeometry(0.74, 0.74), art, [0, 1.22, 0.17], [-0.12, 0, 0], [1, 1, 1], false); void p;
+      put(g, x, z, rot);
+      k.collide(x - 0.35, z - 0.35, x + 0.35, z + 0.35);
+    });
+  }
+
+  /** Harmonium on a dari with a pair of tabla. Player faces local +z. */
+  function musicCorner(x: number, z: number, rot: number) {
+    k.model('Harmonium and tabla', 'School furniture', () => {
+      const g = grp();
+      B(g, -1.2, 0, -0.9, 1.2, 0.03, 0.9, k.mat('#8b1e2d', { rough: 1 }));    // dari
+      for (let i = 0; i < 5; i++) B(g, -1.2, 0.031, -0.8 + i * 0.4, 1.2, 0.034, -0.72 + i * 0.4, k.mat('#e2b84a', { rough: 1 }), false);
+      // harmonium
+      B(g, -0.7, 0.03, -0.45, 0.1, 0.3, -0.05, darkWood);
+      B(g, -0.68, 0.3, -0.2, 0.08, 0.32, -0.05, M.white, false);              // keys
+      for (let i = 0; i < 9; i++) if (i % 7 !== 2 && i % 7 !== 6) B(g, -0.66 + i * 0.085, 0.32, -0.2, -0.63 + i * 0.085, 0.345, -0.12, M.black, false);
+      for (let i = 0; i < 6; i++) B(g, -0.68, 0.06 + i * 0.04, -0.47, 0.08, 0.09 + i * 0.04, -0.44, i % 2 ? darkWood : k.mat('#3b2a1f'), false); // bellows
+      for (let i = 0; i < 6; i++) C(g, -0.6 + i * 0.1, 0.3, -0.35, 0.015, 0.015, 0.04, M.brass, 6);  // stops
+      // tabla (dayan) and baya
+      C(g, 0.55, 0.03, -0.1, 0.1, 0.12, 0.26, wood, 14);
+      C(g, 0.55, 0.29, -0.1, 0.1, 0.1, 0.01, k.mat('#efe6d2'), 14); C(g, 0.55, 0.3, -0.1, 0.035, 0.035, 0.005, M.black, 10);
+      S(g, 0.85, 0.15, -0.1, 0.15, k.mat('#b5603c', { metal: 0.5, rough: 0.4 }), [1, 0.85, 1], 14);
+      C(g, 0.85, 0.26, -0.1, 0.12, 0.12, 0.01, k.mat('#efe6d2'), 14);
+      for (const a of [0.55, 0.85]) T(g, [a, 0.04, -0.1], 0.12, 0.03, k.mat('#c0392b'), [Math.PI / 2, 0, 0], Math.PI * 2, 12); // cushion rings
+      for (const a of [-0.3, 0.7]) R(g, a - 0.25, 0.03, 0.2, a + 0.25, 0.12, 0.65, 0.04, k.mat('#2f8f83'));  // floor cushions
+      put(g, x, z, rot);
+    });
+  }
+
+  /** Indian flag on an office stand. */
+  let flagMats: THREE.Material[] | null = null;
+  function indoorFlag(x: number, z: number, rot = 0) {
+    k.model('Indoor flag stand', 'Decor', () => {
+      const g = grp();
+      flagMats ??= ['#ff9933', '#ffffff', '#138808'].map((c) => new THREE.MeshStandardMaterial({ color: c, side: THREE.DoubleSide, roughness: 0.9 }));
+      C(g, 0, 0, 0, 0.22, 0.25, 0.06, M.brass, 14);
+      C(g, 0, 0.06, 0, 0.02, 0.025, 2.2, M.brass, 8);
+      S(g, 0, 2.3, 0, 0.05, M.brass);
+      flagMats.forEach((m, i) => mesh(g, new THREE.PlaneGeometry(0.9, 0.2), m, [0.47, 2.15 - i * 0.2, 0], [0, 0, 0], [1, 1, 1], false));
+      T(g, [0.47, 1.95, 0.003], 0.06, 0.008, k.mat('#000080'), [0, 0, 0], Math.PI * 2, 16);
+      put(g, x, z, rot);
+      k.collide(x - 0.25, z - 0.25, x + 0.25, z + 0.25);
+    });
+  }
+
+  /** Bicycle along local x (no collider: callers add one for the whole stand). */
+  function bicycleShape(g: G, x: number, z: number, rot: number) {
+    const b = grp();
+    const fm = pick();
+    for (const a of [-0.5, 0.5]) { T(b, [a, 0.34, 0], 0.32, 0.025, M.rubber, [0, 0, 0], Math.PI * 2, 18); bar(b, [a, 0.34, -0.02], [a, 0.34, 0.02], 0.03, M.chrome); }
+    bar(b, [-0.5, 0.34, 0], [0, 0.36, 0], 0.03, fm); bar(b, [0, 0.36, 0], [-0.15, 0.85, 0], 0.035, fm); bar(b, [-0.5, 0.34, 0], [-0.15, 0.85, 0], 0.03, fm);
+    bar(b, [-0.15, 0.85, 0], [0.38, 0.85, 0], 0.035, fm); bar(b, [0, 0.36, 0], [0.38, 0.82, 0], 0.035, fm); bar(b, [0.38, 0.95, 0], [0.5, 0.34, 0], 0.03, fm);
+    R(b, -0.28, 0.88, -0.07, -0.06, 0.94, 0.07, 0.02, M.black);              // seat
+    bar(b, [0.38, 1.0, -0.28], [0.38, 1.0, 0.28], 0.025, M.chrome);           // handlebar
+    B(b, -0.75, 0.6, -0.12, -0.45, 0.62, 0.12, M.chrome, false);              // carrier
+    b.position.set(x, 0, z); b.rotation.y = rot; g.add(b);
+  }
+
+  /** Cyber-café cubicle: desk, partitions, lit PC. The user sits on local +z. */
+  function cafeDesk(x: number, z: number, rot: number) {
+    k.model('Cyber café cubicle', 'Computer', () => {
+      const g = grp();
+      const lam = k.mat('#e8dcc4');
+      B(g, -0.6, 0.72, -0.35, 0.6, 0.76, 0.35, lam);
+      for (const s of [-1, 1]) B(g, s * 0.62 - 0.02, 0, -0.38, s * 0.62 + 0.02, 1.4, 0.4, k.mat('#2f6f8f'));
+      B(g, -0.6, 0, -0.38, 0.6, 1.4, -0.35, k.mat('#2f6f8f'));
+      monitorShape(g, 0, 0.76, -0.12, 0.56);
+      B(g, -0.25, 0.76, 0.08, 0.25, 0.78, 0.22, M.darkPlastic, false);
+      B(g, 0.32, 0, -0.3, 0.52, 0.42, 0.15, M.darkPlastic);
+      C(g, -0.45, 0.76, 0.0, 0.05, 0.05, 0.02, M.darkPlastic, 10);           // headphones base
+      T(g, [-0.45, 0.88, 0.0], 0.09, 0.015, M.black, [0, 0, 0], Math.PI, 12);
+      put(g, x, z, rot);
+      solid(g, 0, 0.76);
+    });
+  }
+
+  /** Free phone-charging kiosk: tall cabinet with lockers, cables and a small screen. Front local +z. */
+  function chargingKiosk(x: number, z: number, rot: number) {
+    k.model('Phone charging kiosk', 'Town', () => {
+      const g = grp();
+      const body = k.mat('#e67e22', { rough: 0.5 });
+      B(g, -0.55, 0, -0.3, 0.55, 2.0, 0.3, body);
+      B(g, -0.5, 0.25, 0.3, 0.5, 1.45, 0.32, k.mat('#2a2d33'), false);
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) {
+        const cx = -0.24 + c * 0.48, cy = 0.35 + r * 0.38;
+        B(g, cx - 0.2, cy, 0.32, cx + 0.2, cy + 0.32, 0.34, M.glassClear, false);
+        B(g, cx - 0.06, cy + 0.05, 0.27, cx + 0.06, cy + 0.27, 0.3, M.black, false); // phone
+        bar(g, [cx + 0.1, cy + 0.3, 0.33], [cx + 0.02, cy + 0.04, 0.34], 0.012, M.white); // cable
+      }
+      for (let i = 0; i < 4; i++) bar(g, [-0.35 + i * 0.22, 1.55, 0.31], [-0.4 + i * 0.22, 1.2, 0.5], 0.015, i % 2 ? M.white : M.black); // loose cables
+      B(g, -0.3, 1.55, 0.3, 0.3, 1.8, 0.32, W.screen, false);
+      const t = k.text('FREE CHARGING · मुफ़्त चार्जिंग', { size: 1.05, color: '#fff', bg: '#c4501a', width: 512, height: 80 }); t.position.set(0, 1.9, 0.305); g.add(t);
+      put(g, x, z, rot);
+      solid(g);
+    });
+  }
+
+  /** Row of steel waiting-room seats (station, bank, police station). Sitters face local +z. */
+  function seatRow(x: number, z: number, rot: number, n: number) {
+    k.model('Row of waiting seats', 'Town furniture', () => {
+      const g = grp();
+      const st = k.mat('#9aa3ad', { metal: 0.7, rough: 0.35 });
+      const len = n * 0.6;
+      B(g, -len / 2, 0.3, -0.05, len / 2, 0.36, 0.05, st);
+      for (const a of [-len / 2 + 0.2, len / 2 - 0.2]) { B(g, a - 0.03, 0, -0.25, a + 0.03, 0.33, 0.25, st); B(g, a - 0.2, 0, -0.25, a + 0.2, 0.03, 0.25, st, false); }
+      for (let i = 0; i < n; i++) {
+        const a = -len / 2 + 0.3 + i * 0.6;
+        B(g, a - 0.26, 0.4, -0.22, a + 0.26, 0.46, 0.22, st);
+        B(g, a - 0.26, 0.46, -0.27, a + 0.26, 0.9, -0.21, st);
+      }
+      put(g, x, z, rot);
+      solid(g, 0, 0.9);
+    });
+  }
+
+  /** Wall clock, front local +z, mounted at height y. */
+  function wallClock(x: number, y: number, z: number, rot: number) {
+    k.model('Wall clock', 'Decor', () => {
+      const g = grp();
+      mesh(g, new THREE.CylinderGeometry(0.28, 0.28, 0.05, 24), M.white, [0, 0, 0.03], [Math.PI / 2, 0, 0], [1, 1, 1], false);
+      T(g, [0, 0, 0.05], 0.28, 0.025, darkWood, [0, 0, 0], Math.PI * 2, 24);
+      bar(g, [0, 0, 0.065], [0, 0.18, 0.065], 0.02, M.black); bar(g, [0, 0, 0.07], [0.13, -0.05, 0.07], 0.025, M.black);
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; B(g, Math.cos(a) * 0.22 - 0.01, Math.sin(a) * 0.22 - 0.01, 0.06, Math.cos(a) * 0.22 + 0.01, Math.sin(a) * 0.22 + 0.01, 0.062, M.black, false); }
+      put(g, x, z, rot, y);
+    });
+  }
+
+  /** Executive desk with a glass top, files, phone and a name plate; the officer sits at local -z. */
+  function officeDesk(x: number, z: number, rot: number, plate: string) {
+    k.model('Office desk', 'Furniture', () => {
+      const g = grp();
+      B(g, -1.2, 0.72, -0.55, 1.2, 0.78, 0.55, darkWood);
+      B(g, -1.18, 0.78, -0.53, 1.18, 0.79, 0.53, M.glassClear, false);
+      for (const s of [-1, 1]) B(g, s * 0.95 - 0.25, 0, -0.5, s * 0.95 + 0.25, 0.72, 0.5, darkWood);
+      B(g, -0.7, 0.2, 0.45, 0.7, 0.72, 0.5, wood, false);                      // modesty panel
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) B(g, s * 0.95 - 0.22, 0.08 + i * 0.22, -0.52, s * 0.95 + 0.22, 0.26 + i * 0.22, -0.5, wood, false);
+      for (const [a, c] of [[-0.9, '#c0392b'], [-0.75, '#1d3a8a'], [-0.6, '#d9a13b']] as const) B(g, a, 0.79, -0.25, a + 0.12, 0.84 + rnd() * 0.06, 0.15, k.mat(c), false); // files
+      R(g, 0.6, 0.79, -0.3, 0.9, 0.87, -0.05, 0.02, M.darkPlastic);           // phone
+      C(g, 0.3, 0.79, -0.25, 0.05, 0.04, 0.12, M.brass, 10);                   // pen stand
+      C(g, -0.2, 0.79, -0.3, 0.07, 0.08, 0.04, M.chrome, 14);                  // bell
+      const np = k.text(plate, { size: 0.7, color: '#fff4d6', bg: '#5b2a12', width: 512, height: 96 }); np.position.set(0, 0.88, 0.3); np.rotation.x = -0.4; g.add(np);
+      B(g, -0.35, 0.79, 0.24, 0.35, 0.82, 0.36, darkWood, false);
+      put(g, x, z, rot);
+      solid(g, 0, 0.79);
+    });
+  }
+
+  /** Letter-sorting pigeonholes on a wall, front local +z. */
+  function pigeonholes(x: number, z: number, rot: number, len: number) {
+    k.model('Letter pigeonholes', 'Town furniture', () => {
+      const g = grp();
+      B(g, -len / 2, 0.9, -0.2, len / 2, 2.2, 0.2, wood);
+      for (let r = 0; r < 4; r++) for (let c = 0; c < Math.floor(len / 0.3); c++) {
+        const x0 = -len / 2 + 0.04 + c * 0.3, y0 = 0.95 + r * 0.31;
+        B(g, x0, y0, 0.0, x0 + 0.26, y0 + 0.27, 0.205, k.mat('#3b2a1f'), false);
+        if (rnd() > 0.35) B(g, x0 + 0.03, y0, 0.08, x0 + 0.23, y0 + 0.08 + rnd() * 0.12, 0.22, rnd() > 0.5 ? M.white : k.mat('#f5e6c8'), false);
+      }
+      B(g, -len / 2, 0, -0.2, len / 2, 0.9, 0.2, darkWood);
+      put(g, x, z, rot);
+      solid(g);
+    });
+  }
+
+  /** Railway track along x from x1 to x2 at z (ballast, sleepers, two rails). */
+  function railTrack(x1: number, x2: number, z: number) {
+    k.model('Railway track', 'Town', () => {
+      const g = grp();
+      B(g, x1, 0, z - 1.6, x2, 0.12, z + 1.6, k.mat('#7d756b', { rough: 1 }), false);
+      for (let x = x1 + 0.3; x < x2; x += 0.65) B(g, x - 0.12, 0.12, z - 1.3, x + 0.12, 0.2, z + 1.3, k.mat('#6b5a45'), false);
+      for (const s of [-0.84, 0.84]) { B(g, x1, 0.2, z + s - 0.04, x2, 0.34, z + s + 0.04, k.mat('#8c8f94', { metal: 0.8, rough: 0.3 }), false); }
+      put(g, 0, 0);
+    });
+  }
+
+  /** Swing set for the park (frame along x). */
+  function swingSet(x: number, z: number) {
+    k.model('Swing set', 'Outdoor', () => {
+      const g = grp();
+      const fr = k.mat('#c0392b', { metal: 0.4, rough: 0.5 });
+      for (const s of [-1.6, 1.6]) { bar(g, [s, 0, -0.9], [s, 2.4, 0], 0.08, fr); bar(g, [s, 0, 0.9], [s, 2.4, 0], 0.08, fr); }
+      bar(g, [-1.7, 2.4, 0], [1.7, 2.4, 0], 0.09, fr);
+      for (const s of [-0.75, 0.75]) {
+        for (const a of [-0.22, 0.22]) bar(g, [s + a, 2.4, 0], [s + a, 0.5, 0], 0.02, M.chrome);
+        B(g, s - 0.27, 0.45, -0.15, s + 0.27, 0.5, 0.15, k.mat('#f2c230'));
+      }
+      put(g, x, z);
+      k.collide(x - 1.7, z - 0.95, x - 1.5, z + 0.95); k.collide(x + 1.5, z - 0.95, x + 1.7, z + 0.95);
+    });
+  }
+
+  /**
+   * A framed painting or chart on a wall: material `art` on a plane, front local +z. The frame is one merged mesh and
+   * both pieces hide together with the wall they hang on when the camera cuts that wall away (2 draw calls).
+   */
+  function framedArt(x: number, y: number, z: number, rot: number, w: number, h: number, art: THREE.Material, frame: THREE.Material = darkWood) {
+    k.model('Framed picture', 'Decor', () => {
+      const g = grp();
+      const geos = [[0, h / 2, w + 0.1, 0.05], [0, -h / 2, w + 0.1, 0.05], [-w / 2, 0, 0.05, h], [w / 2, 0, 0.05, h]].map(([a, b, ww, hh]) => new THREE.BoxGeometry(ww, hh, 0.04).translate(a, b, 0.02));
+      const fr = mesh(g, mergeGeometries(geos, false), frame, [0, 0, 0], [0, 0, 0], [1, 1, 1], false);
+      const pic = mesh(g, new THREE.PlaneGeometry(w, h), art, [0, 0, 0.012], [0, 0, 0], [1, 1, 1], false);
+      put(g, x, z, rot, y);
+      const bb = new THREE.Box3().setFromObject(g);
+      const box = { minX: bb.min.x, maxX: bb.max.x, minZ: bb.min.z, maxZ: bb.max.z };
+      k.fadeWithWall(fr, box); k.fadeWithWall(pic, box);
     });
   }
 
@@ -1289,6 +1810,8 @@ export function makeProps(k: WorldKit, { W, wood, darkWood, rnd, animated }: Pro
     gateArch, flagpole, lawn, receptionDesk, noticeBoard, labDesk, labMonitor, board, serverCabinet, readingTable, staffTable, almirah,
     waterCooler, scienceBench, teacherDesk, studentDesk, locker, trophyCabinet, corridorBench, canteenCounter, qrStand, canteenTable,
     stage, fountain, flowerBed, goalpost, hoop, neighbourHouse, windowDressing, fadeBoxes,
+    deskRow, desktop, labStation, counter, goodsShelf, sacks, stall, bus, policeJeep, postBox, atmMachine, vaultDoor, easel, musicCorner,
+    indoorFlag, bicycleShape, cafeDesk, chargingKiosk, seatRow, wallClock, officeDesk, pigeonholes, railTrack, swingSet, framedArt,
     helpers: { B, C, S, R, T, bar, mesh, grp, put, dyn },
   };
 }

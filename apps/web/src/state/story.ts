@@ -29,7 +29,7 @@ export interface Objective { text: string; location: string; npc?: string }
 export function currentObjective(progress: ChapterProgress[], world: WorldState): Objective | null {
   if (!world.flags.prologue) return { text: 'Talk to Maa in the kitchen', location: 'kitchen', npc: 'maa' };
   if (!world.flags.met_principal) return { text: 'Walk to Shri Ram Vidyalaya and meet Veena Ma\'am in the principal\'s office', location: 'principal_office', npc: 'principal' };
-  if (!world.flags.met_class) return { text: 'Find Class 7 B and meet your class teacher, Divyesh Sir', location: 'class_7b', npc: 'divyesh' };
+  if (!world.flags.met_class) return { text: 'Find Class 7 B and meet your class teacher, Divyesh Sir', location: 'class_7b_front', npc: 'divyesh' };
   const c = nextChapter(progress, world);
   if (c) {
     const npc = NPCS.find((n) => n.id === c.npc)!;
@@ -47,7 +47,7 @@ export function npcLocations(progress: ChapterProgress[], world: WorldState): Re
   if (c) map[c.npc] = c.location;
   for (const h of openHomeMissions(progress)) map[h.npc] = h.location;
   if (!world.flags.prologue) map.maa = 'kitchen';
-  if (world.flags.met_principal && !world.flags.met_class) map.divyesh = 'class_7b';
+  if (world.flags.met_principal && !world.flags.met_class) map.divyesh = 'class_7b_front';
   return map;
 }
 
