@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeProps } from './props';
+import { EMPTY_CITY, type CityData } from './cityTypes';
 import { WorldKit, tileTexture, woodTexture, noiseTexture, canvasTexture, type AABB } from './builders';
 
 export type Zone = 'home' | 'school' | 'datacenter' | 'town';
@@ -11,7 +12,7 @@ export type Zone = 'home' | 'school' | 'datacenter' | 'town';
 export interface Location { id: string; name: string; x: number; z: number; zone: Zone }
 export interface WorldObject { id: string; x: number; z: number; radius: number; label: string; zone: Zone }
 
-export interface BuiltWorld {
+export interface BuiltWorld extends CityData {
   kit: WorldKit;
   locations: Record<string, Location>;
   objects: WorldObject[];
@@ -1082,6 +1083,7 @@ export function buildWorld(quality: 'low' | 'medium' | 'high', opts: { captureMo
     spawn: new THREE.Vector3(-7.5, 0, -4.2),
     minimap: { rects: mm },
     night,
+    ...EMPTY_CITY,
   };
 }
 

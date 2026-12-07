@@ -159,6 +159,14 @@ export interface Chapter {
   stages: Challenge[];
   outro: DialogueLine[];
   takeaways: string[];
+  /** Act of the story (1-3). */
+  act: 1 | 2 | 3;
+  /** Story-phrased objective shown in the HUD, e.g. "Meet Zoya at Kirti Stambh for the first shoot". Never "Chapter N". */
+  objective: string;
+  /** Optional phone message that arrives when this beat becomes available, to pull the player there. */
+  hook?: { thread: string; text: string };
+  /** One or two sentences in the player's diary (Journal) once the beat is done, first person. */
+  journal: string;
 }
 
 export interface HomeMission {
@@ -175,6 +183,13 @@ export interface HomeMission {
   outro: DialogueLine[];
   /** Consequence flag set in the world when the player does badly (e.g. 'pc_infected'). */
   failFlag?: string;
+  /** Story-phrased objective for the HUD and Journal, e.g. "Help Bhavesh Bhai at the auto stand". */
+  objective: string;
+  /** Optional phone message that announces this side story. */
+  hook?: { thread: string; text: string };
+  /** Diary line once done. */
+  journal: string;
+  takeaways: string[];
 }
 
 export interface Npc {
