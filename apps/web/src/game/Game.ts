@@ -74,10 +74,10 @@ export class Game {
   private stepAcc = 0;
   private raf = 0;
   private disposed = false;
-  private fadedMat: THREE.MeshStandardMaterial;
-  private faded = new Set<THREE.Mesh>();
+  private cut = new Set<THREE.Mesh>();
+  private playerHidden = false;
+  private silhouette = new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.55, depthWrite: false, depthFunc: THREE.GreaterDepth });
   private decorWalls?: Map<THREE.Mesh, THREE.Mesh[]>;
-  private ghosts = new Map<THREE.Material, THREE.Material>();
   private ray = new THREE.Ray();
   private hit = new THREE.Vector3();
   private dragging: { id: number; x: number; y: number } | null = null;
@@ -93,7 +93,6 @@ export class Game {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
-    this.fadedMat = new THREE.MeshStandardMaterial({ color: '#f3e3c6', transparent: true, opacity: 0.18, depthWrite: false });
     this.objectiveBeam = new THREE.Mesh(
       new THREE.CylinderGeometry(0.35, 0.35, 40, 16, 1, true),
       new THREE.MeshBasicMaterial({ color: '#ffb020', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
@@ -167,6 +166,10 @@ export class Game {
     this.player.setLabel(this.opts.playerName, '#ffd27a');
     this.player.label!.visible = false;
     this.scene.add(this.player.root);
+    // The player lives on layer 1 so it can be drawn in its own pass (outline through furniture).
+    this.player.root.traverse((o) => o.layers.set(1));
+    this.camera.layers.enable(1);
+    this.scene.traverse((o) => { const l = o as THREE.DirectionalLight; if (l.isLight) { l.layers.enable(1); l.shadow?.camera.layers.enable(1); } });
     this.pos.copy(this.world.spawn);
     this.yaw = Math.PI;
 
@@ -603,55 +606,55 @@ export class Game {
     this.camera.position.lerp(desired, Math.min(1, dt * 10));
     this.camera.lookAt(target);
 
-    // Fade walls whose footprint crosses the camera->player line (cut-away interiors), whatever their height.
-    for (const m of this.faded) m.material = m.userData.baseMat;
-    this.faded.clear();
+    // Cut-away interiors, like a dollhouse: a wall between the camera and the player drops to a solid
+    // knee-high stub (lintels and things mounted on it are hidden). Nothing turns see-through.
+    for (const m of this.cut) { m.visible = true; m.scale.y = 1; m.position.y = m.userData.cutY0; }
+    this.cut.clear();
     const cx = this.camera.position.x, cz = this.camera.position.z;
     const px = this.pos.x, pz = this.pos.z;
     for (const m of this.world.kit.fadeables) {
       const b = m.userData.box as AABB | undefined;
-      if (!b) continue;
-      if (!m.userData.wall) continue; // wall decorations follow their wall (below)
-      if (segmentHitsBox(cx, cz, px, pz, b, 0.12) || (Math.abs(cx - (b.minX + b.maxX) / 2) < (b.maxX - b.minX) / 2 + 0.6 && Math.abs(cz - (b.minZ + b.maxZ) / 2) < (b.maxZ - b.minZ) / 2 + 0.6)) {
-        m.material = this.fadedMat;
-        this.faded.add(m);
-      }
+      if (!b || !m.userData.wall) continue; // wall decorations follow their wall (below)
+      if (segmentHitsBox(cx, cz, px, pz, b, 0.12) || (Math.abs(cx - (b.minX + b.maxX) / 2) < (b.maxX - b.minX) / 2 + 0.6 && Math.abs(cz - (b.minZ + b.maxZ) / 2) < (b.maxZ - b.minZ) / 2 + 0.6)) this.cutWall(m);
     }
-    // Signs, windows and bands mounted on a wall fade whenever that wall does.
     if (!this.decorWalls) {
       const walls = this.world.kit.fadeables.filter((w) => w.userData.wall);
       const near = (a: AABB, b: AABB) => a.minX < b.maxX + 0.3 && a.maxX > b.minX - 0.3 && a.minZ < b.maxZ + 0.3 && a.maxZ > b.minZ - 0.3;
       this.decorWalls = new Map(this.world.kit.fadeables.filter((d) => !d.userData.wall).map((d) => [d, walls.filter((w) => near(d.userData.box, w.userData.box))]));
     }
-    for (const [d, ws] of this.decorWalls) if (ws.some((w) => this.faded.has(w))) { d.material = this.ghostOf(d.userData.baseMat); this.faded.add(d); }
-    // Fade indoor furniture that blocks the view of the player (two rays: head and waist).
+    for (const [d, ws] of this.decorWalls) if (ws.some((w) => this.cut.has(w))) this.cutWall(d, true);
+    // Furniture stays solid. When some of it hides the player, the player is drawn as an outline through it.
     const cam = this.camera.position;
+    this.playerHidden = false;
     for (const m of this.world.kit.occluders) {
+      if (this.playerHidden) break;
       const b = m.userData.occBox as THREE.Box3;
       if (Math.abs(b.min.x - px) > 16 || Math.abs(b.min.z - pz) > 16) continue;
-      let block = b.containsPoint(cam);
       for (const h of [1.5, 0.8]) {
-        if (block) break;
         const tx = px - cam.x, ty = this.pos.y + h - cam.y, tz = pz - cam.z;
         const len = Math.hypot(tx, ty, tz);
         this.ray.origin.copy(cam);
         this.ray.direction.set(tx / len, ty / len, tz / len);
-        if (this.ray.intersectBox(b, this.hit) && this.hit.distanceTo(cam) < len - 0.35) block = true;
+        if (this.ray.intersectBox(b, this.hit) && this.hit.distanceTo(cam) < len - 0.35) { this.playerHidden = true; break; }
       }
-      if (block) { m.material = this.ghostOf(m.userData.baseMat); this.faded.add(m); }
     }
     this.sun.position.set(this.pos.x - 40, 70, this.pos.z - 30);
     this.sun.target.position.set(this.pos.x, 0, this.pos.z);
   }
 
-  private ghostOf(base: THREE.Material) {
-    let g = this.ghosts.get(base);
-    if (!g) {
-      g = base.clone();
-      g.transparent = true; g.opacity = 0.2; g.depthWrite = false;
-      this.ghosts.set(base, g);
+  /** Lowers a wall to a knee-high stub, or hides it (lintels above doors, and decorations when asked). */
+  private cutWall(m: THREE.Mesh, hide = false) {
+    if (m.userData.cutY0 === undefined) {
+      m.geometry.computeBoundingBox();
+      const bb = m.geometry.boundingBox!;
+      m.userData.cutY0 = m.position.y;
+      m.userData.cutBase = m.position.y + bb.min.y;
+      m.userData.cutH = bb.max.y - bb.min.y;
     }
-    return g;
+    const base = m.userData.cutBase as number, h = m.userData.cutH as number;
+    if (hide || base > 0.05 || h < 0.6) m.visible = false;
+    else { m.scale.y = 0.45 / h; m.position.y = base + 0.225; }
+    this.cut.add(m);
   }
 
   private loop = () => {
@@ -671,7 +674,20 @@ export class Game {
       const mat = this.objectiveBeam.material as THREE.MeshBasicMaterial;
       mat.opacity = 0.16 + Math.sin(this.t * 3) * 0.06;
     }
+    if (!this.playerHidden) { this.renderer.render(this.scene, this.camera); return; }
+    // The player (layer 1) is partly behind furniture: draw the world, then an outline of the player only
+    // where the world is in front of them, then the player normally on top.
+    const bg = this.scene.background, auto = this.renderer.autoClear;
+    this.camera.layers.set(0);
     this.renderer.render(this.scene, this.camera);
+    this.scene.background = null; this.renderer.autoClear = false;
+    this.camera.layers.set(1);
+    this.scene.overrideMaterial = this.silhouette;
+    this.renderer.render(this.scene, this.camera);
+    this.scene.overrideMaterial = null;
+    this.renderer.render(this.scene, this.camera);
+    this.camera.layers.enable(0);
+    this.scene.background = bg; this.renderer.autoClear = auto;
   };
 
   dispose() {
