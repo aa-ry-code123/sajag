@@ -475,12 +475,12 @@ export class Crowd {
           // writing, now and then looking up at the board
           const look = Math.sin(t * 0.35 + a.rank * 20) > 0.6;
           lean = 0.18; nod = look ? 0 : 0.38;
-          armRx = -1.05 + Math.sin(t * 7 + a.rank * 9) * 0.06; armRz = 0.25 + Math.sin(t * 5 + a.rank) * 0.05;
-          armLx = -0.95; armLz = -0.3;
+          armRx = -0.95 + Math.sin(t * 7 + a.rank * 9) * 0.06; armRz = -0.12 + Math.sin(t * 5 + a.rank) * 0.04;
+          armLx = -0.9; armLz = 0.14;
         } else if (a.act === 'listen') {
           lean = 0.05; nod = Math.sin(t * 0.5 + a.rank * 30) * 0.06;
           turn = Math.sin(t * 0.21 + a.rank * 11) * 0.25;
-          armRx = -0.9; armLx = -0.9; armRz = 0.3; armLz = -0.3;
+          armRx = -0.85; armLx = -0.85; armRz = -0.1; armLz = 0.1;
           if (a.rank > 0.88 && Math.sin(t * 0.3 + a.rank * 50) > 0.85) { armRx = -2.9; armRz = 0.1; } // hand up
         } else if (a.act === 'eat') {
           const bite = Math.max(0, Math.sin(t * 1.3 + a.rank * 7));

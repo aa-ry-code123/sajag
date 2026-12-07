@@ -298,11 +298,11 @@ export class Humanoid {
     if (this.sitAct === 'write') {
       const look = Math.sin(t * 0.35 + this.phase) > 0.6;
       this.head.rotation.x = look ? 0 : 0.38;
-      this.armR.rotation.x = -1.05 + Math.sin(t * 7) * 0.06; this.armR.rotation.z = 0.25;
-      this.armL.rotation.x = -0.95; this.armL.rotation.z = -0.3;
+      this.armR.rotation.x = -0.95 + Math.sin(t * 7) * 0.06; this.armR.rotation.z = -0.12;
+      this.armL.rotation.x = -0.9; this.armL.rotation.z = 0.14;
     } else if (this.sitAct === 'listen') {
       this.head.rotation.x = Math.sin(t * 0.5 + this.phase) * 0.06;
-      this.armR.rotation.x = -0.9; this.armL.rotation.x = -0.9; this.armR.rotation.z = 0.3; this.armL.rotation.z = -0.3;
+      this.armR.rotation.x = -0.85; this.armL.rotation.x = -0.85; this.armR.rotation.z = -0.1; this.armL.rotation.z = 0.1;
     } else {
       this.head.rotation.x = 0;
       this.head.rotation.y = Math.sin(t * 0.25 + this.phase) * 0.35;

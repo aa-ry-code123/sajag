@@ -934,7 +934,7 @@ export class Game {
     let fx: number, fy: number, fz: number, followYaw: number, wantDist: number, wantPitch: number, k: number;
     if (ra) {
       fx = ra.x; fy = 1.3; fz = ra.z; followYaw = ra.yaw;
-      wantDist = 7.4; wantPitch = 0.3; k = 3.2;
+      wantDist = 7.2; wantPitch = 0.5; k = 3.2;
       this.camHold = false;
     } else {
       fx = this.pos.x; fy = this.pos.y + 1.45; fz = this.pos.z; followYaw = this.yaw;

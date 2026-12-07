@@ -35,12 +35,13 @@ export function MeterChip({ m, lang }: { m: Meters; lang: Lang }) {
 // ---------- Ride banner ----------
 export interface RideView { phase: 'coming' | 'boarding' | 'riding' | 'arrived'; destName: string; etaSec: number; fast: boolean }
 export function RideBanner({ ride, lang, onFast, onCancel }: { ride: RideView; lang: Lang; onFast: (on: boolean) => void; onCancel: () => void }) {
-  const text = ride.phase === 'coming' ? tr('rideComing', lang) : ride.phase === 'boarding' ? tr('rideBoarding', lang)
+  const waiting = ride.phase === 'coming' && ride.etaSec <= 0.05;
+  const text = waiting ? tr('rideWaiting', lang) : ride.phase === 'coming' ? tr('rideComing', lang) : ride.phase === 'boarding' ? tr('rideBoarding', lang)
     : fmt(tr(ride.phase === 'riding' ? 'rideRiding' : 'rideArrived', lang), { place: ride.destName });
   return (
-    <div className={`ride-banner phase-${ride.phase}`} role="status">
+    <div className={`ride-banner phase-${ride.phase}${waiting ? ' waiting' : ''}`} role="status">
       <span className="ride-ic" aria-hidden="true">🛺</span>
-      <div className="ride-txt"><b>{text}</b>{ride.phase !== 'arrived' && <small>{ride.destName} · {Math.max(1, Math.round(ride.etaSec))} s</small>}</div>
+      <div className="ride-txt"><b>{text}</b>{ride.phase !== 'arrived' && <small>{waiting ? ride.destName : `${ride.destName} · ${Math.max(1, Math.round(ride.etaSec))} s`}</small>}</div>
       {ride.phase !== 'arrived' && (
         <>
           <button type="button" className={'ride-fast' + (ride.fast ? ' on' : '')} aria-pressed={ride.fast} onClick={() => onFast(!ride.fast)}>⏩ {tr('rideFast', lang)}</button>
