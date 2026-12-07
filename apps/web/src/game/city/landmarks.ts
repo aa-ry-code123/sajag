@@ -618,22 +618,50 @@ export function buildLandmarks(c: Ctx) {
     B(80, 0, p2.z1, 160, 0.15, p2.z2, '#bdb4a4');
     for (const z of [p2.z1 + 0.05, p2.z2 - 0.3]) B(80, 0.15, z, 160, 0.16, z + 0.25, '#f2c230');
     c.mm.base.push({ box: { minX: 66, maxX: 168, minZ: p1.z1, maxZ: p1.z2 }, color: '#bdb4a4' }, { box: { minX: 80, maxX: 160, minZ: p2.z1, maxZ: p2.z2 }, color: '#bdb4a4' });
+    // footbridge over the tracks (x = fx): stairs climb from platform 1 (foot at z -7.2) and platform 2 (foot at z -21.2)
+    // to a deck at 6 m, which crosses above the train. The sheds' roofs leave a gap for the stairs.
+    const fx = 134, fw = 1.35, DECK = 6;
     k.model('Platform 2 shed', 'Town', () => {
-      for (let x = 86; x <= 154; x += 6) { k.box(x - 0.12, 0.15, -18.62, x + 0.12, 3.6, -18.38, k.mat('#2f6f8f', { metal: 0.4 })); k.collide(x - 0.14, -18.64, x + 0.14, -18.36); }
-      c.roofs.push(k.roof(84, -21, 156, -16, 3.6, k.mat('#7f8c8d', { metal: 0.5, rough: 0.5 }), 0.2));
+      for (let x = 86; x <= 154; x += 6) { if (Math.abs(x - fx) < 2) continue; k.box(x - 0.12, 0.15, -18.62, x + 0.12, 3.6, -18.38, k.mat('#2f6f8f', { metal: 0.4 })); k.collide(x - 0.14, -18.64, x + 0.14, -18.36); }
+      for (const [a, b] of [[84, fx - fw - 0.3], [fx + fw + 0.3, 156]]) c.roofs.push(k.roof(a, -21, b, -16, 3.6, k.mat('#7f8c8d', { metal: 0.5, rough: 0.5 }), 0.2));
     });
     k.model('Platform 1 shed extension', 'Town', () => {
       for (let x = 132; x <= 162; x += 5) { k.box(x - 0.12, 0.15, -9.12, x + 0.12, 3.4, -8.88, k.mat('#2f6f8f', { metal: 0.4 })); k.collide(x - 0.14, -9.14, x + 0.14, -8.86); }
-      c.roofs.push(k.roof(128, -11.2, 164, -6.6, 3.4, k.mat('#7f8c8d', { metal: 0.5, rough: 0.5 }), 0.2));
+      for (const [a, b] of [[128, fx - fw - 0.3], [fx + fw + 0.3, 164]]) c.roofs.push(k.roof(a, -11.2, b, -6.6, 3.4, k.mat('#7f8c8d', { metal: 0.5, rough: 0.5 }), 0.2));
     });
     for (const x of [92, 100, 140, 148]) { P.seatRow(x, -17.2, Math.PI, 6); seatsOn('bus_stand', 'waiting', Array.from({ length: 6 }, (_, i) => [x + 1.5 - i * 0.6, -17.15, Math.PI, 0.45] as [number, number, number, number])); }
     for (const [x, z] of [[96, -18.5], [144, -18.5]]) c.board('પાલનપુર · PALANPUR JN. · 2', x, 2.6, z, 0, 3.4, '#111', '#f2c230');
-    // footbridge over the tracks
-    const fx = 134;
-    for (const [z1, z2] of [[-11.6, -7.2], [-21.2, -16.8]]) { solid(fx - 1.4, 0, z1, fx + 1.4, 6.6, z2, '#9aa3ad'); for (let s = 0; s < 8; s++) B(fx - 1.45, s * 0.8, z1 + s * (z2 - z1) / 8, fx + 1.45, s * 0.8 + 0.15, z1 + (s + 1) * (z2 - z1) / 8, '#c9ced4'); }
-    B(fx - 1.4, 6.0, -16.8, fx + 1.4, 6.4, -11.6, '#9aa3ad');
-    for (const s of [-1, 1]) B(fx + s * 1.4 - 0.05, 6.4, -21.2, fx + s * 1.4 + 0.05, 7.5, -7.2, '#2f6f8f');
-    B(fx - 1.5, 7.5, -21.3, fx + 1.5, 7.7, -7.1, '#7f8c8d');
+    {
+      const steps = 10, rise = DECK / steps;
+      // [foot z, top z]
+      for (const [zf, zt] of [[-7.2, -11.6], [-21.2, -16.8]] as const) {
+        const run = (zt - zf) / steps;
+        for (let s = 0; s < steps; s++) {
+          const za = zf + s * run, zb = zf + (s + 1) * run;
+          B(fx - fw, 0, Math.min(za, zb), fx + fw, (s + 1) * rise, Math.max(za, zb), s % 2 ? '#aeb5bd' : '#c9ced4');
+        }
+        k.ramps.push({ minX: fx - fw, maxX: fx + fw, minZ: Math.min(zf, zt), maxZ: Math.max(zf, zt), axis: 'z', a0: zf, a1: zt, y0: 0, y1: DECK });
+        B(fx - 0.5, 0, zf + (zf > zt ? 0.05 : -0.05), fx + 0.5, 0.02, zf + (zf > zt ? 0.65 : -0.65), '#f2c230', 'detail');   // yellow mark at the foot
+      }
+      B(fx - fw, DECK - 0.4, -16.8, fx + fw, DECK, -11.6, '#9aa3ad');
+      k.ramps.push({ minX: fx - fw, maxX: fx + fw, minZ: -16.8, maxZ: -11.6, axis: 'z', a0: -16.8, a1: -11.6, y0: DECK, y1: DECK });
+      // piers under the deck between the tracks
+      for (const z of [-16.2, -12.2]) for (const sx of [-1, 1]) solid(fx + sx * (fw - 0.2) - 0.15, 0, z - 0.15, fx + sx * (fw - 0.2) + 0.15, DECK - 0.4, z + 0.15, '#7f8890');
+      // hand rails the whole length (they also keep you on the stairs); railings drawn above the stairs and deck
+      for (const sx of [-1, 1]) {
+        const x0 = fx + sx * fw;
+        k.colliders.push({ minX: Math.min(x0, x0 + sx * 0.15), maxX: Math.max(x0, x0 + sx * 0.15), minZ: -21.2, maxZ: -7.2 });
+        B(x0 - 0.04 + sx * 0.06, DECK, -16.8, x0 + 0.04 + sx * 0.06, DECK + 1.05, -11.6, '#2f6f8f');
+        for (const [zf, zt] of [[-7.2, -11.6], [-21.2, -16.8]] as const) {
+          const len = Math.abs(zt - zf), ang = Math.atan2(DECK, len) * (zt < zf ? 1 : -1);
+          cells.geo(new THREE.BoxGeometry(0.08, 0.08, Math.hypot(len, DECK)).rotateX(ang).translate(x0 + sx * 0.06, DECK / 2 + 1.0, (zf + zt) / 2), '#2f6f8f', 'static', [fx, (zf + zt) / 2]);
+          for (let i = 0; i <= 4; i++) { const z = zf + (zt - zf) * i / 4, y = DECK * i / 4; B(x0 + sx * 0.06 - 0.03, y, z - 0.03, x0 + sx * 0.06 + 0.03, y + 1.0, z + 0.03, '#2f6f8f'); }
+        }
+      }
+      // under the high part of the stairs and the deck you can't walk at street level (walls of the stair mass)
+      k.colliders.push({ minX: fx - fw, maxX: fx + fw, minZ: -20.1, maxZ: -8.3, maxY: 1 });
+      c.mm.base.push({ box: { minX: fx - fw, maxX: fx + fw, minZ: -21.2, maxZ: -7.2 }, color: '#9aa3ad' });
+    }
     // a train standing at platform 1: engine + coaches (colliders so you walk around its ends)
     const tz = RAIL.tracks[0];
     const coach = (xa: number, xb: number, body: string, stripe: string, engine = false) => {
@@ -649,7 +677,8 @@ export function buildLandmarks(c: Ctx) {
     for (let i = 0; i < 3; i++) coach(100 + i * 15.6, 114.8 + i * 15.6, '#8b2a2a', '#f2e3c2');
     c.board('૧૨૯૧૫ આશ્રમ એક્સપ્રેસ · ASHRAM EXP.', 108, 4.0, tz + 1.56, 0, 6, '#ffd23d', '#1c1c20');
     c.walkways.push({ points: [[70, -9], [90, -9], [110, -9], [130, -9], [150, -9], [166, -9]], loop: false, zone: 'town', busy: 0.8 });
-    c.walkways.push({ points: [[82, -19.7], [100, -19.7], [120, -19.7], [140, -19.7], [158, -19.7]], loop: false, zone: 'town', busy: 0.5 });
+    c.walkways.push({ points: [[82, -19.7], [100, -19.7], [120, -19.7], [131, -19.7]], loop: false, zone: 'town', busy: 0.5 });
+    c.walkways.push({ points: [[137, -19.7], [148, -19.7], [158, -19.7]], loop: false, zone: 'town', busy: 0.3 });
     c.walkways.push({ points: [[95, 9.6], [105, 9.6], [115, 9.6], [128, 9.4], [138, 9.4]], loop: false, zone: 'town', busy: 0.9 });
     c.crowd.push({ x: 112, z: -9.2, radius: 4, count: 7, zone: 'town', activity: 'wait' }, { x: 120, z: -18.6, radius: 3, count: 4, zone: 'town', activity: 'wait' }, { x: 99, z: 5.5, radius: 2.5, count: 4, zone: 'town', activity: 'wait' });
     c.reserved.push({ minX: 60, maxX: 252, minZ: -27, maxZ: -5.5, noFoot: false }, { minX: 94, maxX: 141, minZ: -8, maxZ: 9.8 });

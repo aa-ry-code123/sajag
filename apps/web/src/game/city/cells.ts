@@ -12,8 +12,8 @@ export type Paint = string | { c: string; r?: number; m?: number } | THREE.Mater
 
 const BIG = 64, SMALL = 32;
 const DIST: Record<Quality, { cull: number; detail: number; signs: number; near: number }> = {
-  low: { cull: 235, detail: 75, signs: 95, near: 24 },
-  medium: { cull: 400, detail: 120, signs: 150, near: 24 },
+  low: { cull: 190, detail: 75, signs: 70, near: 12 },
+  medium: { cull: 400, detail: 120, signs: 150, near: 16 },
   high: { cull: 700, detail: 190, signs: 240, near: 26 },
 };
 

@@ -49,6 +49,9 @@ const NPC_RADIUS = 0.3;
 const NPC_CLEARANCE = 0.55;
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** People beyond these distances (m) from the camera are not drawn. */
+const NPC_DRAW = 60, NPC_DRAW_MARKED = 150;
+
 /** 2D segment vs. axis-aligned box (slab test); stops short of the far end so the wall the player leans on stays solid. */
 function segmentHitsBox(x1: number, z1: number, x2: number, z2: number, b: AABB, endTrim: number) {
   const dx = x2 - x1, dz = z2 - z1;
@@ -73,6 +76,8 @@ export class Game {
   private player!: Humanoid;
   private pos = new THREE.Vector3();
   private vel = new THREE.Vector3();
+  /** Feet on the street, a stair or a deck (false mid-jump). */
+  private grounded = true;
   private yaw = 0; // player facing
   private camYaw = Math.PI; // camera orbit angle around player (camera sits at yaw + PI: behind the back)
   private camPitch = CAM_PITCH;
@@ -195,7 +200,7 @@ export class Game {
     this.scene.add(clouds);
     this.clouds = clouds;
 
-    this.scene.fog = new THREE.Fog('#cfe3ef', 90, q === 'low' ? 220 : 380);
+    this.scene.fog = new THREE.Fog('#cfe3ef', 80, q === 'low' ? 180 : 380);
     this.scene.add(this.hemi);
     this.sun.position.set(-40, 70, -30);
     this.sun.castShadow = q !== 'low';
@@ -388,7 +393,7 @@ export class Game {
     if (!b) { this.keys.clear(); this.joy = { x: 0, y: 0 }; }
   }
   setJoystick(x: number, y: number) { this.joy = { x, y }; }
-  jump() { if (this.pos.y <= 0.001 && this.inputEnabled && !this.bikeOn && !this.rides.locked) this.vel.y = 4.6; }
+  jump() { if (this.grounded && this.inputEnabled && !this.bikeOn && !this.rides.locked) this.vel.y = 4.6; }
   interact() {
     if (!this.inputEnabled || this.rides.locked) return;
     const f = this.focus;
@@ -596,10 +601,24 @@ export class Game {
   }
 
   // ---------------- Simulation ----------------
+  /** Height of the walkable surface under (x, z) for feet at height y: stairs and decks within a step's reach, else the street. */
+  private groundAt(x: number, z: number, y: number) {
+    let g = 0;
+    for (const r of this.world.kit.ramps) {
+      if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
+      const a = r.axis === 'x' ? x : z;
+      const t = r.a1 === r.a0 ? 0 : THREE.MathUtils.clamp((a - r.a0) / (r.a1 - r.a0), 0, 1);
+      const h = r.y0 + (r.y1 - r.y0) * t;
+      if (h <= y + 0.6 && h > g) g = h;
+    }
+    return g;
+  }
+
   private collide(p: THREE.Vector3, r: number, colliders: AABB[]) {
     for (let iter = 0; iter < 2; iter++) {
       for (const b of colliders) {
         if (b.maxY !== undefined && b.maxY < 0.35 && p.y > 0.2) continue; // low objects can be jumped onto/over
+        if (b.maxY !== undefined && p.y >= 1 && p.y > b.maxY) continue;   // up on a stair or deck: walk over what is below
         const cx = THREE.MathUtils.clamp(p.x, b.minX, b.maxX);
         const cz = THREE.MathUtils.clamp(p.z, b.minZ, b.maxZ);
         const dx = p.x - cx, dz = p.z - cz;
@@ -718,20 +737,23 @@ export class Game {
     }
     this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
-    const accel = this.pos.y > 0.01 ? 4 : 14;
+    const accel = this.grounded ? 14 : 4;
     this.vel.x += (fx * speed - this.vel.x) * Math.min(1, dt * accel);
     this.vel.z += (fz * speed - this.vel.z) * Math.min(1, dt * accel);
     this.vel.y -= 13 * dt;
     this.pos.addScaledVector(this.vel, dt);
-    if (this.pos.y < 0) { this.pos.y = 0; this.vel.y = 0; }
     this.solve(PLAYER_RADIUS);
+    // ground: the street (0) or a stair / deck under the feet; stick to it walking down unless jumping
+    const gy = this.groundAt(this.pos.x, this.pos.z, this.pos.y);
+    if (this.pos.y <= gy || (this.grounded && this.vel.y <= 0 && this.pos.y - gy < 0.7)) { this.pos.y = gy; this.vel.y = 0; this.grounded = true; }
+    else this.grounded = false;
 
     const hs = Math.hypot(this.vel.x, this.vel.z);
     this.player.pose = 'stand';
-    this.player.speed = this.pos.y > 0.05 ? 0 : hs;
+    this.player.speed = this.grounded ? hs : 0;
     this.player.root.position.copy(this.pos);
     this.player.root.rotation.set(0, this.yaw, 0);
-    if (hs > 0.5 && this.pos.y < 0.01) {
+    if (hs > 0.5 && this.grounded) {
       this.stepAcc += dt * hs;
       if (this.stepAcc > 1.15) { this.stepAcc = 0; this.opts.onEvent({ type: 'step' }); }
     }
@@ -811,10 +833,14 @@ export class Game {
   }
 
   private updateNpcs(dt: number) {
+    const cam = this.camera.position;
     for (const n of this.npcs) {
       const a = n.actor;
       const p = a.root.position;
       const distPlayer = p.distanceTo(this.pos);
+      // distance culling: far-away people cost ~6 draw calls each; marked (quest) people stay visible further out
+      const dc = Math.hypot(p.x - cam.x, p.z - cam.z);
+      a.root.visible = dc < (a.marker ? NPC_DRAW_MARKED : NPC_DRAW);
       if (a.talking) {
         a.speed = 0;
       } else if (n.wait > 0) {
@@ -990,6 +1016,9 @@ export class Game {
     const cp = Math.cos(this.camPitchEff);
     this.camera.position.set(fx + Math.sin(this.camYaw) * cp * this.camDistEff, fy + Math.sin(this.camPitchEff) * this.camDistEff, fz + Math.cos(this.camYaw) * cp * this.camDistEff);
     if (this.camera.position.y < 0.4) this.camera.position.y = 0.4;
+    // stay above stair masses and decks (they are solid blocks, not fading walls)
+    const top = this.groundAt(this.camera.position.x, this.camera.position.z, Infinity);
+    if (top > 0 && this.camera.position.y < top + 0.8) this.camera.position.y = top + 0.8;
     this.camera.lookAt(target);
     this.camera.updateMatrixWorld();
     this.camInit = true;

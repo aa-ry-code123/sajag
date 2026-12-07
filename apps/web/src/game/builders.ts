@@ -2,10 +2,14 @@
 import * as THREE from 'three';
 
 export interface AABB { minX: number; maxX: number; minZ: number; maxZ: number; maxY?: number }
+/** A walkable slope or raised floor: height runs linearly from y0 at z0 to y1 at z1 (along x when axis is 'x'). */
+export interface Ramp { minX: number; maxX: number; minZ: number; maxZ: number; axis: 'x' | 'z'; a0: number; a1: number; y0: number; y1: number }
 
 export class WorldKit {
   readonly root = new THREE.Group();
   readonly colliders: AABB[] = [];
+  /** Stairs, ramps and raised decks the player can walk up onto (e.g. the station footbridge). */
+  readonly ramps: Ramp[] = [];
   /** Wall meshes that fade when they hide the player from the camera. */
   readonly fadeables: THREE.Mesh[] = [];
   readonly shadowCasters: THREE.Object3D[] = [];
