@@ -77,7 +77,7 @@ export class Cells {
   /** Material usable for vertex-colour merging, or null (textured, transparent, glowing...). */
   static plainOf(mt: THREE.Material): { c: THREE.Color; r: number; m: number } | null {
     const s = mt as THREE.MeshStandardMaterial;
-    if (!s.isMeshStandardMaterial || s.map || s.transparent || s.vertexColors || s.side !== THREE.FrontSide) return null;
+    if (!s.isMeshStandardMaterial || s.map || s.transparent || s.vertexColors || s.side !== THREE.FrontSide || s.polygonOffset || s.userData.keepMat) return null;
     if (s.emissive && (s.emissive.r + s.emissive.g + s.emissive.b) * s.emissiveIntensity > 0.01) return null;
     return { c: s.color, r: s.roughness, m: s.metalness };
   }

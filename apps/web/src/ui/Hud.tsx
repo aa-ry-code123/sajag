@@ -113,7 +113,7 @@ export function Nudge({ npc, text, onClose }: { npc: string; text: string; onClo
 }
 
 // ---------- Bottom sheets: food stall and auto stand ----------
-function Sheet({ title, sub, children, onClose, tone }: { title: string; sub?: string; children: React.ReactNode; onClose: () => void; tone: 'food' | 'ride' }) {
+function Sheet({ title, sub, children, onClose, tone, lang }: { title: string; sub?: string; children: React.ReactNode; onClose: () => void; tone: 'food' | 'ride'; lang: Lang }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } };
     window.addEventListener('keydown', k, true);
@@ -123,7 +123,7 @@ function Sheet({ title, sub, children, onClose, tone }: { title: string; sub?: s
     <div className="sheet-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <section className={`sheet sheet-${tone}`} role="dialog" aria-modal="true" aria-label={title}>
         <i className="sheet-grab" aria-hidden="true" />
-        <header><h3>{title}</h3>{sub && <p>{sub}</p>}<button type="button" className="sheet-x" onClick={onClose} aria-label="Close">×</button></header>
+        <header><h3>{title}</h3>{sub && <p>{sub}</p>}<button type="button" className="sheet-x" onClick={onClose} aria-label={tr('close', lang)}>×</button></header>
         {children}
       </section>
     </div>
@@ -132,7 +132,7 @@ function Sheet({ title, sub, children, onClose, tone }: { title: string; sub?: s
 
 export function FoodSheet({ vendor, coins, lang, onBuy, onClose }: { vendor?: string; coins: number; lang: Lang; onBuy: (f: FoodId) => void; onClose: () => void }) {
   return (
-    <Sheet title={tr('foodTitle', lang)} sub={vendor ? `${vendor} · ${tr('foodSub', lang)}` : tr('foodSub', lang)} onClose={onClose} tone="food">
+    <Sheet title={tr('foodTitle', lang)} sub={vendor ? `${vendor} · ${tr('foodSub', lang)}` : tr('foodSub', lang)} onClose={onClose} tone="food" lang={lang}>
       <ul className="menu-list">
         {(Object.keys(FOOD) as FoodId[]).map((id) => {
           const f = FOOD[id];
@@ -154,7 +154,7 @@ export function FoodSheet({ vendor, coins, lang, onBuy, onClose }: { vendor?: st
 
 export function StandSheet({ places, lang, onPick, onClose }: { places: { id: string; name: string; area: string }[]; lang: Lang; onPick: (id: string) => void; onClose: () => void }) {
   return (
-    <Sheet title={tr('standTitle', lang)} sub={tr('standSub', lang)} onClose={onClose} tone="ride">
+    <Sheet title={tr('standTitle', lang)} sub={tr('standSub', lang)} onClose={onClose} tone="ride" lang={lang}>
       <ul className="dest-list">
         {places.map((p) => (
           <li key={p.id}><button type="button" onClick={() => onPick(p.id)}><span className="dest-pin" aria-hidden="true" /><span>{p.name}</span><small>{p.area}</small></button></li>

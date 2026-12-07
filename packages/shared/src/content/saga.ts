@@ -95,7 +95,7 @@ export const SAGA: Record<string, CaseEntry> = {
     ],
   },
   s15: {
-    clue: { title: 'SMK_Free_WiFi', text: 'The "free" Wi-Fi at Palanpur Junction that asked for our Reelz login was called SMK_Free_WiFi. SMK again.' },
+    clue: { title: 'Everyone\'s numbers, tonight', text: 'At the station, the "free" Wi-Fi that wanted our Reelz login was called SMK_Free_WiFi. And Rohan, silent for two days, suddenly asked for all 40 numbers in 7 B. "Need it tonight."', key: true },
   },
   s16: {
     clue: { title: 'Made with our footage', text: 'The morphed meme of Zoya used a frame from our Kirti Stambh raw footage, a clip that never went online. Only someone with our project files had it.', key: true },
@@ -104,7 +104,7 @@ export const SAGA: Record<string, CaseEntry> = {
     ],
   },
   s17: {
-    clue: { title: 'Deleted, but busier', text: 'Rohan deleted all his accounts. That same night @sach_bolo posted three times. And he said: "You don\'t know what he has." Who is "he"?', key: true },
+    clue: { title: 'Deleted, but busier', text: 'Rohan deleted all his accounts. That same night @sach_bolo posted three times. He said "You don\'t know what he has", and his screen lit up: "S.B.: tonight. don\'t forget." Who is "he"?', key: true },
     after: [
       { speaker: 'rohan', text: '...Sorry I snapped. Just... don\'t follow that account. Please. Don\'t even look at it.' },
     ],

@@ -102,7 +102,7 @@ export const PHONE_SCRIPTS: PhoneScript[] = [
       { id: 'login', label: 'Verify login on the link', good: false, feedback: 'You just typed the channel password into a stranger\'s page. Good thing 2-step login is on. Change the password now and tell Vishal Sir.' },
       { id: 'crew', label: 'Forward it to the crew to ask', good: true, feedback: 'Ananya replies instantly: "Fake. Check the app\'s own notifications." Asking before clicking is always smart.' },
     ] },
-  { id: 'p_kabir_upi', thread: 'kabir', after: 's10', text: 'told mummy about the ₹2,400 loot boxes 😬 she was angry for 10 min then hugged me. we set a UPI PIN she types herself. also uninstalled the diamonds site thing. no more 2 AM. ok 1 AM. ok fine 11 PM' },
+  { id: 'p_kabir_upi', thread: 'kabir', after: 's10', text: 'told Ammi about the ₹1,800 crates 😬 she was angry for 1 hour then made hot chocolate. she changed her PIN and now only she types it. also uninstalled the diamonds site thing. no more 2 AM. ok 1 AM. ok fine 11 PM' },
   { id: 'p_gamer', thread: 'gamer', after: 's10', night: true, skill: 'social_engineering',
     text: 'gg bro ur aim is crazy 🔥 i\'m pro player, i can level ur account to Diamond rank tonight. just send ur login + the OTP that comes. free. don\'t tell ur parents they won\'t understand gaming lol',
     choices: [

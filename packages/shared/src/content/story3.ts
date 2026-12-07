@@ -188,7 +188,7 @@ export const ACT3: Chapter[] = [
       { speaker: 'rohan', text: 'You came.' },
       { speaker: 'player', text: 'Of course I came.' },
       { speaker: 'rohan', text: 'I can\'t... I can\'t say it out loud. If I say it, it becomes real.' },
-      { speaker: 'rohan', text: 'Can I type it? You\'re right here. Just... read it on your phone. Don\'t look at me while you read.' },
+      { speaker: 'rohan', text: 'Can I type it? Like last time. You\'re right here. Just... read it on your phone. Don\'t look at me while you read.' },
     ],
     stages: [{
       engine: 'chat', prompt: 'Rohan sits half a metre away, typing with his thumbs. Your phone buzzes.',
@@ -310,7 +310,7 @@ export const ACT3: Chapter[] = [
           skill: 'social_engineering', difficulty: 2,
         },
         {
-          id: 's23b', scene: 'Rohan\'s Mummy reaches for the phone, crying. "Delete it. Please, beta, just delete it."', speaker: 'rohan',
+          id: 's23b', scene: 'Rohan\'s Mummy reaches for the phone, crying. "Delete it. Please, beta, just delete it."',
           question: 'What do you say to her, gently?',
           options: [
             { text: '"Aunty, if we delete it, he gets away. Let\'s save it all, then block, together with the police."', quality: 1, feedback: 'Kind, and right. Evidence first, block after.' },
@@ -500,9 +500,9 @@ export const ACT3: Chapter[] = [
             { text: 'Divyesh Sir\'s maths: 1% a day is 37 times in a year. No business does that. New people\'s money pays the old people.', next: 'c', quality: 1, feedback: 'The maths doesn\'t lie. Papa knows real profit margins.' },
             { text: 'Nilesh can\'t take out his money. They want a "tax" first. That\'s the trap closing.', next: 'c', quality: 0.9, feedback: 'Real evidence from someone he trusts.' },
           ] },
-        c: { from: 'them', text: 'But Nilesh got returns! I saw his screen, ₹14,000 profit. And everybody is in. Am I the only fool left outside?',
+        c: { from: 'them', text: 'But Nilesh withdrew ₹2,000! Real money, in his bank. His balance says ₹53,000. And everybody is in. Am I the only fool left outside?',
           options: [
-            { text: 'That "profit" is only a number on their screen, Papa. He can\'t take out a rupee. And "everyone\'s in" is exactly the feeling they sell.', next: 'd', quality: 1, feedback: 'A number on a screen isn\'t money. Fear of missing out is their best salesman.' },
+            { text: 'The ₹2,000 was bait, Papa. The ₹53,000 is only a number on their screen, and now they want a "tax" to release it. And "everyone\'s in" is exactly the feeling they sell.', next: 'd', quality: 1, feedback: 'A number on a screen isn\'t money. Fear of missing out is their best salesman.' },
             { text: 'Mehta uncle is also being foolish.', next: 'elders', quality: 0.3, feedback: 'Insulting others won\'t help Papa feel less foolish.' },
           ] },
         elders: { from: 'them', text: 'Don\'t speak like that about elders.',
@@ -545,7 +545,7 @@ export const ACT3: Chapter[] = [
     title: t('Kai Po Che!', 'काई पो छे!', 'কাই পো ছে!', 'काई पो छे!', 'కాయ్ పో చే!', 'காய் போ சே!'),
     summary: 'Uttarayan. The whole city at the Kite Ground; the screening of the crew\'s honest series; Rohan back with the crew; kites; and the family on the terrace with phones in a basket.',
     objective: 'Uttarayan! Meet the crew at the Kite Ground for the screening.',
-    hook: { thread: 'crew', text: 'Zoya: KITE GROUND. 4 PM. SCREENING. ALL OF US. 🪁🎬\nRohan: i\'m coming. i finished the edit last night. at 10:30. then i slept. 🙂\nKabir: dabeli on me. ok, on my mummy.' },
+    hook: { thread: 'crew', text: 'Zoya: KITE GROUND. 4 PM. SCREENING. ALL OF US. 🪁🎬\nRohan: i\'m coming. i finished the edit last night. at 10:30. then i slept. 🙂\nKabir: dabeli on me. ok, on my Ammi.' },
     intro: [
       { speaker: 'zoya', text: 'There you are! Look. LOOK. The whole city. Kites everywhere. And our name on the giant screen schedule, right after the Collector\'s speech!' },
       { speaker: 'kabir', text: '(mouth full) Raju bhai set up a stall here. I have had four dabelis. Four. For energy.' },

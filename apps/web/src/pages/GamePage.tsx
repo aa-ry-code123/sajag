@@ -1,48 +1,66 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CHAPTERS, SIDE_MISSIONS, NPCS, REVEAL, SAGA, SUSPECTS, chapterResult, uid, rewardFor, fmt, objectLabel, tr, loc,
-  type AssessmentEvent, type StrKey, type ChapterProgress, type DialogueLine, type Lang, type PlayerState, type WorldState,
+  CASE_FINALE, CASE_QUESTION, NPCS, REVEAL, SUSPECTS, chapterResult, uid, rewardFor, fmt, objectLabel, tr,
+  type AssessmentEvent, type StrKey, type Chapter, type ChapterProgress, type DialogueLine, type HomeMission, type Lang, type PlayerState, type WorldState,
 } from '@sajag/shared';
 import { Game, type FocusTarget, type GameEvent } from '../game/Game';
 import type { Zone } from '../game/world';
+import type { Landmark, Stand } from '../game/cityTypes';
 import { store, useStore } from '../state/store';
-import { currentObjective, nextChapter, npcLocations, npcMarkers, npcOffer, npcReplays, openHomeMissions, TEACHERS, type Activity, type Objective } from '../state/story';
+import { BEATS, injectContent } from '../state/content';
+import {
+  FAMILY, FRIENDS, TEACHERS, channelSubscribers, currentObjective, dueHooks, findActivity, hooksToSchedule, isDone, migrateWorld,
+  npcLocations, npcMarkers, npcOffer, npcReplays, openHomeMissions, pendingBeat, type Activity,
+} from '../state/story';
+import { absMinutes, buildThreads, dueScripts, FAMILY_THREADS, inPersonAfter, scriptById, unreadCount, type Clock } from '../state/phone';
+import * as WB from '../state/wellbeing';
 import { sfx, unlockAudio } from '../audio/sound';
 import { DialogueBox, type Choice } from '../ui/Dialogue';
-import { absMinutes, buildThreads, dueScripts, inPersonAfter, openDecisions, scriptById, unreadCount, type Clock } from '../state/phone';
 import { ChallengeRunner, type RunResult } from '../ui/ChallengeRunner';
 import { Computer } from '../ui/Computer';
 import { DataCenterDashboard, DataCenterLock } from '../ui/DataCenter';
-import { AskTeacher, CaseBoard, Joystick, Minimap, MissionLog, PauseMenu } from '../ui/Menus';
-import { Phone, type PhoneContact, type PhonePlace } from '../ui/Phone';
+import { AskTeacher, CaseBoard, Joystick, Minimap, PauseMenu } from '../ui/Menus';
+import { Journal } from '../ui/Journal';
+import { FoodSheet, Hint, Loading, MeterChip, Nudge, Recorder, ResultMoment, RideBanner, StandSheet, type RideView } from '../ui/Hud';
+import { Phone, type PhoneApp, type PhoneContact, type PhonePlace } from '../ui/Phone';
+import type { Reel } from '../ui/reelzFeed';
 import type { EngineCtx } from '../ui/engines/common';
 
 type UI =
   | { kind: 'play' }
   | { kind: 'dialogue'; lines: DialogueLine[]; choices?: Choice[]; onDone?: () => void }
   | { kind: 'activity'; activity: Activity }
+  | { kind: 'result'; npc: string; stars: number; xp: number; coins: number; line: string; passed: boolean; onDone: () => void }
   | { kind: 'computer'; owner: 'home' | 'lab' | 'cafe' }
   | { kind: 'dc_lock' }
   | { kind: 'dc_dash' }
   | { kind: 'pause' }
   | { kind: 'log' }
-  | { kind: 'phone'; app?: 'home' | 'messages' | 'map' | 'case' | 'calls' | 'help'; thread?: string }
+  | { kind: 'phone'; app?: PhoneApp; thread?: string }
   | { kind: 'sleep' }
-  | { kind: 'ask'; npc: string };
+  | { kind: 'ask'; npc: string }
+  | { kind: 'food'; vendor?: string }
+  | { kind: 'stand' }
+  | { kind: 'record'; id: string; place: string };
+
+/** Engine API that lands with the vehicles / rides work (Game.ts); everything is optional until it exists. */
+type RidePhase = RideView['phase'];
+interface EngineExt {
+  requestRide?(dest: string): boolean;
+  ride?: null | { phase: RidePhase; dest: string; etaSec: number };
+  setRideFast?(on: boolean): void;
+  cancelRide?(): void;
+  onRideEvent?: (e: { type: 'arrived' | 'cancelled' | 'boarding'; dest: string }) => void;
+  onStandInteract?: (standId: string) => void;
+  onBike?: boolean;
+  setEnergy?(f: number): void;
+  world?: { landmarks?: Landmark[]; stands?: Stand[] };
+  landmarks?: Landmark[];
+}
+const ext = (g: Game | null) => g as unknown as (EngineExt | null);
 
 const ZONE_NAME: Record<Zone, StrKey | ''> = { home: 'home', school: 'school', datacenter: 'datacenter', town: '' };
-
-/** The objective text from story.ts is English; rebuild it in the player's language from the same rules. */
-function objectiveText(o: Objective, progress: PlayerState['progress'], world: WorldState, lang: Lang): string {
-  if (!world.flags.prologue) return tr('objTalkMaa', lang);
-  if (!world.flags.met_principal) return tr('objMeetPrincipal', lang);
-  if (!world.flags.met_class) return tr('objMeetClass', lang);
-  const c = nextChapter(progress, world);
-  if (c) return fmt(tr('objChapter', lang), { n: c.number, name: (NPCS.find((n) => n.id === c.npc)?.name ?? '').replace(/ \(.*\)/, '') });
-  const h = openHomeMissions(progress)[0];
-  if (h) return fmt(tr(h.id.startsWith('t') ? 'objTown' : 'objHome', lang), { title: loc(h.title, lang) });
-  return o.text;
-}
+const POSTCARD_TOTAL = 12;
 
 const clockText = (m: number) => {
   const h = Math.floor(m / 60), mm = Math.floor(m % 60);
@@ -59,10 +77,12 @@ function SkyDial({ minutes }: { minutes: number }) {
     <svg className="sky-dial" viewBox="0 0 28 18" aria-hidden>
       <path d="M3 15 A11 11 0 0 1 25 15" fill="none" stroke="currentColor" strokeOpacity=".35" strokeWidth="1.4" strokeDasharray="2 2" />
       <line x1="1" y1="15.5" x2="27" y2="15.5" stroke="currentColor" strokeOpacity=".5" strokeWidth="1.2" />
-      {day ? <circle cx={x} cy={y} r="3.4" fill="#f4a62a" /> : <path d={`M${x + 1.5} ${y - 3.2} a3.4 3.4 0 1 0 0 6.4 a2.6 2.6 0 1 1 0 -6.4z`} fill="#e9eefc" />}
+      {day ? <circle cx={x} cy={y} r="3.4" fill="#f6a623" /> : <path d={`M${x + 1.5} ${y - 3.2} a3.4 3.4 0 1 0 0 6.4 a2.6 2.6 0 1 1 0 -6.4z`} fill="#e9eefc" />}
     </svg>
   );
 }
+
+const rand = (a: number, b: number) => Math.round(a + Math.random() * (b - a));
 
 export function GamePage() {
   const backend = useStore((s) => s.backend)!;
@@ -77,46 +97,75 @@ export function GamePage() {
   const gameRef = useRef<Game | null>(null);
   const [game, setGame] = useState<Game | null>(null);
   const [ready, setReady] = useState(false);
+  /** The loading screen stays until the first frames are drawn, then fades out (no flash of empty sky). */
+  const [reveal, setReveal] = useState<'loading' | 'fading' | 'done'>('loading');
   const [ui, setUi] = useState<UI>({ kind: 'play' });
   const [focus, setFocus] = useState<FocusTarget | null>(null);
   const [zoneToast, setZoneToast] = useState<{ key: number; text: string } | null>(null);
   const [toast, setToast] = useState<{ key: number; text: string } | null>(null);
-  const [ps, setPs] = useState<PlayerState>(initial);
+  const [nudge, setNudge] = useState<{ key: number; npc: string; text: string } | null>(null);
+  const [ps, setPs] = useState<PlayerState>(() => {
+    const m = migrateWorld(initial.world);
+    return m ? { ...initial, world: m } : initial;
+  });
   const [dcToken, setDcToken] = useState<string | null>(null);
+  const [ride, setRide] = useState<RideView | null>(null);
+  const [rideFast, setRideFastState] = useState(false);
+  const [waypoint, setWaypoint] = useState<string | null>(null);
+  const [hint, setHint] = useState<'move' | 'phone' | 'talk' | null>(null);
+  const [, setContentTick] = useState(0);
   const psRef = useRef(ps); psRef.current = ps;
   const uiRef = useRef(ui); uiRef.current = ui;
+  const [meters, setMeters] = useState<WB.Meters>(() => WB.readMeters(ps.world.flags));
+  const metersRef = useRef(meters); metersRef.current = meters;
   const isTouch = useMemo(() => matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && Math.min(innerWidth, innerHeight) < 820), []);
-  // Panels cover the whole screen, so the HUD steps aside instead of peeking out from behind them.
-  const panelOpen = ui.kind !== 'play' && ui.kind !== 'dialogue';
+  // Panels cover the screen, so the HUD steps aside instead of peeking out from behind them.
+  const panelOpen = !['play', 'dialogue', 'record', 'result'].includes(ui.kind);
 
   const say = (text: string) => setToast({ key: Date.now(), text });
 
   // ---------- persistence helpers ----------
-  const saveWorld = useCallback((world: WorldState) => {
+  /** Changes the world; `persist` also saves it (meters are always folded into the saved flags). */
+  const patchWorld = useCallback((fn: (w: WorldState) => WorldState, persist = true) => {
+    const next = fn(psRef.current.world);
+    const world = { ...next, flags: { ...next.flags, ...WB.meterFlags(metersRef.current) } };
+    psRef.current = { ...psRef.current, world };
     setPs((p) => ({ ...p, world }));
-    backend.saveWorld(player.id, world).catch(() => say(tr('saveRetry', lang)));
+    if (persist) backend.saveWorld(player.id, world).catch(() => say(tr('saveRetry', lang)));
   }, [backend, player.id, lang]);
-  const setFlag = (k: string, v: boolean | number | string | null) => {
-    const w = psRef.current.world;
-    const flags = { ...w.flags };
-    if (v === null) delete flags[k]; else flags[k] = v;
-    saveWorld({ ...w, flags });
-  };
-  const setFlags = (patch: Record<string, boolean | number | string | null>) => {
-    const w = psRef.current.world;
+  const saveWorld = useCallback((world: WorldState) => patchWorld(() => world), [patchWorld]);
+  const setFlags = (patch: Record<string, boolean | number | string | null>, persist = true) => patchWorld((w) => {
     const flags = { ...w.flags };
     for (const [k, v] of Object.entries(patch)) { if (v === null) delete flags[k]; else flags[k] = v; }
-    saveWorld({ ...w, flags });
+    return { ...w, flags };
+  }, persist);
+  const setFlag = (k: string, v: boolean | number | string | null) => setFlags({ [k]: v });
+  const setProgress = (fn: (p: ChapterProgress[]) => ChapterProgress[]) => {
+    const progress = fn(psRef.current.progress);
+    psRef.current = { ...psRef.current, progress };
+    setPs((p) => ({ ...p, progress }));
   };
+  const bumpMeters = (d: Partial<WB.Meters>) => {
+    const m = metersRef.current;
+    const n = { en: WB.clamp(m.en + (d.en ?? 0)), fo: WB.clamp(m.fo + (d.fo ?? 0)), mo: WB.clamp(m.mo + (d.mo ?? 0)) };
+    metersRef.current = n; setMeters(n);
+  };
+  const setMetersTo = (n: WB.Meters) => { metersRef.current = n; setMeters(n); };
+  /** Adds XP and coins locally and saves. */
+  const reward = (xp: number, coins: number) => patchWorld((w) => ({ ...w, xp: w.xp + xp, coins: Math.max(0, w.coins + coins) }));
+
   const postEvents = useCallback(async (events: AssessmentEvent[]) => {
-    if (!events.length) return;
-    try { await backend.postEvents(player.id, events); } catch { say(tr('syncFail', lang)); }
+    if (!events.length) return { xp: 0, coins: 0 };
     let xp = 0, coins = 0;
     for (const e of events) { const r = rewardFor(e); xp += r.xp; coins += r.coins; }
-    const w = psRef.current.world;
-    saveWorld({ ...w, xp: w.xp + xp, coins: w.coins + coins });
+    patchWorld((w) => ({ ...w, xp: w.xp + xp, coins: w.coins + coins }));
     setPs((p) => ({ ...p, recentEvents: [...events, ...p.recentEvents].slice(0, 50) }));
-  }, [backend, player.id, saveWorld, lang]);
+    backend.postEvents(player.id, events).catch(() => say(tr('syncFail', lang)));
+    return { xp, coins };
+  }, [backend, player.id, patchWorld, lang]);
+
+  // Old saves move to the new story once (XP and coins kept).
+  useEffect(() => { if (initial.world.flags.story_v !== psRef.current.world.flags.story_v) saveWorld(psRef.current.world); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- engine lifecycle ----------
   useEffect(() => {
@@ -124,20 +173,39 @@ export function GamePage() {
       quality: settings.quality, avatar: player.avatar, playerName: player.name,
       onEvent: (e: GameEvent) => handleEvent.current(e),
     });
+    const x = ext(g)!;
+    x.onStandInteract = () => { if (uiRef.current.kind === 'play') setUi({ kind: 'stand' }); };
+    x.onRideEvent = (e) => {
+      const name = placeName(e.dest);
+      if (e.type === 'arrived') { say(fmt(tr('arrivedAt', lang), { place: name })); setWaypoint(null); setRideFastState(false); sfx.good(); }
+      if (e.type === 'cancelled') { say(tr('rideCancelled', lang)); setRideFastState(false); }
+      if (e.type === 'boarding') sfx.open();
+    };
     gameRef.current = g; setGame(g);
     return () => { g.dispose(); gameRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => { gameRef.current?.setQuality(settings.quality); }, [settings.quality]);
   useEffect(() => { gameRef.current?.setInputEnabled(ui.kind === 'play'); }, [ui]);
+  useEffect(() => {
+    if (!ready) return;
+    // Two frames after the engine is ready the first view is on screen; then the curtain lifts.
+    let a = 0, b = 0;
+    a = requestAnimationFrame(() => { b = requestAnimationFrame(() => setTimeout(() => setReveal('fading'), 250)); });
+    return () => { cancelAnimationFrame(a); cancelAnimationFrame(b); };
+  }, [ready]);
+  useEffect(() => { if (reveal === 'fading') { const t = setTimeout(() => setReveal('done'), 700); return () => clearTimeout(t); } }, [reveal]);
+
+  const placeName = (id: string) => gameRef.current?.locations[id]?.name ?? id.replace(/_/g, ' ');
 
   // story -> world
   const objective = currentObjective(ps.progress, ps.world);
+  const target = waypoint ?? objective?.location ?? null;
   const objectivePos = useMemo(() => {
-    if (!objective || !game) return null;
-    const l = game.locations[objective.location];
+    if (!target || !game) return null;
+    const l = game.locations[target];
     return l ? { x: l.x, z: l.z } : null;
-  }, [objective?.location, game]);
+  }, [target, game]);
   useEffect(() => {
     const g = gameRef.current; if (!g || !ready) return;
     g.setNpcLocations(npcLocations(ps.progress, ps.world));
@@ -145,6 +213,10 @@ export function GamePage() {
     g.setObjective(objectivePos);
     g.setFlags(ps.world.flags);
   }, [ps, ready, objectivePos]);
+
+  // Energy below 30%: no sprint, and a groggy view.
+  const groggy = meters.en < 30;
+  useEffect(() => { ext(gameRef.current)?.setEnergy?.(meters.en / 100); }, [Math.round(meters.en / 5), ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // play-session heartbeat (for parents' well-being stats)
   useEffect(() => {
@@ -154,10 +226,20 @@ export function GamePage() {
     return () => { clearInterval(t); beat(); };
   }, [backend, player.id]);
 
-  // ---------- game clock and phone ----------
-  const [clock, setClockState] = useState<Clock>(() => ({ day: Number(initial.world.flags.day ?? 1), minutes: Number(initial.world.flags.minute ?? 450) }));
+  // ---------- game clock, phone, hooks, meters ----------
+  const [clock, setClockState] = useState<Clock>(() => ({ day: Number(ps.world.flags.day ?? 1), minutes: Number(ps.world.flags.minute ?? 450) }));
   const savedClock = useRef(absMinutes(clock));
+  const lastTick = useRef(absMinutes(clock));
+  const nextGroupPing = useRef(absMinutes(clock) + 40);
   useEffect(() => { if (ready) gameRef.current?.setClock(clock.day, clock.minutes); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** A message arrived: buzz (unless the phone's wellbeing settings hold it) and nibble at focus. */
+  const onPing = (family: boolean, minutes: number, text?: string) => {
+    const r = WB.ping(psRef.current.world.flags, family, minutes);
+    bumpMeters({ fo: r.dFocus });
+    if (r.buzz) { sfx.open(); if (text) say(text); }
+    else { const k = 'held:' + clock.day; setFlags({ [k]: Number(psRef.current.world.flags[k] ?? 0) + 1 }, false); }
+  };
   /** Delivers every phone message whose moment has come. `at` overrides the arrival time (e.g. 2:47 AM while asleep). */
   const deliver = (opts: { forceNight?: boolean; at?: number } = {}) => {
     const g = gameRef.current; if (!g) return [];
@@ -170,20 +252,96 @@ export function GamePage() {
     setFlags(patch);
     return due;
   };
+  /** Story hooks: schedule the next ones, deliver the ones that are due. */
+  const runHooks = (nowAbs: number, buzz = true) => {
+    const { progress, world } = psRef.current;
+    const sched = hooksToSchedule(progress, world.flags);
+    const patch: Record<string, number> = {};
+    for (const s of sched) patch['hk:' + s.id] = nowAbs + (s.side ? rand(35, 55) : rand(20, 40));
+    const due = dueHooks({ ...world.flags, ...patch }, nowAbs);
+    due.forEach((id, i) => { patch['pm:hook_' + id] = nowAbs + i; });
+    if (Object.keys(patch).length) setFlags(patch);
+    if (due.length && buzz) {
+      onPing(true, nowAbs % 1440, tr('phoneBuzz', lang)); // story hooks always get through
+      if (!psRef.current.world.flags.h_phone) setHint('phone');
+    }
+    return due;
+  };
+
   useEffect(() => {
     if (!ready) return;
     const t = setInterval(() => {
       const g = gameRef.current; if (!g) return;
       const c = g.getClock();
+      const now = absMinutes(c);
       setClockState((p) => (p.day === c.day && p.minutes === c.minutes ? p : c));
+      // Ride state from the engine.
+      const r = ext(g)?.ride;
+      setRide((prev) => {
+        if (!r) return prev ? null : prev;
+        const v: RideView = { phase: r.phase, destName: placeName(r.dest), etaSec: r.etaSec, fast: rideFastRef.current };
+        return prev && prev.phase === v.phase && Math.round(prev.etaSec) === Math.round(v.etaSec) && prev.fast === v.fast && prev.destName === v.destName ? prev : v;
+      });
+      const flags = psRef.current.world.flags;
+      // Meters follow the clock.
+      const dt = now - lastTick.current; lastTick.current = now;
+      if (dt > 0 && dt < 600) {
+        const zone = (g as unknown as { zone?: Zone }).zone;
+        setMetersTo(WB.tick(metersRef.current, flags, dt, { minutes: c.minutes, outdoors: zone === 'town' }));
+      }
+      // Screen time while the phone is in the player's hand (real seconds at the game's pace).
+      if (uiRef.current.kind === 'phone') { const k = WB.screenKey(c.day); setFlags({ [k]: Number(flags[k] ?? 0) + 0.5 }, false); }
+      // Waypoint reached?
+      if (waypointRef.current) {
+        const l = g.locations[waypointRef.current]; const p = g.getPose();
+        if (l && Math.hypot(l.x - p.x, l.z - p.z) < 6) { say(fmt(tr('arrivedAt', lang), { place: l.name })); setWaypoint(null); }
+      }
+      if (hintRef.current === 'move') {
+        const p = g.getPose(), s = spawnPose.current;
+        if (!s) spawnPose.current = p; else if (Math.hypot(p.x - s.x, p.z - s.z) > 3) { setHint(null); setFlags({ h_move: true }); }
+      }
       if (uiRef.current.kind !== 'play') return;
-      if (deliver().length) { sfx.open(); say(tr('phoneBuzz', lang)); }
-      if (Math.abs(absMinutes(c) - savedClock.current) >= 20) { savedClock.current = absMinutes(c); setFlags({ day: c.day, minute: c.minutes }); }
+      // Messages and hooks.
+      const arrived = deliver();
+      if (arrived.length) onPing(arrived.some((a) => FAMILY_THREADS.has(a.thread)), c.minutes, tr('phoneBuzz', lang));
+      runHooks(now);
+      // The class group never sleeps: ambient pings during the day nibble at focus.
+      if (now >= nextGroupPing.current) {
+        nextGroupPing.current = now + rand(35, 70);
+        if (c.minutes > 7 * 60 && c.minutes < 23 * 60 + 30 && isDone(psRef.current.progress, BEATS()[1]?.id ?? 's02')) onPing(false, c.minutes, `Class 7 B 📚 · 💬 ${rand(3, 28)}`);
+      }
+      // Maa notices when the player is running on empty in the evening.
+      if (metersRef.current.en < 35 && c.minutes >= 21 * 60 && !flags['ng_maa:' + c.day]) {
+        setFlags({ ['ng_maa:' + c.day]: true }, false);
+        setNudge({ key: Date.now(), npc: 'maa', text: tr('nudgeMaa', lang) });
+      }
+      if (Math.abs(now - savedClock.current) >= 20) { savedClock.current = now; setFlags({ day: c.day, minute: c.minutes }); }
     }, 1000);
     return () => clearInterval(t);
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rideFastRef = useRef(rideFast); rideFastRef.current = rideFast;
+  const waypointRef = useRef(waypoint); waypointRef.current = waypoint;
+  const hintRef = useRef(hint); hintRef.current = hint;
+  const spawnPose = useRef<{ x: number; z: number } | null>(null);
   // Daytime messages arrive as soon as the story reaches them.
-  useEffect(() => { if (ready && uiRef.current.kind === 'play' && deliver().length) say(tr('phoneBuzz', lang)); }, [ready, ps.progress, ps.world.flags.prologue]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ready && uiRef.current.kind === 'play' && deliver().length) say(tr('phoneBuzz', lang)); }, [ready, ps.progress]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- the opening: s01 plays by itself on the birthday morning ----------
+  const opened = useRef(false);
+  useEffect(() => {
+    if (reveal !== 'done' || opened.current) return;
+    opened.current = true;
+    const first = BEATS()[0];
+    if (first && pendingBeat(psRef.current.progress)?.id === first.id) {
+      setTimeout(() => beginActivity({ kind: 'chapter', item: first }), 600);
+    } else if (!psRef.current.world.flags.h_move) setHint('move');
+  }, [reveal]); // eslint-disable-line react-hooks/exhaustive-deps
+  // First-time hints.
+  useEffect(() => { if (hint === 'move') { const t = setTimeout(() => { setHint(null); setFlags({ h_move: true }); }, 14000); return () => clearTimeout(t); } }, [hint]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (hint === 'talk' || hint === 'phone') { const t = setTimeout(() => setHint(null), 9000); return () => clearTimeout(t); } }, [hint]);
+  useEffect(() => {
+    if (focus?.kind === 'npc' && !psRef.current.world.flags.h_talk && ui.kind === 'play') { setHint('talk'); setFlags({ h_talk: true }); }
+  }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function sleepTillMorning() {
     setUi({ kind: 'sleep' });
@@ -191,11 +349,14 @@ export function GamePage() {
       const g = gameRef.current; if (!g) return;
       const c = g.getClock();
       const nextDay = c.minutes < 5 * 60 ? c.day : c.day + 1;
+      const late = WB.lateNight(c.minutes);
+      setMetersTo(WB.sleep(metersRef.current, c.minutes));
       const arrived = deliver({ forceNight: true, at: nextDay * 1440 + 2 * 60 + 47 });
       g.setClock(nextDay, 7 * 60);
-      savedClock.current = absMinutes({ day: nextDay, minutes: 420 });
+      savedClock.current = absMinutes({ day: nextDay, minutes: 420 }); lastTick.current = savedClock.current;
       setFlags({ day: nextDay, minute: 420, ...Object.fromEntries(arrived.map((d, i) => ['pm:' + d.id, nextDay * 1440 + 167 + i])) });
-      say(fmt(tr('goodMorning', lang), { n: nextDay }));
+      setClockState({ day: nextDay, minutes: 420 });
+      say(late ? tr('groggy', lang) : `${fmt(tr('goodMorning', lang), { n: nextDay })} ${tr('freshMorning', lang)}`);
       if (arrived.length) { sfx.open(); setUi({ kind: 'phone', app: 'messages' }); } else setUi({ kind: 'play' });
     }, 2600);
   }
@@ -206,23 +367,101 @@ export function GamePage() {
     if (!sc || !ch || psRef.current.world.flags['pa:' + messageId]) return;
     setFlags({ ['pa:' + messageId]: actionId });
     if (ch.good) sfx.good(); else sfx.bad();
+    bumpMeters({ mo: ch.good ? 3 : -4 });
     if (sc.skill) postEvents([{
       id: uid(), playerId: player.id, ts: Date.now(), source: 'game', scenarioId: `phone:${sc.id}`, skill: sc.skill,
       outcome: ch.good ? 'correct' : 'incorrect', quality: ch.good ? 1 : 0, difficulty: 2, detail: `Phone (${threadId}): ${ch.label}`.slice(0, 300),
     }]);
   }
 
+  // ---------- Reelz, wellbeing settings, rides, postcards, food ----------
+  const reelzBlock = (): 'timer' | 'focus' | null => {
+    const f = psRef.current.world.flags;
+    if (f.dw_focus) return 'focus';
+    const timer = Number(f.dw_timer ?? 0);
+    return timer > 0 && Number(f[WB.reelzKey(clock.day)] ?? 0) >= timer ? 'timer' : null;
+  };
+  function onSwipe(reel: Reel) {
+    const g = gameRef.current; if (!g) return;
+    g.advanceClock(5);
+    const c = g.getClock();
+    setClockState(c);
+    const f = psRef.current.world.flags;
+    setMetersTo(WB.swipe(metersRef.current, f, reel.kind, c.minutes));
+    lastTick.current = absMinutes(c);
+    const sk = WB.screenKey(c.day), rk = WB.reelzKey(c.day);
+    setFlags({ [sk]: Number(f[sk] ?? 0) + 5, [rk]: Number(f[rk] ?? 0) + 5 }, false);
+    patchWorld((w) => ({ ...w, coins: w.coins + 1 }), false);
+    if ((c.minutes >= 22 * 60 + 30 || c.minutes < 5 * 60) && !f['ng_didi:' + c.day]) {
+      setFlags({ ['ng_didi:' + c.day]: true }, false);
+      setNudge({ key: Date.now(), npc: 'didi', text: tr('nudgeDidi', lang) });
+    }
+  }
+  function setWellbeing(p: Partial<{ focus: boolean; bedtime: boolean; summary: boolean; timer: number }>) {
+    const patch: Record<string, boolean | number | null> = {};
+    if (p.focus !== undefined) patch.dw_focus = p.focus || null;
+    if (p.bedtime !== undefined) patch.dw_bed = p.bedtime || null;
+    if (p.summary !== undefined) patch.dw_sum = p.summary || null;
+    if (p.timer !== undefined) patch.dw_timer = p.timer || null;
+    sfx.click();
+    setFlags(patch);
+  }
+  function requestRide(loc: string) {
+    const x = ext(gameRef.current);
+    if (!x?.requestRide || !x.requestRide(loc)) { say(tr('rideNone', lang)); return false; }
+    setWaypoint(null);
+    setUi({ kind: 'play' });
+    return true;
+  }
+  const setRideFast = (on: boolean) => { setRideFastState(on); ext(gameRef.current)?.setRideFast?.(on); };
+  const cancelRide = () => { ext(gameRef.current)?.cancelRide?.(); setRideFastState(false); };
+  function walkTo(loc: string) {
+    setWaypoint(loc);
+    say(fmt(tr('waypointSet', lang), { place: placeName(loc) }));
+    setUi({ kind: 'play' });
+  }
+  const landmarks = (): Landmark[] => {
+    const x = ext(gameRef.current);
+    return x?.world?.landmarks ?? x?.landmarks ?? [];
+  };
+  const filmedCount = () => Object.keys(psRef.current.world.flags).filter((k) => k.startsWith('pc:')).length;
+  function filmPostcard(id: string) {
+    const lm = landmarks().find((l) => l.id === id);
+    const name = lm?.name ?? placeName(id);
+    if (psRef.current.world.flags['pc:' + id]) { openDialogue([{ speaker: 'player', text: tr('postcardAgain', lang) }], undefined, () => setUi({ kind: 'play' })); return; }
+    sfx.open();
+    setUi({ kind: 'record', id, place: name });
+  }
+  function postcardDone(id: string, place: string) {
+    setFlags({ ['pc:' + id]: clock.day });
+    reward(15, 10);
+    bumpMeters({ mo: 4 });
+    sfx.good();
+    say(fmt(tr('postcardSaved', lang), { place, n: filmedCount(), m: Math.max(POSTCARD_TOTAL, landmarks().length) }));
+    setUi({ kind: 'play' });
+  }
+  function buyFood(id: WB.FoodId) {
+    const f = WB.FOOD[id];
+    if (psRef.current.world.coins < f.price) { say(tr('notEnoughCoins', lang)); return; }
+    patchWorld((w) => ({ ...w, coins: w.coins - f.price }));
+    bumpMeters({ en: f.en, mo: f.mo });
+    sfx.good();
+    say(fmt(tr('ate', lang), { food: tr(`food_${id}` as StrKey, lang) }));
+    setUi({ kind: 'play' });
+  }
+
   // keyboard shortcuts for menus
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest?.('input,textarea,select')) return;
-      if (e.key === 'Escape') setUi((u) => (u.kind === 'play' ? { kind: 'pause' } : u.kind === 'activity' || u.kind === 'dialogue' ? u : { kind: 'play' }));
-      if (e.key.toLowerCase() === 'm' && uiRef.current.kind === 'play') setUi({ kind: 'log' });
-      if (e.key.toLowerCase() === 'p' && uiRef.current.kind === 'play' && psRef.current.world.flags.prologue) setUi({ kind: 'phone' });
+      const kind = uiRef.current.kind;
+      if (e.key === 'Escape') setUi((u) => (u.kind === 'play' ? { kind: 'pause' } : ['activity', 'dialogue', 'result', 'record', 'sleep'].includes(u.kind) ? u : { kind: 'play' }));
+      if ((e.key.toLowerCase() === 'm' || e.key.toLowerCase() === 'j') && kind === 'play') setUi({ kind: 'log' });
+      if (e.key.toLowerCase() === 'p' && kind === 'play') { setUi({ kind: 'phone' }); if (hintRef.current === 'phone') setHint(null); setFlags({ h_phone: true }, false); }
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- events from the engine ----------
   const handleEvent = useRef<(e: GameEvent) => void>(() => {});
@@ -235,7 +474,6 @@ export function GamePage() {
         const key = ZONE_NAME[e.zone];
         if (key) setZoneToast({ key: Date.now(), text: tr(key, lang) });
         if (e.zone !== 'datacenter' && dcToken) {
-          // leaving the building locks it again
           const p = gameRef.current?.getPose();
           if (p && !(p.x < -44 && p.x > -62 && p.z > -12 && p.z < 4)) { lockDc(false); }
         }
@@ -251,120 +489,91 @@ export function GamePage() {
   };
   const closeToPlay = (npc?: string) => { if (npc) gameRef.current?.faceNpc(npc, false); setUi({ kind: 'play' }); };
 
+  /** Talking to the host of a beat: the intro flows straight into the moment on the device. */
+  function beginActivity(a: Activity) {
+    const npc = a.item.npc;
+    if (!a.item.intro.length) { startActivity(a); return; }
+    openDialogue(a.item.intro, undefined, () => startActivity(a), npc);
+  }
+
+  function idleTalk(id: string) {
+    const { progress, world } = psRef.current;
+    const npc = NPCS.find((n) => n.id === id);
+    const lines: DialogueLine[] = [];
+    if (id === 'papa' && world.flags.pc_infected) lines.push({ speaker: id, text: 'The study computer is showing a scary red screen. Can you help me fix it?' });
+    else if (npc?.idle.length) lines.push({ speaker: id, text: npc.idle[Math.floor(Math.random() * npc.idle.length)] });
+    // Some people point the player at a postcard spot they have not filmed yet.
+    const unfilmed = landmarks().filter((l) => !world.flags['pc:' + l.id]);
+    if (unfilmed.length && Math.random() < 0.35) lines.push({ speaker: id, text: fmt(tr('postcardHint', lang), { place: unfilmed[Math.floor(Math.random() * unfilmed.length)].name }) });
+    if (!lines.length) lines.push({ speaker: id, text: '🙂' });
+    // Time with friends lifts the mood (once an hour per friend).
+    const now = absMinutes(clock);
+    if ((FRIENDS.has(id) || FAMILY.has(id)) && Number(world.flags['tk:' + id] ?? -999) + 60 < now) { bumpMeters({ mo: 3 }); setFlags({ ['tk:' + id]: now }, false); }
+    const choices: Choice[] = [];
+    if (id === 'raju') choices.push({ label: `☕ ${tr('foodTitle', lang)}`, action: () => { gameRef.current?.faceNpc(id, false); setUi({ kind: 'food', vendor: npc?.name }); } });
+    for (const r of npcReplays(id, progress).slice(-1)) choices.push({ label: tr('playAgain', lang), action: () => startActivity(r) });
+    if (TEACHERS.has(id)) choices.push({ label: tr('ask', lang), action: () => { gameRef.current?.faceNpc(id, false); setUi({ kind: 'ask', npc: id }); } });
+    gameRef.current?.wave(id);
+    if (choices.length) choices.push({ label: tr('bye', lang), kind: 'ghost', action: () => closeToPlay(id) });
+    openDialogue(lines, choices.length ? choices : undefined, () => setUi({ kind: 'play' }), id);
+  }
+
   function interact(t: FocusTarget) {
     unlockAudio();
-    sfx.open();
     const { progress, world } = psRef.current;
     if (t.kind === 'npc') {
+      sfx.open();
       const id = t.id;
-      if (id === 'maa' && !world.flags.prologue) {
-        openDialogue([
-          { speaker: 'maa', text: `Good morning, ${player.name}! First day at your new school, Shri Ram Vidyalaya. Class 7 B! Nervous?` },
-          { speaker: 'maa', text: 'Papa and I have a surprise. Your first phone! It\'s for calling us, for homework, and for your class group.' },
-          { speaker: 'maa', text: 'Three family rules. One: no codes or OTPs to anyone, ever. Two: no secrets from us, even if someone says it\'s "urgent" or "official". Three: if something feels strange, show us.' },
-          { speaker: 'maa', text: '*bzzz* ...See? Mine just got one. "Dear customer, your bank account will be BLOCKED today. Update KYC. Kindly do the needful 🙏" I work at a bank. This is fake.' },
-          { speaker: 'maa', text: 'People in town say these messages come from someone called "Chhalia". Your Dadaji almost clicked one yesterday. Keep your eyes open, okay?' },
-          { speaker: 'maa', text: 'Now go! The school is across the road. Veena Ma\'am, the principal, will meet you in her office in the new block, behind the playground. Follow the golden light.' },
-        ], undefined, () => { setFlag('prologue', true); setUi({ kind: 'play' }); say(tr('newObjPrincipal', lang)); }, 'maa');
-        return;
-      }
-      if (id === 'principal' && world.flags.prologue && !world.flags.met_principal) {
-        openDialogue([
-          { speaker: 'principal', text: `Welcome to Shri Ram Vidyalaya, ${player.name}! You are joining Class 7 B. Your class teacher is Divyesh Sir, our maths teacher.` },
-          { speaker: 'principal', text: 'We have a student club here called the Cyber Prahari Club. "Prahari" means protector. Students learn to protect their families from online tricks.' },
-          { speaker: 'principal', text: 'Lately someone called "Chhalia" has been tricking people all over town. Parents, grandparents, even teachers. Vishal Sir runs the club in the computer lab.' },
-          { speaker: 'principal', text: 'But first, class! 7 B is right next door. Go and meet Divyesh Sir and your classmates.' },
-        ], undefined, () => { setFlag('met_principal', true); setUi({ kind: 'play' }); say(tr('objMeetClass', lang)); }, 'principal');
-        return;
-      }
-      if (id === 'divyesh' && world.flags.met_principal && !world.flags.met_class) {
-        openDialogue([
-          { speaker: 'divyesh', text: `Ah, our new student! Class, this is ${player.name}. Say hello!` },
-          { speaker: 'kabir', text: 'Hellooo! I\'m Kabir. Sit next to me, I know all the shortcuts. Some of them even work.' },
-          { speaker: 'ananya', text: 'I\'m Ananya. If you need notes, ask me. If you need trouble, ask Kabir.' },
-          { speaker: 'divyesh', text: 'Your desk is the one by the window. The timetable is on the wall. Today: Maths with me, then Computer with Vishal Sir in the lab, in the main block.' },
-          { speaker: 'divyesh', text: 'Vishal Sir wants to meet you for the Cyber Prahari Club. Go now. And remember, in maths and in life: if the numbers look too good, check your working!' },
-        ], undefined, () => { setFlag('met_class', true); setUi({ kind: 'play' }); say(fmt(tr('objChapter', lang), { n: 1, name: 'Vishal Sir' })); }, 'divyesh');
-        return;
-      }
       if (id === 'kavach') {
         if (dcToken) { setUi({ kind: 'dc_dash' }); return; }
         openDialogue([{ speaker: 'kavach', text: 'Restricted area. Guardian verification is required at the door.' }], undefined, () => setUi({ kind: 'play' }), 'kavach');
         return;
       }
       const offer = npcOffer(id, progress, world);
-      if (offer) {
-        const isRetry = offer.kind === 'home' && progress.some((p) => p.chapterId === offer.item.id && p.status === 'completed');
-        const label = offer.kind === 'chapter' ? fmt(tr('startChapter', lang), { n: offer.item.number }) : tr(isRetry ? 'replayFix' : 'helpOut', lang);
-        openDialogue(offer.item.intro, [
-          { label: label + ' ▸', action: () => startActivity(offer) },
-          { label: tr('notNow', lang), kind: 'ghost', action: () => closeToPlay(id) },
-        ], undefined, id);
-        return;
-      }
-      const npc = NPCS.find((n) => n.id === id)!;
-      const consequence = id === 'maa' && world.flags.maa_scammed ? 'I still feel bad about that call. At least we reported it quickly.'
-        : id === 'didi' && world.flags.didi_scammed ? 'The sneakers never came. ₹1,499 gone. Ugh.'
-          : id === 'papa' && world.flags.pc_infected ? 'The study computer is showing a scary red screen. Can you help me fix it?' : null;
-      const line = consequence ?? npc.idle[Math.floor(Math.random() * npc.idle.length)];
-      const choices: Choice[] = [];
-      for (const r of npcReplays(id, progress).slice(-2)) choices.push({ label: fmt(tr('replayTitle', lang), { title: loc(r.item.title, lang) }), action: () => startActivity(r) });
-      if (TEACHERS.has(id)) choices.push({ label: tr('ask', lang), action: () => { gameRef.current?.faceNpc(id, false); setUi({ kind: 'ask', npc: id }); } });
-      choices.push({ label: tr('bye', lang), kind: 'ghost', action: () => closeToPlay(id) });
-      gameRef.current?.wave(id);
-      openDialogue([{ speaker: id, text: line }], choices, undefined, id);
+      if (offer) { beginActivity(offer); return; }
+      idleTalk(id);
       return;
     }
     // objects
-    switch (t.id) {
+    const oid = t.id;
+    if (oid.startsWith('postcard_')) { filmPostcard(oid.slice('postcard_'.length)); return; }
+    if (oid.startsWith('food_') || oid === 'chai_stall' || oid === 'food_stall') { sfx.open(); setUi({ kind: 'food' }); return; }
+    if (oid === 'bike' || oid.startsWith('stand_')) return; // the engine handles mounting and the stand sheet
+    sfx.open();
+    const sayObj = (label: string, ...text: string[]) => openDialogue(text.map((x) => ({ speaker: objectLabel(oid, label, lang), text: x })), undefined, () => setUi({ kind: 'play' }));
+    switch (oid) {
       case 'home_computer': setUi({ kind: 'computer', owner: 'home' }); break;
       case 'lab_computer': setUi({ kind: 'computer', owner: 'lab' }); break;
+      case 'cafe_pc': setUi({ kind: 'computer', owner: 'cafe' }); break;
       case 'dc_door':
         if (dcToken) { say(tr('dcDoorOpen', lang)); break; }
         setUi({ kind: 'dc_lock' }); break;
       case 'dc_console': setUi(dcToken ? { kind: 'dc_dash' } : { kind: 'dc_lock' }); break;
-      case 'notice_board': openDialogue([
-        { speaker: objectLabel('notice_board', 'Notice board', lang), text: 'CYBER FRAUD? Call 1930 immediately, or report at cybercrime.gov.in.' },
-        { speaker: objectLabel('notice_board', 'Notice board', lang), text: 'Feeling unsafe or upset? Childline: 1098. Ms. Lakshmi Nair\'s door is always open in the teachers\' room.' },
-        { speaker: objectLabel('notice_board', 'Notice board', lang), text: `Cyber Prahari Club: ${progress.filter((p) => p.status === 'completed' && p.chapterId.startsWith('c')).length} of ${CHAPTERS.length} chapters completed by ${player.name}.` },
-      ], undefined, () => setUi({ kind: 'play' })); break;
-      case 'tv': openDialogue([{ speaker: objectLabel('tv', 'TV', lang), text: 'Commentator: "...and India need 30 off 12 balls! What a match!" An ad flashes: "Bet on this match, guaranteed winnings!" Betting apps are illegal and a trap.' }], undefined, () => setUi({ kind: 'play' })); break;
-      case 'fridge': openDialogue([{ speaker: objectLabel('fridge', 'Fridge', lang), text: 'There\'s kheer in a steel bowl with a note: "For after homework. – Maa"' }], undefined, () => setUi({ kind: 'play' })); break;
-      case 'router': openDialogue([{ speaker: objectLabel('router', 'Wi-Fi router', lang), text: world.flags.wifi_secured ? 'Network "Gruham_5G" · WPA2 · 6 devices. A strong password now protects the home Wi-Fi.' : 'A sticker on the router says: "Wi-Fi password: admin1234". Hmm. Anyone who visits can read that.' }], undefined, () => setUi({ kind: 'play' })); break;
-      case 'bed': openDialogue([{ speaker: 'player', text: 'My bed. Phone charges outside the room at night. Coach Gurpreet would be proud.' }, { speaker: 'player', text: tr('sleepAsk', lang) }],
+      case 'notice_board': sayObj('Notice board', 'CYBER FRAUD? Call 1930 immediately, or report at cybercrime.gov.in.', 'Feeling unsafe or upset? Childline: 1098. Ms. Lakshmi\'s door is always open in the teachers\' room.', 'DIGITAL YUVA UTSAV: "Show us your Palanpur". Best series screened at the Uttarayan Kite Festival, 14 January!'); break;
+      case 'tv': sayObj('TV', 'Commentator: "...and India need 30 off 12 balls!" An ad flashes: "HeeraCoin: digital diamonds, 1% daily!" Papa looks up from his tea. Hmm.'); break;
+      case 'fridge': sayObj('Fridge', 'Leftover birthday cake and a steel bowl of shrikhand with a note: "For after homework. – Maa"'); break;
+      case 'router': sayObj('Wi-Fi router', world.flags.wifi_secured ? 'A strong password now protects the home Wi-Fi.' : 'A sticker on the router says: "Wi-Fi password: admin1234". Anyone who visits can read that.'); break;
+      case 'bed': openDialogue([{ speaker: 'player', text: tr('sleepAsk', lang) }],
         [{ label: tr('sleepYes', lang) + ' 🌙', action: () => sleepTillMorning() }, { label: tr('notNow', lang), kind: 'ghost', action: () => setUi({ kind: 'play' }) }]); break;
-      case 'cafe_pc': setUi({ kind: 'computer', owner: 'cafe' }); break;
-      case 'my_desk': openDialogue([{ speaker: 'player', text: `My desk in 7 B, by the window. Someone has carved "KABIR WAS HERE" into it. Inside: my maths notebook and ${progress.filter((p) => p.status === 'completed').length} Cyber Prahari badges.` }], undefined, () => setUi({ kind: 'play' })); break;
-      case 'timetable': openDialogue([
-        { speaker: objectLabel('timetable', 'Class timetable', lang), text: 'CLASS 7 B · Mon–Sat. 1: Maths (Divyesh Sir) · 2: Computer (Vishal Sir, lab) · 3: Science (Anjali Ma\'am, lab) · 4: English · Lunch · 5: Hindi · 6: PE (Coach Gurpreet) · 7: Library (Mrs. Fatima).' },
-        { speaker: objectLabel('timetable', 'Class timetable', lang), text: 'Wednesday after school: Cyber Prahari Club, computer lab. All welcome.' },
-      ], undefined, () => setUi({ kind: 'play' })); break;
-      case 'blackboard_7b': openDialogue([{ speaker: objectLabel('blackboard_7b', 'Blackboard', lang), text: 'Homework: Ex 4.2, Q 1–10. And in Divyesh Sir\'s handwriting: "Odds of winning a lottery you never entered = 0. Show your working."' }], undefined, () => setUi({ kind: 'play' })); break;
-      case 'principal_desk': openDialogue([{ speaker: objectLabel('principal_desk', 'Principal\'s desk', lang), text: 'A neat desk: a brass bell, a stack of report cards, and a printed note: "Staff: I will NEVER ask for money or gift cards on WhatsApp. – Veena Kulkarni"' }], undefined, () => setUi({ kind: 'play' })); break;
-      case 'maths_board': openDialogue([{ speaker: objectLabel('maths_board', 'Maths board', lang), text: '₹4,999 ÷ ₹1,29,900 = 3.8%. "An iPhone for 3.8% of its price? That is not a discount. That is a trap." – D.P.' }], undefined, () => setUi({ kind: 'play' })); break;
-      case 'complaint_desk': openDialogue([
-        { speaker: objectLabel('complaint_desk', 'Cyber crime complaint desk', lang), text: 'A sign: "Lost money online? Call 1930 at once. Bring: screenshots, phone numbers, UPI IDs, transaction IDs, date and time."' },
-        { speaker: objectLabel('complaint_desk', 'Cyber crime complaint desk', lang), text: 'Or file online at cybercrime.gov.in. Children can report with a parent. No fee is ever charged.' },
-      ], undefined, () => setUi({ kind: 'play' })); break;
-      case 'police_board': openDialogue([{ speaker: objectLabel('police_board', 'Notice board', lang), text: 'POLICE WILL NEVER: arrest you on a video call · ask you to keep it secret from family · ask for money to "clear your name" · ask you to install an app. "Digital arrest" does not exist. Helpline 1930.' }], undefined, () => setUi({ kind: 'play' })); break;
-      case 'parcel_counter': openDialogue([{ speaker: objectLabel('parcel_counter', 'Parcel counter', lang), text: 'A poster: "India Post does not send payment links by SMS or WhatsApp. Track parcels only on indiapost.gov.in."' }], undefined, () => setUi({ kind: 'play' })); break;
-      case 'shop_qr': openDialogue([{ speaker: objectLabel('shop_qr', 'Shop QR code stand', lang), text: world.flags.t01_seen ? 'The QR stand says "GUPTA KIRANA STORE". Before paying, always check the name that appears on your screen.' : 'The QR code stand. Hmm, the sticker looks a bit newer than the stand. Gupta Uncle might want to hear about this.' }], undefined, () => { setFlag('t01_seen', true); setUi({ kind: 'play' }); }); break;
-      case 'atm': openDialogue([{ speaker: objectLabel('atm', 'ATM', lang), text: 'Before using an ATM: wiggle the card slot, look for odd cameras, cover the keypad, and never accept "help" from strangers.' }], undefined, () => setUi({ kind: 'play' })); break;
-      case 'charging_kiosk': openDialogue([{ speaker: objectLabel('charging_kiosk', 'Free phone charging kiosk', lang), text: 'FREE CHARGING! Loose USB cables of unknown origin. A USB cable carries data as well as power. Your own charger or power bank is safer.' }], undefined, () => setUi({ kind: 'play' })); break;
-      case 'station_wifi': openDialogue([{ speaker: objectLabel('station_wifi', 'Free Wi-Fi sign', lang), text: '"Free_Station_WiFi, login with your email password." No real Wi-Fi needs your email password. Mobile data is safer.' }], undefined, () => setUi({ kind: 'play' })); break;
+      case 'my_desk': sayObj('My desk', `My desk in 7 B, by the window. Someone has carved "KABIR WAS HERE" into it.`); break;
+      case 'complaint_desk': sayObj('Cyber crime complaint desk', 'A sign: "Lost money online? Call 1930 at once. Bring: screenshots, phone numbers, UPI IDs, transaction IDs, date and time."', 'Or file online at cybercrime.gov.in. Children can report with a parent. No fee is ever charged.'); break;
+      case 'police_board': sayObj('Notice board', 'POLICE WILL NEVER: arrest you on a video call · ask you to keep it secret from family · ask for money to "clear your name". "Digital arrest" does not exist. Helpline 1930.'); break;
+      case 'parcel_counter': sayObj('Parcel counter', 'A poster: "India Post does not send payment links by SMS or WhatsApp. Track parcels only on indiapost.gov.in."'); break;
+      case 'atm': sayObj('ATM', 'Before using an ATM: wiggle the card slot, look for odd cameras, cover the keypad, and never accept "help" from strangers.'); break;
+      case 'charging_kiosk': sayObj('Free phone charging kiosk', 'FREE CHARGING! Loose USB cables of unknown origin. A USB cable carries data as well as power. Your own charger or power bank is safer.'); break;
+      case 'station_wifi': sayObj('Free Wi-Fi sign', '"Free_Station_WiFi, login with your email password." No real Wi-Fi needs your email password. Mobile data is safer.'); break;
       case 'library_shelf': setUi({ kind: 'log' }); break;
-      default: say(objectLabel(t.id, t.label, lang));
+      default: say(objectLabel(oid, t.label, lang));
     }
   }
 
   function startActivity(a: Activity) {
-    const npc = a.item.npc;
-    gameRef.current?.faceNpc(npc, false);
+    gameRef.current?.faceNpc(a.item.npc, false);
     setUi({ kind: 'activity', activity: a });
   }
 
   async function finishActivity(a: Activity, r: RunResult) {
-    await postEvents(r.events);
+    const gained = await postEvents(r.events);
     const prev = psRef.current.progress.find((p) => p.chapterId === a.item.id);
     const { score, stars, passed } = chapterResult(r.events);
     const np: ChapterProgress = {
@@ -376,41 +585,39 @@ export function GamePage() {
       updatedAt: Date.now(),
     };
     backend.saveProgress(player.id, np).catch(() => say(tr('saveFail', lang)));
-    gameRef.current?.advanceClock(45); // an activity takes about a school period
-    setPs((p) => ({ ...p, progress: [...p.progress.filter((x) => x.chapterId !== np.chapterId), np] }));
-    // consequences in the home
-    if (a.kind === 'home' && a.item.failFlag) {
-      if (!passed) setFlag(a.item.failFlag, true);
-      else setFlag(a.item.failFlag, null);
-      if (passed && a.item.id === 'h05') setFlag('wifi_secured', true);
-    }
+    gameRef.current?.advanceClock(45); // a moment like this takes about a school period
+    lastTick.current = absMinutes(gameRef.current?.getClock() ?? clock);
+    setProgress((p) => [...p.filter((x) => x.chapterId !== np.chapterId), np]);
+    bumpMeters({ mo: passed ? (stars >= 3 ? 8 : 5) : -6 });
+    if (a.kind === 'home' && a.item.failFlag) setFlag(a.item.failFlag, passed ? null : true);
     const npc = a.item.npc;
-    if (passed) {
-      const firstClear = prev?.status !== 'completed';
-      const saga = a.kind === 'chapter' ? SAGA[a.item.id] : undefined;
-      openDialogue([...a.item.outro, ...(firstClear && a.kind === 'chapter' ? inPersonAfter(a.item.id) : [])], undefined, () => {
-        setUi({ kind: 'play' });
-        if (a.kind === 'chapter' && a.item.id === 'c24') accuse();
-        else if (a.kind === 'chapter' && firstClear && saga?.clue && !SIDE_MISSIONS.some((m) => m.unlockAfter === a.item.id)) say(tr('newClue', lang));
-        else if (a.kind === 'chapter') {
-          const unlocked = SIDE_MISSIONS.filter((m) => m.unlockAfter === a.item.id);
-          say(unlocked.some((m) => m.id.startsWith('t')) ? tr('townNeedsHelp', lang) : unlocked.length ? tr('homeNeedsHelp', lang) : `${tr('wellDone', lang)} ${tr('nextUnlocked', lang)}`);
-        }
-      }, npc);
-    } else {
-      openDialogue([{ speaker: npc, text: a.kind === 'home' ? 'Oh no... that didn\'t go well. Let\'s learn from it. Talk to me again when you\'re ready to fix it.' : 'That was a tricky one! Read the explanations, and come back to me when you\'re ready to try again.' }], undefined, () => setUi({ kind: 'play' }), npc);
-    }
+    const firstClear = passed && prev?.status !== 'completed';
+    const outro = a.item.outro;
+    const reactsFirst = passed && outro[0]?.speaker === npc;
+    const line = !passed ? tr('reactBad', lang) : reactsFirst ? outro[0].text : tr(stars >= 3 ? 'reactGreat' : 'reactOk', lang);
+    const rest = passed ? [...(reactsFirst ? outro.slice(1) : outro), ...(firstClear && a.kind === 'chapter' ? inPersonAfter(a.item.id) : [])] : [];
+    const after = () => {
+      setUi({ kind: 'play' });
+      if (firstClear && a.item.id === CASE_FINALE) accuse();
+      else if (firstClear && !psRef.current.world.flags.h_phone) setHint('phone');
+    };
+    setUi({
+      kind: 'result', npc, stars, xp: gained.xp, coins: gained.coins, line, passed,
+      onDone: () => (rest.length ? openDialogue(rest, undefined, after, npc) : after()),
+    });
   }
 
-  /** Finale: the player names Chhalia from the Case Board clues. */
+  /** Finale: the player names the person behind the mystery from the Case Board clues. */
   function accuse() {
-    openDialogue([{ speaker: 'meera', text: 'Who is Chhalia? Think about the sign-off, the 2:47 AM messages, the number ending in 4417 and the "vr-" websites.' }],
+    if (!SUSPECTS.length) return;
+    const host = BEATS().find((c) => c.id === CASE_FINALE)?.npc ?? 'inspector';
+    openDialogue([{ speaker: host, text: `${CASE_QUESTION} ${tr('caseAsk', lang)}` }],
       SUSPECTS.map((sus) => ({
         label: sus.name,
         action: () => sus.culprit
-          ? openDialogue(REVEAL, undefined, () => { setFlag('case_solved', true); setUi({ kind: 'play' }); say(tr('fullPrahari', lang)); }, 'meera')
-          : openDialogue([{ speaker: 'meera', text: sus.hint }], undefined, accuse, 'meera'),
-      })), undefined, 'meera');
+          ? openDialogue(REVEAL, undefined, () => { setFlag('case_solved', true); setUi({ kind: 'play' }); say(tr('fullPrahari', lang)); }, host)
+          : openDialogue([{ speaker: host, text: sus.hint }], undefined, accuse, host),
+      })), undefined, host);
   }
 
   function lockDc(teleportOut = true) {
@@ -429,54 +636,28 @@ export function GamePage() {
     explain: async (g) => (await backend.explain({ playerId: player.id, skill: g.skill, scenario: g.scenario.slice(0, 600), choice: g.choice.slice(0, 200), correct: g.correct, language: lang })).text,
   };
 
-  const sideMissions = useMemo(() => {
-    const done = new Set(ps.progress.filter((p) => p.status === 'completed').map((p) => p.chapterId));
-    return SIDE_MISSIONS.filter((m) => !done.has(m.id) && done.has(m.unlockAfter)).length;
-  }, [ps.progress]);
-
-  // Dev-only hook used by the end-to-end audit scripts (stripped from production builds).
-  if (import.meta.env.DEV && game) {
-    (window as unknown as { __sajag: unknown }).__sajag = {
-      game,
-      ui: () => uiRef.current.kind,
-      open: (kind: 'pause' | 'log' | 'dc_lock' | 'play') => setUi({ kind } as UI),
-      ask: (npc: string) => setUi({ kind: 'ask', npc }),
-      computer: (owner: 'home' | 'lab' | 'cafe' = 'home') => setUi({ kind: 'computer', owner }),
-      clock: (day: number, minutes: number) => game.setClock(day, minutes),
-      sleep: () => sleepTillMorning(),
-      phone: (app?: 'home' | 'messages' | 'map' | 'case' | 'calls' | 'help') => setUi({ kind: 'phone', app }),
-      start: (id: string) => {
-        const ch = CHAPTERS.find((c) => c.id === id);
-        if (ch) return startActivity({ kind: 'chapter', item: ch });
-        const hm = SIDE_MISSIONS.find((h) => h.id === id);
-        if (hm) startActivity({ kind: 'home', item: hm });
-      },
-      say,
-      accuse: () => accuse(),
-      complete: (ids: string[]) => setPs((p) => ({ ...p, progress: [...p.progress.filter((x) => !ids.includes(x.chapterId)), ...ids.map((chapterId) => ({ chapterId, status: 'completed' as const, bestScore: 90, stars: 3 as const, attempts: 1, updatedAt: Date.now() }))] })),
-      flags: (f: Record<string, boolean | number | string>) => saveWorld({ ...psRef.current.world, flags: { ...psRef.current.world.flags, ...f } }),
-    };
-  }
+  const sideCount = openHomeMissions(ps.progress, ps.world.flags).length;
 
   function phonePlaces(): PhonePlace[] {
     const g = gameRef.current; if (!g) return [];
     const p = g.getPose();
-    const locs = Object.values(g.locations).filter((l) => l.zone !== 'datacenter' && l.id !== 'class_7b_front');
+    const locs = Object.values(g.locations).filter((l) => l.zone !== 'datacenter' && !l.id.endsWith('_front'));
     const here = locs.reduce<{ id: string; d: number } | null>((best, l) => { const d = Math.hypot(l.x - p.x, l.z - p.z); return !best || d < best.d ? { id: l.id, d } : best; }, null);
-    const metSchool = !!ps.world.flags.met_principal;
-    return locs.map((l) => ({ id: l.id, name: l.name, area: l.zone === 'home' ? 'Home' : l.zone === 'school' ? 'School' : 'Town', unlocked: l.zone !== 'school' || metSchool || l.id === 'principal_office', here: here?.id === l.id && (here?.d ?? 99) < 6 }));
+    return locs.map((l) => ({ id: l.id, name: l.name, area: l.zone === 'home' ? 'Home' : l.zone === 'school' ? 'School' : 'Town', unlocked: true, here: here?.id === l.id && (here?.d ?? 99) < 6, target: l.id === target }));
   }
   function phoneContacts(): PhoneContact[] {
-    const done = (id: string) => ps.progress.some((p) => p.chapterId === id && p.status === 'completed');
+    const done = (id: string) => isDone(ps.progress, id);
     const c: PhoneContact[] = [
-      { id: 'maa', name: 'Maa', role: 'Family', color: '#c2185b', tip: 'Beta, remember our three rules: no OTPs to anyone, no secrets from us, and show us anything strange. I\'m always one call away.' },
-      { id: 'papa', name: 'Papa', role: 'Family', color: '#2f6f8f', tip: 'If a call says it\'s from the bank, police or courier, hang up and call the number we already have. Takes one minute, saves lakhs!' },
-      { id: 'didi', name: 'Priya Didi', role: 'Family', color: '#7e57c2', tip: 'If a deal looks too good, screenshot it and send it to me first. I\'ve learnt my lesson. Mostly.' },
+      { id: 'maa', name: 'Maa', role: 'Family', color: '#c2185b', tip: 'Beta, remember: no OTPs to anyone, no secrets from us, and show us anything strange. I\'m one call away.' },
+      { id: 'papa', name: 'Papa', role: 'Family', color: '#2f6f8f', tip: 'If a call says it\'s from the bank, police or courier, hang up and call the number we already have. One minute, saves lakhs!' },
+      { id: 'didi', name: 'Priya Didi', role: 'Family', color: '#7e57c2', tip: 'Board exams in two months and I\'m on Reelz. Don\'t be like me. Okay, be a little like me.' },
       { id: 'dadaji', name: 'Dadaji', role: 'Family', color: '#8d6e63', tip: 'Before I forward anything now, I ask: who wrote it, when, and why? You taught me that.' },
     ];
-    if (ps.world.flags.met_class) c.push({ id: 'kabir', name: 'Kabir', role: 'Class 7 B', color: '#1f6f4a', tip: 'Bro, did you finish Ex 4.2? Also I promise I stopped clicking "free diamonds" links. Mostly.' });
-    if (done('c01')) c.push({ id: 'vishal', name: 'Vishal Sir', role: 'Computer teacher', color: '#2e6f8e', tip: 'Think like a detective, not a target. Every scam has a story; find the plot hole.' });
-    if (done('t06')) c.push({ id: 'kavita', name: 'Inspector Kavita', role: 'Cyber Cell', color: '#8a7550', tip: 'If anyone calling themselves police asks you for secrecy, an app, or money: hang up, tell your parents, call 1930.' });
+    if (done(BEATS()[1]?.id ?? 's02')) {
+      c.push({ id: 'zoya', name: 'Zoya', role: 'Palanpur Diaries', color: '#e65100', tip: 'Light is best at the stepwell before 8. Bring the tripod. And snacks.' });
+      c.push({ id: 'kabir', name: 'Kabir', role: 'Palanpur Diaries', color: '#1565c0', tip: 'Bro, I found a site with FREE diamonds— okay okay, I won\'t click it.' });
+    }
+    if (done('s14')) c.push({ id: 'kavita', name: 'Inspector Kavita', role: 'Cyber Cell', color: '#283593', tip: 'If anyone calling themselves police asks you for secrecy, an app, or money: hang up, tell your parents, call 1930.' });
     return c;
   }
   const unread = useMemo(() => unreadCount(ps.world.flags), [ps.world.flags]);
@@ -485,34 +666,92 @@ export function GamePage() {
   const changeLang = async (l: Lang) => {
     try { const p = await backend.updatePlayer(player.id, { language: l }); store.set({ player: p, players: players.map((x) => (x.id === p.id ? p : x)) }); } catch { /* ignore */ }
   };
+  const openPhone = (app?: PhoneApp, thread?: string) => { setUi({ kind: 'phone', app, thread }); if (hintRef.current === 'phone') setHint(null); setFlags({ h_phone: true }, false); };
+
+  // Dev-only hook used by the end-to-end scripts (stripped from production builds).
+  if (import.meta.env.DEV && game) {
+    (window as unknown as { __sajag: unknown }).__sajag = {
+      game,
+      ui: () => uiRef.current.kind,
+      open: (kind: 'pause' | 'log' | 'dc_lock' | 'play' | 'food' | 'stand') => setUi({ kind } as UI),
+      ask: (npc: string) => setUi({ kind: 'ask', npc }),
+      computer: (owner: 'home' | 'lab' | 'cafe' = 'home') => setUi({ kind: 'computer', owner }),
+      clock: (day: number, minutes: number) => { game.setClock(day, minutes); lastTick.current = absMinutes({ day, minutes }); },
+      sleep: () => sleepTillMorning(),
+      phone: (app?: PhoneApp, thread?: string) => openPhone(app, thread),
+      reelz: () => openPhone('reelz'),
+      journal: () => setUi({ kind: 'log' }),
+      start: (id: string) => { const a = findActivity(id); if (a) startActivity(a); },
+      talk: (id: string) => { const a = findActivity(id); if (a) beginActivity(a); else idleTalk(id); },
+      interact: (id: string, kind: 'npc' | 'object' = 'object') => interact({ id, kind, label: id }),
+      ride: (dest: string) => requestRide(dest),
+      walk: (loc: string) => walkTo(loc),
+      postcard: (id: string) => filmPostcard(id),
+      stats: () => ({
+        meters: metersRef.current, ui: uiRef.current.kind, clock: gameRef.current?.getClock(), objective: currentObjective(psRef.current.progress, psRef.current.world),
+        ride: ext(gameRef.current)?.ride ?? null, waypoint: waypointRef.current, xp: psRef.current.world.xp, coins: psRef.current.world.coins,
+        flags: psRef.current.world.flags, progress: psRef.current.progress.map((p) => `${p.chapterId}:${p.status}:${p.stars}`),
+      }),
+      meters: (m: Partial<WB.Meters>) => setMetersTo({ ...metersRef.current, ...m }),
+      hooks: () => runHooks(absMinutes(gameRef.current!.getClock()) + 999),
+      say,
+      accuse: () => accuse(),
+      complete: (ids: string[]) => setProgress((p) => [...p.filter((x) => !ids.includes(x.chapterId)), ...ids.map((chapterId) => ({ chapterId, status: 'completed' as const, bestScore: 90, stars: 3 as const, attempts: 1, updatedAt: Date.now() }))]),
+      flags: (f: Record<string, boolean | number | string>) => saveWorld({ ...psRef.current.world, flags: { ...psRef.current.world.flags, ...f } }),
+      inject: (beats: Chapter[], sides: HomeMission[]) => { injectContent(beats, sides); setContentTick((n) => n + 1); setPs((p) => ({ ...p })); },
+    };
+  }
+
+  const channel = () => {
+    const lms = landmarks();
+    const pcs = lms.length ? lms.map((l) => ({ id: l.id, name: l.name, filmed: !!ps.world.flags['pc:' + l.id] }))
+      : Array.from({ length: POSTCARD_TOTAL }, (_, i) => ({ id: 'lm' + i, name: '?', filmed: false }));
+    const ch = channelSubscribers(ps.progress, pcs.filter((p) => p.filmed).length);
+    return { subs: ch.subs, stage: ch.stage, postcards: pcs };
+  };
+  const promptLabel = (f: FocusTarget) => {
+    if (f.kind === 'npc') return `${tr('talk', lang)}: ${f.label.replace(/ \(.*\)/, '')}`;
+    if (f.id.startsWith('postcard_')) return ps.world.flags['pc:' + f.id.slice(9)] ? `✓ ${f.label}` : `🎥 ${tr('filmPostcard', lang)}`;
+    if (f.id === 'bike') return `🚲 ${f.label || tr('rideBike', lang)}`;
+    if (f.id.startsWith('stand')) return `🛺 ${f.label || tr('bookAuto', lang)}`;
+    if (f.id.startsWith('food_')) return `☕ ${f.label}`;
+    return objectLabel(f.id, f.label, lang);
+  };
+  const bedtimeGrey = !!ps.world.flags.dw_bed && (clock.minutes >= 22 * 60 || clock.minutes < 6 * 60);
+  const today = clock.day;
+  const hintText = hint === 'move' ? tr(isTouch ? 'hintMoveTouch' : 'hintMove', lang) : hint === 'phone' ? tr(isTouch ? 'hintPhoneTouch' : 'hintPhone', lang) : hint === 'talk' ? tr(isTouch ? 'hintTalkTouch' : 'hintTalk', lang) : '';
+  const objText = objective ? objective.text : tr('objFree', lang);
 
   return (
-    <div className="game">
+    <div className={'game' + (groggy ? ' groggy' : '') + (ride && ride.phase === 'riding' ? ' riding' : '')}>
       <canvas ref={canvasRef} className="view" onPointerDown={() => unlockAudio()} />
-      {!ready && <div className="loading">{tr('loadingTown', lang)}<div className="bar"><i /></div></div>}
-      {ready && (
-        <div className={'hud' + (panelOpen ? ' hidden' : '') + (ui.kind === 'dialogue' ? ' talking' : '')} aria-hidden={panelOpen}>
+      {reveal !== 'done' && <Loading lang={lang} leaving={reveal === 'fading'} />}
+      {reveal !== 'loading' && (
+        <div className={'hud' + (panelOpen ? ' hidden' : '') + (ui.kind === 'dialogue' || ui.kind === 'result' ? ' talking' : '')} aria-hidden={panelOpen}>
           <div className="hud-top">
-            <div className="pill objective" role="status">
-              <div className="lbl">{tr(objective ? 'objective' : 'freeRoam', lang)}</div>
-              <div className="txt">{objective ? objectiveText(objective, ps.progress, ps.world, lang) : tr('allDone', lang)}</div>
-              {sideMissions > 0 && <div className="side">{sideMissions === 1 ? tr('sideMission1', lang) : fmt(tr('sideMissionN', lang), { n: sideMissions })}</div>}
+            <div className="hud-left">
+              <button type="button" className={'objective' + (objective?.kind === 'side' ? ' side' : '') + (objective ? '' : ' free')} onClick={() => setUi({ kind: 'log' })} aria-label={`${tr('journal', lang)}: ${objText}`}>
+                <span className="obj-kite" aria-hidden="true" />
+                <span className="obj-body">
+                  {objective?.kind === 'side' && <span className="obj-tag">{tr('sideStory', lang)}</span>}
+                  <span className="txt">{waypoint && waypoint !== objective?.location ? fmt(tr('waypointSet', lang), { place: placeName(waypoint) }) : objText}</span>
+                  {sideCount > 0 && objective?.kind !== 'side' && <span className="side-count">{sideCount === 1 ? tr('sideMission1', lang) : fmt(tr('sideMissionN', lang), { n: sideCount })}</span>}
+                </span>
+              </button>
+              <MeterChip m={meters} lang={lang} />
             </div>
             <div style={{ flex: 1 }} />
-            <div className={'pill stats clock-chip' + (clock.minutes >= 19 * 60 || clock.minutes < 6 * 60 ? ' night' : '')} role="timer" aria-label={`${fmt(tr('dayN', lang), { n: clock.day })}, ${clockText(clock.minutes)}`}>
+            <div className={'clock-chip' + (clock.minutes >= 19 * 60 || clock.minutes < 6 * 60 ? ' night' : '')} role="timer" aria-label={`${fmt(tr('dayN', lang), { n: clock.day })}, ${clockText(clock.minutes)}`}>
               <SkyDial minutes={clock.minutes} />
               <span className="when"><b>{clockText(clock.minutes)}</b><small>{fmt(tr('dayN', lang), { n: clock.day })}</small></span>
-              <span className="sep" aria-hidden />
-              <span title="XP">⚡ {ps.world.xp}</span><span title="Coins">🪙 {ps.world.coins}</span>
+              <span className="purse"><span title={tr('xp', lang)}>⚡{ps.world.xp}</span><span title={tr('coins', lang)}>🪙{ps.world.coins}</span></span>
             </div>
-            {ps.world.flags.prologue && (
-              <button className={'icon-btn phone-btn' + (unread ? ' ringing' : '')} aria-label={`${tr('phoneBtn', lang)}${unread ? ` (${unread})` : ''}`} onClick={() => setUi({ kind: 'phone' })}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></svg>
-                {unread > 0 && <span className="badge">{unread}</span>}
-              </button>
-            )}
-            <button className="icon-btn" aria-label={tr('missions', lang)} onClick={() => setUi({ kind: 'log' })}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 5h16M4 12h16M4 19h10" /></svg>
+            <button className={'icon-btn phone-btn' + (unread ? ' ringing' : '')} aria-label={`${tr('phoneBtn', lang)}${unread ? ` (${unread})` : ''}`} onClick={() => openPhone()}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></svg>
+              {unread > 0 && <span className="badge">{unread}</span>}
+            </button>
+            <button className="icon-btn" aria-label={tr('journalBtn', lang)} onClick={() => setUi({ kind: 'log' })}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 4.5h11.5a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2z" /><path d="M5 17.5a2 2 0 0 1 2-2h11.5M9 8.5h6M9 11.5h4" /></svg>
             </button>
             <button className="icon-btn" aria-label={tr('menu', lang)} onClick={() => setUi({ kind: 'pause' })}>
               <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
@@ -521,12 +760,15 @@ export function GamePage() {
           <Minimap game={game} objective={objectivePos} />
           {zoneToast && <div className="zone-toast" key={zoneToast.key}>{tr('entering', lang)}<b>{zoneToast.text}</b></div>}
           {toast && <div className="toast" key={toast.key}>{toast.text}</div>}
-          {ui.kind === 'play' && focus && (
+          {nudge && <Nudge key={nudge.key} npc={nudge.npc} text={nudge.text} onClose={() => setNudge(null)} />}
+          {ride && <RideBanner ride={ride} lang={lang} onFast={setRideFast} onCancel={cancelRide} />}
+          {ui.kind === 'play' && focus && !ride && (
             <button className="prompt" onClick={() => gameRef.current?.interact()}>
-              <kbd>{isTouch ? tr('tap', lang) : 'E'}</kbd>{focus.kind === 'npc' ? `${tr('talk', lang)}: ${focus.label.replace(/ \(.*\)/, '')}` : objectLabel(focus.id, focus.label, lang)}
+              <kbd>{isTouch ? tr('tap', lang) : 'E'}</kbd>{promptLabel(focus)}
             </button>
           )}
-          {ui.kind === 'play' && isTouch && (
+          {ui.kind === 'play' && hint && hintText && <Hint text={hintText} />}
+          {ui.kind === 'play' && isTouch && !(ride && ride.phase === 'riding') && (
             <>
               <Joystick onMove={(x, y) => gameRef.current?.setJoystick(x, y)} />
               <div className="touch-btns">
@@ -535,16 +777,17 @@ export function GamePage() {
               </div>
             </>
           )}
-          {ui.kind === 'play' && !isTouch && <div className="help">{tr('helpKeys', lang)}</div>}
         </div>
       )}
 
       {ui.kind === 'dialogue' && <DialogueBox key={ui.lines.map((l) => l.text).join('|').slice(0, 200) + (ui.choices?.length ?? 0)} lines={ui.lines} choices={ui.choices} playerName={player.name} onDone={() => { const d = ui.onDone; setUi({ kind: 'play' }); d?.(); }} />}
       {ui.kind === 'activity' && (
-        <ChallengeRunner activity={ui.activity} playerId={player.id} lang={lang} ctx={ctx}
-          onQuit={() => setUi({ kind: 'play' })}
+        <ChallengeRunner activity={ui.activity} playerId={player.id} lang={lang} ctx={ctx} clock={clockText(clock.minutes).replace(/ [AP]M/, '')}
+          onQuit={() => closeToPlay(ui.activity.item.npc)}
           onFinish={(r) => finishActivity(ui.activity, r)} />
       )}
+      {ui.kind === 'result' && <ResultMoment npc={ui.npc} stars={ui.stars} xp={ui.xp} coins={ui.coins} line={ui.line} passed={ui.passed} lang={lang} onDone={ui.onDone} />}
+      {ui.kind === 'record' && <Recorder place={ui.place} lang={lang} onDone={() => postcardDone(ui.id, ui.place)} />}
       {ui.kind === 'computer' && (
         <Computer lang={lang} onClose={() => setUi({ kind: 'play' })} onEvents={postEvents} progress={ps.progress} infected={!!ps.world.flags.pc_infected && ui.owner === 'home'} ctx={ctx} playerId={player.id} owner={tr(ui.owner === 'home' ? 'computerHome' : ui.owner === 'cafe' ? 'computerCafe' : 'computerLab', lang)} />
       )}
@@ -560,19 +803,36 @@ export function GamePage() {
       {ui.kind === 'phone' && (
         <Phone lang={lang} playerName={player.name} clock={clock} threads={buildThreads(ps.world.flags)} places={phonePlaces()} contacts={phoneContacts()}
           caseBoard={<CaseBoard lang={lang} progress={ps.progress} solved={!!ps.world.flags.case_solved} />}
-          startApp={ui.app} startThread={ui.thread}
+          startApp={ui.app} startThread={ui.thread} grey={bedtimeGrey}
+          wellbeing={{
+            screenMin: Number(ps.world.flags[WB.screenKey(today)] ?? 0), reelzMin: Number(ps.world.flags[WB.reelzKey(today)] ?? 0),
+            focus: !!ps.world.flags.dw_focus, bedtime: !!ps.world.flags.dw_bed, summary: !!ps.world.flags.dw_sum, timer: Number(ps.world.flags.dw_timer ?? 0),
+            held: Number(ps.world.flags['held:' + today] ?? 0),
+          }}
+          ride={ride} channel={channel()} reelzBlock={reelzBlock()}
           onOpenThread={(id) => { const t = buildThreads(psRef.current.world.flags).find((x) => x.id === id); if (t?.unread) setFlag('pr:' + id, t.messages.length); }}
           onAct={phoneAct}
-          onTravel={(id) => { const l = gameRef.current?.locations[id]; if (l) gameRef.current?.teleport(l.x + 1.2, l.z + 1.6); setUi({ kind: 'play' }); }}
+          onWalk={walkTo}
+          onRequestRide={(id) => { requestRide(id); }}
+          onRideFast={setRideFast}
+          onCancelRide={cancelRide}
+          onSwipe={onSwipe}
+          onWellbeing={setWellbeing}
           onClose={() => setUi({ kind: 'play' })} />
       )}
       {ui.kind === 'sleep' && <div className="sleep-veil" role="status"><p>{tr('nightAt', lang)}</p></div>}
       {ui.kind === 'pause' && <PauseMenu lang={lang} onResume={() => setUi({ kind: 'play' })} onQuit={quit} onLang={changeLang} />}
       {ui.kind === 'log' && (
-        <MissionLog lang={lang} progress={ps.progress} world={ps.world} onClose={() => setUi({ kind: 'play' })}
-          onTravel={(locId) => { const l = gameRef.current?.locations[locId]; if (l) gameRef.current?.teleport(l.x + 1.2, l.z + 1.6); setUi({ kind: 'play' }); }} />
+        <Journal lang={lang} progress={ps.progress} world={ps.world} placeName={placeName}
+          onWalk={walkTo} onRide={(l) => { requestRide(l); }} onReplay={(a) => startActivity(a)}
+          onCase={() => openPhone('case')} onClose={() => setUi({ kind: 'play' })} />
       )}
       {ui.kind === 'ask' && <AskTeacher npcId={ui.npc} backend={backend} playerId={player.id} lang={lang} ageBand={player.ageBand} onClose={() => setUi({ kind: 'play' })} />}
+      {ui.kind === 'food' && <FoodSheet vendor={ui.vendor?.replace(/ \(.*\)/, '')} coins={ps.world.coins} lang={lang} onBuy={buyFood} onClose={() => setUi({ kind: 'play' })} />}
+      {ui.kind === 'stand' && (
+        <StandSheet lang={lang} places={phonePlaces().filter((p) => p.area !== 'Home' && !p.here).map((p) => ({ id: p.id, name: p.name, area: p.area === 'School' ? tr('school', lang) : tr('town', lang) }))}
+          onPick={(id) => { requestRide(id); }} onClose={() => setUi({ kind: 'play' })} />
+      )}
     </div>
   );
 }
