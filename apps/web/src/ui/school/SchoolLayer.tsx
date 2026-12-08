@@ -29,6 +29,7 @@ interface GameLike {
   setClock(day: number, minutes: number): void;
   advanceClock(minutes: number): void;
   setBikeKind?: (k: string) => void;
+  setClassRoom?: (room: string | null) => void;
 }
 export interface SchoolDeps {
   game: unknown;
@@ -85,6 +86,15 @@ export function useSchoolDay(d: SchoolDeps) {
     return () => clearInterval(t);
   }, []);
   const lastMin = useRef(-1);
+  // Tell the crowd which room 7 B is in this period, so that room fills with the class and its teacher.
+  const classRoom = (() => {
+    if (!isSchoolDay(clock.day)) return null;
+    const sl = slotAt(clock.day, clock.minutes);
+    if (!sl) return null;
+    if (sl.kind === 'exam') return g ? examRoom(g.locations) : 'exam_hall';
+    return sl.kind === 'period' && sl.room && sl.room !== 'playground' && sl.room !== 'library' ? sl.room : null;
+  })();
+  useEffect(() => { (depsRef.current.game as GameLike | null)?.setClassRoom?.(classRoom); }, [classRoom, d.game]);
 
   const open = (s: Screen) => { setScreen(s); depsRef.current.show(true); };
   const close = () => { setScreen(null); depsRef.current.show(false); };
@@ -418,7 +428,7 @@ export function useSchoolDay(d: SchoolDeps) {
 
   const objective: SchoolObjective | null = (() => {
     if (!marked(day)) return null;
-    if (!att && m >= 390 && m < BELL + 20) return { text: trS('checkIn', lang), location: 'class_7b', kind: 'beat' };
+    if (!att && m >= 390 && m < BELL + 20) return { text: trS(m >= BELL ? 'checkInLate' : 'checkIn', lang), location: 'class_7b', kind: 'beat' };
     if (!att || att === 'absent') return null;
     if (flags['sc:det:' + day] === 'owed' && m >= dayEnd(day)) return { text: trS('detOwed', lang), location: 'library', kind: 'beat' };
     if (slot?.kind === 'exam' && slot.exam && examMarks(flags, slot.exam.id) === null) return { text: `${slotName(slot, lang)}: ${fmt(trS('goTo', lang), { place: d.placeName(exRoom()) })}`, location: exRoom(), kind: 'beat' };

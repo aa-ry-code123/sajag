@@ -134,7 +134,7 @@ export function RideApp(p: RideAppProps) {
   }
   return (
     <>
-      {p.header(quote.destName, { sub: t('rideKm', { n: (quote.distance / 1000).toFixed(1) }) })}
+      {p.header(quote.destName, { sub: quote.distance < 1000 ? t('rideM', { n: Math.max(10, Math.round(quote.distance / 10) * 10) }) : t('rideKm', { n: (quote.distance / 1000).toFixed(1) }) })}
       <div className="ph-body sv sv-choose">
         <div className="sv-route" aria-hidden="true"><MapArt route /></div>
         <ul className="sv-opts" role="radiogroup" aria-label={t('rideChoose')}>

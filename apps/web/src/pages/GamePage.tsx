@@ -48,7 +48,7 @@ type UI =
   | { kind: 'log' }
   | { kind: 'caseboard' }
   | { kind: 'award' }
-  | { kind: 'phone'; app?: PhoneApp; thread?: string }
+  | { kind: 'phone'; app?: PhoneApp; thread?: string; rideDest?: string }
   | { kind: 'sleep' }
   | { kind: 'ask'; npc: string }
   | { kind: 'food'; vendor?: string }
@@ -796,7 +796,7 @@ export function GamePage() {
       talk: (id: string) => { const a = findActivity(id); if (a) beginActivity(a); else idleTalk(id); },
       interact: (id: string, kind: 'npc' | 'object' = 'object') => interact({ id, kind, label: id }),
       ride: (dest: string, kind: Wallet.RideKind = 'auto') => requestRide(dest, kind),
-      job: (id: Wallet.JobId) => setUi({ kind: 'job', id }),
+      job: (id: string) => { const j = id.replace(/^job_/, ''); if (Wallet.isJobId(j)) setUi({ kind: 'job', id: j }); },
       money: (n: number) => saveWorld({ ...psRef.current.world, coins: n }),
       walk: (loc: string) => walkTo(loc),
       postcard: (id: string) => filmPostcard(id),
@@ -925,7 +925,7 @@ export function GamePage() {
           caseBoard={<CaseBoardTeaser lang={lang} progress={ps.progress} flags={ps.world.flags} onOpen={openCaseBoard} />}
           onOpenCaseBoard={openCaseBoard}
           mapExtra={<SafeCityPanel lang={lang} progress={ps.progress} flags={ps.world.flags} locations={townLocs()} onWalk={walkTo} compact />}
-          startApp={ui.app} startThread={ui.thread} grey={bedtimeGrey}
+          startApp={ui.app} startThread={ui.thread} startRideDest={ui.rideDest} grey={bedtimeGrey}
           wellbeing={{
             screenMin: Number(ps.world.flags[WB.screenKey(today)] ?? 0), reelzMin: Number(ps.world.flags[WB.reelzKey(today)] ?? 0),
             focus: !!ps.world.flags.dw_focus, bedtime: !!ps.world.flags.dw_bed, summary: !!ps.world.flags.dw_sum, timer: Number(ps.world.flags.dw_timer ?? 0),
@@ -973,7 +973,7 @@ export function GamePage() {
       {ui.kind === 'food' && <FoodSheet vendor={ui.vendor?.replace(/ \(.*\)/, '')} coins={ps.world.coins} lang={lang} onBuy={buyFood} onClose={() => setUi({ kind: 'play' })} />}
       {ui.kind === 'stand' && (
         <StandSheet lang={lang} places={phonePlaces().filter((p) => p.ride && !p.ride.here).map((p) => ({ id: p.id, name: p.ride!.name, area: p.area === 'Town' ? tr('town', lang) : p.name }))}
-          onPick={(id) => { requestRide(id); }} onClose={() => setUi({ kind: 'play' })} />
+          onPick={(id) => setUi({ kind: 'phone', app: 'ride', rideDest: id })} onClose={() => setUi({ kind: 'play' })} />
       )}
     </div>
   );

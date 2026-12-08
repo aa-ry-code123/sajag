@@ -60,6 +60,8 @@ export interface PhoneProps {
   mapExtra?: ReactNode;
   startApp?: PhoneApp;
   startThread?: string;
+  /** Open the ride app straight at the vehicle chooser for this destination (from an auto stand). */
+  startRideDest?: string | null;
   /** Bedtime mode after 22:00: the whole screen turns grey. */
   grey?: boolean;
   wellbeing: PhoneWellbeing;
@@ -134,7 +136,7 @@ export function Phone(props: PhoneProps) {
   const [calleeId, setCalleeId] = useState<string | null>(null);
   const [callSecs, setCallSecs] = useState(0);
   const [dir, setDir] = useState<'open' | 'close' | 'push' | 'pop'>('open');
-  const [rideDest, setRideDest] = useState<string | null>(null);
+  const [rideDest, setRideDest] = useState<string | null>(props.startRideDest ?? null);
   const [banner, setBanner] = useState<{ key: number; thread: PhoneThread } | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);

@@ -1,6 +1,7 @@
 // Builds the whole explorable city (a Palanpur-inspired town, see city/):  Gruham (home), the road, Shri Ram Vidyalaya campus (main block, auditorium,
 // playground and the Middle School block), the Data Center, and the town: police station & cyber cell, post office,
 // market, Nagar Bank, Mobile Point cyber café, bus stand & railway halt, temple and park.
+import { weekSubjects } from '../state/school';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeProps } from './props';
@@ -653,16 +654,17 @@ export function buildWorld(quality: 'low' | 'medium' | 'high', opts: { captureMo
   P.framedArt(-9, 1.8, 104.14, 0, 2.6, 1.7, paint(520, 340, (g, w, h) => {
     g.fillStyle = '#fffdf3'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#c4653a'; g.fillRect(0, 0, w, 52); write(g, [['CLASS 7 B · TIME TABLE', 34, '#fff']], w / 2, 6, w * 0.9);
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], subj = ['Maths', 'English', 'Hindi', 'Science', 'SSt', 'Computer', 'Art', 'PT'];
-    const cols: Record<string, string> = { Maths: '#ffd6a5', English: '#cde7ff', Hindi: '#ffd6e0', Science: '#d4f5d0', SSt: '#f3e3b0', Computer: '#c8f0ec', Art: '#e6d4ff', PT: '#ffe3c2' };
-    const cw = (w - 70) / 6, ch = (h - 62) / 6;
+    // the real Class 7 B week (state/school.ts), so the poster matches the timetable in the HUD
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const label: Record<string, string> = { maths: 'Maths', english: 'English', science: 'Science', gujarati: 'Gujarati', social: 'SSt', computer: 'Computer', pe: 'PE', library: 'Library', art: 'Art' };
+    const cols: Record<string, string> = { maths: '#ffd6a5', english: '#cde7ff', gujarati: '#ffd6e0', science: '#d4f5d0', social: '#f3e3b0', computer: '#c8f0ec', art: '#e6d4ff', pe: '#ffe3c2', library: '#e8dccb' };
+    const cw = (w - 70) / 7, ch = (h - 62) / 6;
     days.forEach((d, r) => {
       g.fillStyle = '#8f3f2b'; g.font = F(20); g.textAlign = 'left'; g.fillText(d, 8, 62 + r * ch + ch / 2);
-      for (let c = 0; c < 6; c++) {
-        const s = subj[(r * 3 + c * 5) % subj.length];
-        g.fillStyle = cols[s]; g.fillRect(66 + c * cw, 58 + r * ch, cw - 3, ch - 3);
-        g.fillStyle = '#333'; g.font = F(16); g.textAlign = 'center'; g.fillText(s, 66 + c * cw + cw / 2, 58 + r * ch + ch / 2);
-      }
+      weekSubjects(r + 1).forEach((s, c) => {
+        g.fillStyle = cols[s] ?? '#eee'; g.fillRect(66 + c * cw, 58 + r * ch, cw - 3, ch - 3);
+        g.fillStyle = '#333'; g.font = F(14); g.textAlign = 'center'; g.fillText(label[s] ?? s, 66 + c * cw + cw / 2, 58 + r * ch + ch / 2);
+      });
     });
   }), darkWood);
   P.framedArt(-21.88, 1.8, 116, Math.PI / 2, 2.2, 1.6, chart('Cyber Safety Rules', ['Keep passwords secret', 'Never share OTP', 'Think before you click', 'Report bullying', 'Ask before you download'], '#fbf6e6', '#2f6f8f'));

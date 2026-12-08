@@ -285,8 +285,8 @@ export const NPCS: Npc[] = [
     idle: ['Jai Hind, beta. Phone in a zipped pocket near the station, okay?', 'Lock it, block the SIM, block the IMEI. Then come to me.', 'Slowly, slowly. Tell me from the beginning.', 'Never chase a thief. That is my job.'],
   },
   {
-    id: 'parmar', name: 'Inspector Parmar (RTO)', role: 'Motor vehicles inspector (RTO), on the traffic desk at the police station',
-    zone: 'town', location: 'police',
+    id: 'parmar', name: 'Inspector Parmar (RTO)', role: 'Motor vehicles inspector at the RTO office, Civil Lines',
+    zone: 'town', location: 'rto',
     look: { skin: SKIN.b, hair: HAIR.grey, hairStyle: 'short', top: '#e8eef5', bottom: '#2d3a4a', height: 1.0 },
     personality: 'Precise, cheerful and obsessed with road safety. Can tell you the rule for anything on wheels. His daughter watches Palanpur Diaries, which he mentions often. Hates agents and touts who promise "licence without test". Explains how the vehicle registry and e-challans really work.',
     idle: ['Helmet first, then the bicycle. Always.', 'Twelve years: cycle. Sixteen: gearless scooter. Eighteen: car.', 'E-challans only on the official Parivahan site. Never from an SMS link.', 'No licence without a test. Anyone who says otherwise is selling air.'],

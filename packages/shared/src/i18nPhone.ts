@@ -216,6 +216,7 @@ export const PHONE_STRINGS = {
   rideColor_moto: { en: 'Red', hi: 'लाल', bn: 'লাল', mr: 'लाल', te: 'ఎరుపు', ta: 'சிவப்பு' },
   rideColor_cab: { en: 'White', hi: 'सफ़ेद', bn: 'সাদা', mr: 'पांढरी', te: 'తెలుపు', ta: 'வெள்ளை' },
   rideColor_black: { en: 'Black', hi: 'काली', bn: 'কালো', mr: 'काळी', te: 'నలుపు', ta: 'கருப்பு' },
+  rideM: { en: '{n} m by road', hi: 'सड़क से {n} मीटर', bn: 'রাস্তায় {n} মিটার', mr: 'रस्त्याने {n} मीटर', te: 'రోడ్డు ద్వారా {n} మీ', ta: 'சாலை வழி {n} மீ' },
   rideKm: { en: '{n} km by road', hi: 'सड़क से {n} किमी', bn: 'রাস্তায় {n} কিমি', mr: 'रस्त्याने {n} किमी', te: 'రోడ్డు ద్వారా {n} కి.మీ', ta: 'சாலை வழி {n} கி.மீ' },
   rideChoose: { en: 'Choose a ride', hi: 'सवारी चुनो', bn: 'রাইড বেছে নাও', mr: 'वाहन निवड', te: 'రైడ్ ఎంచుకో', ta: 'சவாரியைத் தேர்ந்தெடு' },
   rideSeats: { en: 'seats', hi: 'सीट', bn: 'সিট', mr: 'जागा', te: 'సీట్లు', ta: 'இருக்கைகள்' },

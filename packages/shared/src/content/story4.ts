@@ -255,7 +255,7 @@ export const S31: Chapter = {
   outro: [
     { speaker: 'manager', text: 'The silver car. Your Maa told me about the "free ride". Same plate. GJ 08 KP 0711.' },
     { speaker: 'maa', text: 'The phone snatchers, the fake cab, the ATM. And that SMS came from 98XXX XX413. I\'ve seen that number before. In Dadaji\'s pension message.' },
-    { speaker: 'manager', text: 'A plate is a name for a car. If Inspector Kavita can find who the plate belongs to... Inspector Parmar from the RTO sits at the police station\'s traffic desk. He can check any plate in the country.' },
+    { speaker: 'manager', text: 'A plate is a name for a car. If Inspector Kavita can find who the plate belongs to... Inspector Parmar at the RTO office on Civil Lines. He can check any plate in the country.' },
     { speaker: 'player', text: '(CCTV still, pinned. Next to the fake cab. Same car. Is this one crew, or one gang with many hands?)' },
   ],
   takeaways: [
@@ -268,11 +268,11 @@ export const S31: Chapter = {
 
 // ------------------------------------------------------------------ s32 (Act 3, after s31)
 export const S32: Chapter = {
-  id: 's32', number: 0, act: 3, skill: 'phishing', npc: 'parmar', location: 'police',
+  id: 's32', number: 0, act: 3, skill: 'phishing', npc: 'parmar', location: 'rto',
   title: t('Plates Don\'t Lie', 'नंबर प्लेट झूठ नहीं बोलती', 'নম্বর প্লেট মিথ্যে বলে না', 'नंबर प्लेट खोटं बोलत नाही', 'నంబర్ ప్లేట్ అబద్ధం చెప్పదు', 'எண் பலகை பொய் சொல்லாது'),
-  summary: 'At the police station\'s traffic desk, Inspector Parmar from the RTO shows the crew how vehicles, licences and e-challans really work, and how scammers fake them. Then he runs GJ 08 KP 0711 through the national registry.',
-  objective: 'Go to the police station. Inspector Parmar from the RTO can check the silver car\'s number plate.',
-  hook: { thread: 'kavita', text: 'Inspector Parmar from the RTO is at our traffic desk this week. He can check GJ 08 KP 0711 in the national vehicle registry. He knows you\'re coming; he\'s a fan of your channel. Take the Case Board photos. Go with an adult or in daylight. - K.R.' },
+  summary: 'At the RTO office on Civil Lines, Inspector Parmar shows the crew how vehicles, licences and e-challans really work, and how scammers fake them. Then he runs GJ 08 KP 0711 through the national registry.',
+  objective: 'Go to the RTO office on Civil Lines. Inspector Parmar can check the silver car\'s number plate.',
+  hook: { thread: 'kavita', text: 'Inspector Parmar at the RTO office on Civil Lines has the vehicle registry. He can check GJ 08 KP 0711 in the national vehicle registry. He knows you\'re coming; he\'s a fan of your channel. Take the Case Board photos. Go with an adult or in daylight. - K.R.' },
   intro: [
     { speaker: 'parmar', text: 'Palanpur Diaries! My daughter watches you. Come, come. Licence questions first, or the plate? ...Plate. I can see it in your faces.' },
     { speaker: 'parmar', text: 'But one minute of road safety, because I am the RTO and it\'s the law: you are twelve. Bicycle, yes, with a helmet. A gearless scooter only at sixteen. A car at eighteen. Okay?' },

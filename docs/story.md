@@ -86,7 +86,7 @@ This is the single source of truth for the story. The content files (`packages/s
   - **Nilesh** (polisher in Papa's workshop)
   - **Hemant Kaka** (caretaker, Mithi Vav)
   - **Constable Jadeja** (Junction beat constable, at the auto stand)
-  - **Inspector Parmar** (motor vehicles inspector from the RTO, at the police station's traffic desk)
+  - **Inspector Parmar** (motor vehicles inspector at the RTO office on Civil Lines)
   - **Karan** (college student at Nagar Bank who once "rented" his account)
   - **Collector Nandini Vaghela** (District Collector; gives the award at the Kite Ground)
   - **Shabana Aunty** (Zoya's mother, home baker who sells on Instagram)

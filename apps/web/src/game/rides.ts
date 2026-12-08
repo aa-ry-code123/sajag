@@ -149,7 +149,7 @@ export class Rides {
   private destPos = { x: 0, z: 0 };
   private pickup = { x: 0, z: 0 };
   private lastOdo = 0;
-  private waitFar = 0;
+  private waitT = 0;
   private pendingStand: { v: Vehicle; at: number } | null = null;
   private now = 0;
 
@@ -308,14 +308,16 @@ export class Rides {
         r.etaSec = v.arrived ? 0 : this.traffic.remaining(v) / (this.spec.avgComing * mult);
         const d = Math.hypot(v.x - player.x, v.z - player.z);
         if (v.arrived && d < 5.5) { this.board(player); break; }
-        // the player walked off: come to where they are now
-        const moved = Math.hypot(this.pickup.x - player.x, this.pickup.z - player.z);
-        this.waitFar = moved > 18 ? this.waitFar + dt : 0;
-        if (this.waitFar > 2.5) {
-          this.waitFar = 0;
+        // the player walked off: come to the road point nearest to where they are now (only if that point moved;
+        // someone waiting indoors is far from the road but their pickup point stays the same)
+        this.waitT += dt;
+        if (this.waitT > 2.5) {
+          this.waitT = 0;
           const near = this.traffic.nav!.nearestEdgePoint(player.x, player.z);
-          const c = this.traffic.routeTo(v, near.x, near.z, { x: player.x, z: player.z });
-          if (c) { this.traffic.setPath(v, c); this.pickup = { x: near.x, z: near.z }; }
+          if (near.a >= 0 && Math.hypot(near.x - this.pickup.x, near.z - this.pickup.z) > 18) {
+            const c = this.traffic.routeTo(v, near.x, near.z, { x: player.x, z: player.z });
+            if (c) { this.traffic.setPath(v, c); this.pickup = { x: near.x, z: near.z }; }
+          }
         }
         return { pose: null, minutes: 0 };
       }

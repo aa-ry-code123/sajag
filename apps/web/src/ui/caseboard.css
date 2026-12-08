@@ -37,7 +37,7 @@
 .cbx-wrap > .cbx-board { margin: auto; }
 .cbx-board { position: relative; flex: none; }
 .cbx-inner { position: absolute; left: 0; top: 0; width: 1400px; height: 920px; transform-origin: 0 0; }
-.cbx-empty { position: absolute; inset: 40% 20% auto; text-align: center; font-family: var(--hand); font-size: 28px; color: #fff3dc; text-shadow: 0 2px 3px rgba(0,0,0,.4); }
+.cbx-empty { position: fixed; left: 50%; top: 45%; transform: translateX(-50%); width: min(80vw, 520px); margin: 0; text-align: center; font-family: var(--hand); font-size: 28px; color: #fff3dc; text-shadow: 0 2px 3px rgba(0,0,0,.4); }
 
 /* ---- cards ---- */
 .cbx-card { position: absolute; width: 172px; padding: 12px 10px 10px; background: var(--paper); transform: rotate(var(--tilt));
