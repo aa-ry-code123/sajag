@@ -249,7 +249,7 @@ function Trip({ p, tip, setTip, sent, setSent }: { p: RideAppProps; tip: 'call' 
             <span className="sv-av">{initials(driver)}<i><IconStar />{driverRating(driver)}</i></span>
             <div className="sv-driver-who">
               <b>{driver}</b>
-              <span>{r.vehicleColor && !r.vehicleColor.startsWith('#') ? r.vehicleColor : t(`rideColor_${kind}` as 'rideColor_auto')} · {MODEL[kind]}</span>
+              <span>{r.vehicleColor?.startsWith('#') ? <i className="sv-swatch" style={{ background: r.vehicleColor }} aria-hidden="true" /> : <>{r.vehicleColor || t(`rideColor_${kind}` as 'rideColor_auto')} · </>}{MODEL[kind]}</span>
               <Plate text={plate} />
             </div>
             <VehicleArt kind={kind} color={r.vehicleColor?.startsWith('#') ? r.vehicleColor : undefined} className="sv-driver-art" />

@@ -324,7 +324,7 @@ export function GamePage() {
       setRide((prev) => {
         if (!r) return prev ? null : prev;
         const v: RideView = { phase: r.phase, destName: placeName(r.dest), etaSec: r.etaSec, fast: rideFastRef.current };
-        return prev && prev.phase === v.phase && Math.round(prev.etaSec) === Math.round(v.etaSec) && prev.fast === v.fast && prev.destName === v.destName ? prev : v;
+        return prev && prev.phase === v.phase && Math.round(prev.etaSec) === Math.round(v.etaSec) && (prev.etaSec <= 0.05) === (v.etaSec <= 0.05) && prev.fast === v.fast && prev.destName === v.destName ? prev : v;
       });
       // Sunday morning: pocket money from Papa.
       const pocket = Wallet.pocketMoneyDue(psRef.current.world, c, lang);

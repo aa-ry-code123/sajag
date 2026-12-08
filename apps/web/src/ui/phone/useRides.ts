@@ -121,7 +121,9 @@ export function useRides(deps: {
     const b = bookingRef.current;
     const live = d.current.engine()?.ride;
     return {
-      ...r, destName: b?.destName ?? r.destName, waiting: r.phase === 'coming' && r.etaSec <= 0.05,
+      // Once the vehicle has pulled up for this booking it counts as waiting until the player boards, even if
+      // the engine nudges it along the kerb.
+      ...r, destName: b?.destName ?? r.destName, waiting: r.phase === 'coming' && (r.etaSec <= 0.05 || !!b?.prompted),
       kind: live?.kind ?? b?.kind, plate: live?.plate ?? b?.plate, driver: live?.driver ?? b?.driver, vehicleColor: live?.vehicleColor ?? b?.vehicleColor,
       fare: b?.fare, pin: b?.pin, shared: b?.shared, plateOk: b?.plateOk ?? null,
     };
