@@ -185,7 +185,11 @@ export function GamePage() {
   }, [backend, player.id, patchWorld, lang]);
 
   // Money: new saves start with ₹150 (older saves are topped up once).
-  useEffect(() => { const w = Wallet.ensureWallet(psRef.current.world); if (w) saveWorld(w); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const w = Wallet.ensureWallet(psRef.current.world); if (w) saveWorld(w);
+    Wallet.setWalletClock(() => { const c = gameRef.current?.getClock(); return c ? c.day * 1440 + c.minutes : null; });
+    return () => Wallet.setWalletClock(null);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Old saves move to the new story once (XP and coins kept).
   useEffect(() => { if (initial.world.flags.story_v !== psRef.current.world.flags.story_v) saveWorld(psRef.current.world); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

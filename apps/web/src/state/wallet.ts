@@ -21,7 +21,10 @@ export interface LedgerEntry { at: number; amount: number; reason: string }
 
 /** 0 = Sunday ... 6 = Saturday. */
 export const weekday = (day: number) => (((day + 4) % 7) + 7) % 7;
-const clockAbs = (w: WorldState) => Number(w.flags.day ?? 1) * 1440 + Number(w.flags.minute ?? 450);
+let liveClock: (() => number | null) | null = null;
+/** The game's live clock (absolute minutes), so entries made without a time (e.g. fines) are stamped correctly. */
+export function setWalletClock(fn: (() => number | null) | null) { liveClock = fn; }
+const clockAbs = (w: WorldState) => liveClock?.() ?? Number(w.flags.day ?? 1) * 1440 + Number(w.flags.minute ?? 450);
 
 export function ledger(world: WorldState): LedgerEntry[] {
   const raw = world.flags.ledger;

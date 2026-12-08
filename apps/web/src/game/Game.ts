@@ -723,13 +723,15 @@ export class Game {
       this.player.root.position.set(p.x, p.pose === 'sit' ? p.y + 0.085 * h - 0.9 * h : p.pose === 'bike' ? p.y + 0.03 - 0.9 * h : p.y, p.z);
       if (p.pose === 'bike') this.player.pedal = 0;
       this.helmet.visible = p.pose === 'bike';
+      this.player.root.visible = !p.hidden;
       this.player.root.rotation.set(0, p.yaw, 0);
       this.moving = false;
       if (p.locked) return;
       this.helmet.visible = false;
+      this.player.root.visible = true;
       // just stepped out: keep the camera where it was (behind the auto, looking along the road) until the player moves
       this.camHold = true;
-    }
+    } else if (!this.player.root.visible) this.player.root.visible = true;   // a ride was cancelled mid-way
 
     // Input: keyboard (W/S along the facing, A/D turn) or the touch stick (direction relative to the camera).
     let fwdIn = 0, turnIn = 0;

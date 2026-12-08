@@ -24,6 +24,8 @@ interface KindSpec {
   /** Passenger seat in the vehicle's local frame: x (+ = left side), z (behind the centre), seat-top height. */
   seat: { x: number; z: number; y: number };
   pose: 'sit' | 'bike';
+  /** Closed car with a roof: the seated passenger is not drawn (the cartoon body would poke through the roof). */
+  closed?: boolean;
   /** Top speed with the player aboard, and average speeds used for ETAs (m/s at 1x). */
   vmax: number; avgComing: number; avgRide: number;
   /** Typical wait before a called vehicle sets off (seconds), added to pickup ETAs. */
@@ -36,8 +38,8 @@ const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const KINDS: Record<RideKind, KindSpec> = {
   auto: { vtype: 'auto', seat: { x: 0, z: -0.6, y: 0.72 }, pose: 'sit', vmax: 14, avgComing: 9, avgRide: 10, dispatch: 6, label: 'Get in the auto', colors: () => ['#000000', '#f4c20d', pick(['#1d1d1f', '#2e8b3d']), '#000000'] },
   moto: { vtype: 'scooter', seat: { x: 0, z: -0.62, y: 0.8 }, pose: 'bike', vmax: 16, avgComing: 11.5, avgRide: 12.5, dispatch: 4, label: 'Hop on the bike taxi', colors: () => [pick(['#c68c63', '#8d5a3b', '#e2b48c']), pick(['#f2f2f0', '#c0392b', '#2e86c1', '#1d1d1f']), '#f4c20d', '#f4c20d'] },
-  cab: { vtype: 'taxi', seat: { x: 0.42, z: -0.55, y: 0.5 }, pose: 'sit', vmax: 15, avgComing: 9.5, avgRide: 11, dispatch: 9, label: 'Get in the cab', colors: () => ['#000000', '#f2f2f0', '#f4c20d', '#000000'] },
-  black: { vtype: 'sedan', seat: { x: 0.42, z: -0.6, y: 0.5 }, pose: 'sit', vmax: 17, avgComing: 10.5, avgRide: 12.5, dispatch: 12, label: 'Get in the car', colors: () => ['#000000', '#101114', '#16181c', '#000000'] },
+  cab: { vtype: 'taxi', seat: { x: 0.42, z: -0.55, y: 0.5 }, pose: 'sit', closed: true, vmax: 15, avgComing: 9.5, avgRide: 11, dispatch: 9, label: 'Get in the cab', colors: () => ['#000000', '#f2f2f0', '#f4c20d', '#000000'] },
+  black: { vtype: 'sedan', seat: { x: 0.42, z: -0.6, y: 0.5 }, pose: 'sit', closed: true, vmax: 17, avgComing: 10.5, avgRide: 12.5, dispatch: 12, label: 'Get in the car', colors: () => ['#000000', '#101114', '#16181c', '#000000'] },
 };
 /** Where the number board sits on each vehicle type (local frame): rear plate, front plate. */
 const PLATE_AT: Record<RideKind, { back: [number, number, number]; front: [number, number, number] | null; w: number }> = {
@@ -64,6 +66,8 @@ export interface RidePose {
   locked: boolean;
   /** Where to put the player root, its yaw, pose and walking speed (for the walk animation). 'bike' = pillion. */
   x: number; y: number; z: number; yaw: number; pose: 'stand' | 'sit' | 'bike'; speed: number;
+  /** Seated inside a closed car: hide the player's body. */
+  hidden?: boolean;
 }
 
 /** The number board shown on the ride vehicle (front and back, one draw call) and a plate tag above it while it comes. */
@@ -329,7 +333,7 @@ export class Rides {
         }
         if (t < 1.2) {
           const k = THREE.MathUtils.smoothstep((t - 0.7) / 0.5, 0, 1);
-          return { pose: { locked: true, x: this.door.x + (seat.x - this.door.x) * k, y: k > 0.4 ? this.spec.seat.y : 0, z: this.door.z + (seat.z - this.door.z) * k, yaw: v.yaw, pose: k > 0.4 ? this.spec.pose : 'stand', speed: 0 }, minutes: 0 };
+          return { pose: { locked: true, x: this.door.x + (seat.x - this.door.x) * k, y: k > 0.4 ? this.spec.seat.y : 0, z: this.door.z + (seat.z - this.door.z) * k, yaw: v.yaw, pose: k > 0.4 ? this.spec.pose : 'stand', speed: 0, hidden: !!this.spec.closed && k > 0.85 }, minutes: 0 };
         }
         // off we go
         const target = this.traffic.nav!.nearestEdgePoint(this.destPos.x, this.destPos.z);
@@ -339,7 +343,7 @@ export class Rides {
         this.lastOdo = v.odo;
         r.phase = 'riding';
         r.etaSec = this.traffic.remaining(v) / (this.spec.avgRide * mult);
-        return { pose: { locked: true, x: seat.x, y: this.spec.seat.y, z: seat.z, yaw: v.yaw, pose: this.spec.pose, speed: 0 }, minutes: 0 };
+        return { pose: { locked: true, x: seat.x, y: this.spec.seat.y, z: seat.z, yaw: v.yaw, pose: this.spec.pose, speed: 0, hidden: !!this.spec.closed }, minutes: 0 };
       }
       case 'riding': {
         minutes = (v.odo - this.lastOdo) / 100;
@@ -353,7 +357,7 @@ export class Rides {
           const f = freeSpot(v.x + lx * (v.hw + 1.6), v.z + lz * (v.hw + 1.6));
           this.out.set(f.x, 0, f.z);
         }
-        return { pose: { locked: true, x: seat.x, y: this.spec.seat.y, z: seat.z, yaw: v.yaw, pose: this.spec.pose, speed: 0 }, minutes };
+        return { pose: { locked: true, x: seat.x, y: this.spec.seat.y, z: seat.z, yaw: v.yaw, pose: this.spec.pose, speed: 0, hidden: !!this.spec.closed }, minutes };
       }
       case 'arrived': {
         this.t += dt;
@@ -361,7 +365,7 @@ export class Rides {
         const t = this.t;
         if (t < 0.5) {
           const k = THREE.MathUtils.smoothstep(t / 0.5, 0, 1);
-          return { pose: { locked: true, x: seat.x + (this.door.x - seat.x) * k, y: k < 0.5 ? this.spec.seat.y : 0, z: seat.z + (this.door.z - seat.z) * k, yaw: v.yaw, pose: k < 0.5 ? this.spec.pose : 'stand', speed: 0 }, minutes: 0 };
+          return { pose: { locked: true, x: seat.x + (this.door.x - seat.x) * k, y: k < 0.5 ? this.spec.seat.y : 0, z: seat.z + (this.door.z - seat.z) * k, yaw: v.yaw, pose: k < 0.5 ? this.spec.pose : 'stand', speed: 0, hidden: !!this.spec.closed && k < 0.15 }, minutes: 0 };
         }
         const face = Math.atan2(this.destPos.x - this.out.x, this.destPos.z - this.out.z);
         if (t < 1.0) {
