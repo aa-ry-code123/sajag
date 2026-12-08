@@ -19,12 +19,22 @@ import { DialogueBox, type Choice } from '../ui/Dialogue';
 import { ChallengeRunner, type RunResult } from '../ui/ChallengeRunner';
 import { Computer } from '../ui/Computer';
 import { DataCenterDashboard, DataCenterLock } from '../ui/DataCenter';
-import { AskTeacher, CaseBoard, Joystick, Minimap, PauseMenu } from '../ui/Menus';
+import { AskTeacher, Joystick, Minimap, PauseMenu } from '../ui/Menus';
+import { CaseBoard, CaseBoardTeaser } from '../ui/CaseBoard';
+import { AwardScreen } from '../ui/Award';
+import { SafeCityPanel } from '../ui/SafeCity';
+import * as Case from '../state/caseboard';
+import { AWARD_BEAT, safeCity, warningsHandled } from '../state/safecity';
 import { Journal } from '../ui/Journal';
+import { useSchoolDay } from '../ui/school/SchoolLayer';
 import { FoodSheet, Hint, Loading, MeterChip, Nudge, Recorder, ResultMoment, RideBanner, StandSheet, type RideView } from '../ui/Hud';
 import { Phone, type PhoneApp, type PhoneContact, type PhonePlace } from '../ui/Phone';
 import type { Reel } from '../ui/reelzFeed';
 import type { EngineCtx } from '../ui/engines/common';
+import { trp } from '@sajag/shared/src/i18nPhone';
+import * as Wallet from '../state/wallet';
+import { useRides, type RideEngine } from '../ui/phone/useRides';
+import { JobRunner } from '../ui/jobs/JobRunner';
 
 type UI =
   | { kind: 'play' }
@@ -36,12 +46,16 @@ type UI =
   | { kind: 'dc_dash' }
   | { kind: 'pause' }
   | { kind: 'log' }
+  | { kind: 'caseboard' }
+  | { kind: 'award' }
   | { kind: 'phone'; app?: PhoneApp; thread?: string }
   | { kind: 'sleep' }
   | { kind: 'ask'; npc: string }
   | { kind: 'food'; vendor?: string }
   | { kind: 'stand' }
-  | { kind: 'record'; id: string; place: string };
+  | { kind: 'record'; id: string; place: string }
+  | { kind: 'school' }
+  | { kind: 'job'; id: Wallet.JobId };
 
 /** Engine API that lands with the vehicles / rides work (Game.ts); everything is optional until it exists. */
 type RidePhase = RideView['phase'];
@@ -110,7 +124,7 @@ export function GamePage() {
   const [toast, setToast] = useState<{ key: number; text: string } | null>(null);
   const [nudge, setNudge] = useState<{ key: number; npc: string; text: string } | null>(null);
   const [ps, setPs] = useState<PlayerState>(() => {
-    const m = migrateWorld(initial.world);
+    const m = migrateWorld(initial.world, initial.progress);
     return m ? { ...initial, world: m } : initial;
   });
   const [dcToken, setDcToken] = useState<string | null>(null);
@@ -164,12 +178,14 @@ export function GamePage() {
     if (!events.length) return { xp: 0, coins: 0 };
     let xp = 0, coins = 0;
     for (const e of events) { const r = rewardFor(e); xp += r.xp; coins += r.coins; }
-    patchWorld((w) => ({ ...w, xp: w.xp + xp, coins: w.coins + coins }));
+    patchWorld((w) => Wallet.earn({ ...w, xp: w.xp + xp }, coins, 'reward'));
     setPs((p) => ({ ...p, recentEvents: [...events, ...p.recentEvents].slice(0, 50) }));
     backend.postEvents(player.id, events).catch(() => say(tr('syncFail', lang)));
     return { xp, coins };
   }, [backend, player.id, patchWorld, lang]);
 
+  // Money: new saves start with ₹150 (older saves are topped up once).
+  useEffect(() => { const w = Wallet.ensureWallet(psRef.current.world); if (w) saveWorld(w); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Old saves move to the new story once (XP and coins kept).
   useEffect(() => { if (initial.world.flags.story_v !== psRef.current.world.flags.story_v) saveWorld(psRef.current.world); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -183,8 +199,11 @@ export function GamePage() {
     x.onStandInteract = () => { if (uiRef.current.kind === 'play') setUi({ kind: 'stand' }); };
     x.onRideEvent = (e) => {
       const name = placeName(e.dest);
-      if (e.type === 'arrived') { say(fmt(tr('arrivedAt', lang), { place: name })); setWaypoint(null); setRideFastState(false); sfx.good(); }
-      if (e.type === 'cancelled') { say(tr('rideCancelled', lang)); setRideFastState(false); }
+      if (e.type === 'arrived') {
+        say(fmt(tr('arrivedAt', lang), { place: name })); setWaypoint(null); setRideFastState(false); sfx.good();
+        if (ridesRef.current.arrived() && uiRef.current.kind === 'play') setUi({ kind: 'phone', app: 'ride' }); // receipt + rating
+      }
+      if (e.type === 'cancelled') { say(tr('rideCancelled', lang)); setRideFastState(false); ridesRef.current.cancelled(); }
       if (e.type === 'boarding') sfx.open();
     };
     gameRef.current = g; setGame(g);
@@ -203,9 +222,24 @@ export function GamePage() {
   useEffect(() => { if (reveal === 'fading') { const t = setTimeout(() => setReveal('done'), 700); return () => clearTimeout(t); } }, [reveal]);
 
   const placeName = (id: string) => gameRef.current?.locations[id]?.name ?? id.replace(/_/g, ' ');
+  // Savaari rides: quotes, booking, plate check, pay on arrival (ui/phone/useRides.ts).
+  const rides = useRides({
+    lang, engine: () => gameRef.current as unknown as RideEngine | null, world: () => psRef.current.world,
+    patchWorld: (fn) => patchWorld(fn), nowAbs: () => absMinutes(gameRef.current?.getClock() ?? { day: 1, minutes: 450 }),
+    placeName, say: (text) => say(text), noRoute: () => say(tr('rideNone', lang)),
+  });
+  const ridesRef = useRef(rides); ridesRef.current = rides;
 
   // story -> world
-  const objective = currentObjective(ps.progress, ps.world);
+  // School life (stream C): timetable chip, attendance, classes, bag, exams, licence. A story beat's objective wins.
+  const school = useSchoolDay({
+    game, world: ps.world, getWorld: () => psRef.current.world, uiKind: ui.kind, lang, playerName: player.name, storyKind: null,
+    patchWorld, bump: (dm) => bumpMeters(dm), meters: () => metersRef.current, say: (t) => say(t),
+    nudge: (npc, text) => setNudge({ key: Date.now(), npc, text }), show: (on) => setUi(on ? { kind: 'school' } : { kind: 'play' }),
+    walkTo: (l) => walkTo(l), placeName, sfx,
+  });
+  const storyObjective = currentObjective(ps.progress, ps.world);
+  const objective = storyObjective?.kind === 'beat' ? storyObjective : (school.objective ?? storyObjective);
   const target = waypoint ?? objective?.location ?? null;
   const objectivePos = useMemo(() => {
     if (!target || !game) return null;
@@ -288,6 +322,11 @@ export function GamePage() {
         const v: RideView = { phase: r.phase, destName: placeName(r.dest), etaSec: r.etaSec, fast: rideFastRef.current };
         return prev && prev.phase === v.phase && Math.round(prev.etaSec) === Math.round(v.etaSec) && prev.fast === v.fast && prev.destName === v.destName ? prev : v;
       });
+      // Sunday morning: pocket money from Papa.
+      const pocket = Wallet.pocketMoneyDue(psRef.current.world, c, lang);
+      if (pocket) { saveWorld(pocket); sfx.good(); say(trp('pocketToast', lang)); }
+      // The ride pulled up: the app asks the player to check the number plate.
+      if (ridesRef.current.needsPlateCheck(r ? { phase: r.phase, etaSec: r.etaSec } : null) && uiRef.current.kind === 'play') setUi({ kind: 'phone', app: 'ride' });
       const flags = psRef.current.world.flags;
       // Meters follow the clock.
       const dt = now - lastTick.current; lastTick.current = now;
@@ -372,6 +411,12 @@ export function GamePage() {
     const ch = sc?.choices?.find((c) => c.id === actionId);
     if (!sc || !ch || psRef.current.world.flags['pa:' + messageId]) return;
     setFlags({ ['pa:' + messageId]: actionId });
+    // Black Kite warnings: a wrong move can cost money and bring a follow-up message (content: PhoneChoice).
+    if (ch.pay) patchWorld((w) => Wallet.deduct(w, ch.pay!, 'scam'));
+    if (ch.then && psRef.current.world.flags['pm:' + ch.then] === undefined) {
+      const at = absMinutes(gameRef.current?.getClock() ?? clock) + 1;
+      setTimeout(() => { setFlags({ ['pm:' + ch.then]: at }); sfx.open(); }, 1400);
+    }
     if (ch.good) sfx.good(); else sfx.bad();
     bumpMeters({ mo: ch.good ? 3 : -4 });
     if (sc.skill) postEvents([{
@@ -397,7 +442,6 @@ export function GamePage() {
     lastTick.current = absMinutes(c);
     const sk = WB.screenKey(c.day), rk = WB.reelzKey(c.day);
     setFlags({ [sk]: Number(f[sk] ?? 0) + 5, [rk]: Number(f[rk] ?? 0) + 5 }, false);
-    patchWorld((w) => ({ ...w, coins: w.coins + 1 }), false);
     if ((c.minutes >= 22 * 60 + 30 || c.minutes < 5 * 60) && !f['ng_didi:' + c.day]) {
       setFlags({ ['ng_didi:' + c.day]: true }, false);
       setNudge({ key: Date.now(), npc: 'didi', text: tr('nudgeDidi', lang) });
@@ -412,15 +456,15 @@ export function GamePage() {
     sfx.click();
     setFlags(patch);
   }
-  function requestRide(loc: string) {
-    const x = ext(gameRef.current);
-    if (!x?.requestRide || !x.requestRide(loc)) { say(tr('rideNone', lang)); return false; }
+  /** Books a ride (pays on arrival). From the ride app the phone stays open to show the driver card. */
+  function requestRide(loc: string, kind: Wallet.RideKind = 'auto', share = false, keepOpen = false) {
+    if (!rides.book(loc, kind, share)) return false;
     setWaypoint(null);
-    setUi({ kind: 'play' });
+    if (!keepOpen) setUi({ kind: 'play' });
     return true;
   }
   const setRideFast = (on: boolean) => { setRideFastState(on); ext(gameRef.current)?.setRideFast?.(on); };
-  const cancelRide = () => { ext(gameRef.current)?.cancelRide?.(); setRideFastState(false); };
+  const cancelRide = () => { ext(gameRef.current)?.cancelRide?.(); setRideFastState(false); rides.cancelled(); };
   function walkTo(loc: string) {
     setWaypoint(loc);
     say(fmt(tr('waypointSet', lang), { place: placeName(loc) }));
@@ -448,12 +492,23 @@ export function GamePage() {
   }
   function buyFood(id: WB.FoodId) {
     const f = WB.FOOD[id];
-    if (psRef.current.world.coins < f.price) { say(tr('notEnoughCoins', lang)); return; }
-    patchWorld((w) => ({ ...w, coins: w.coins - f.price }));
+    if (!Wallet.canAfford(psRef.current.world, f.price)) { say(trp('foodBroke', lang)); return; }
+    patchWorld((w) => Wallet.spend(w, f.price, 'food:' + id, absMinutes(clock)));
     bumpMeters({ en: f.en, mo: f.mo });
     sfx.good();
     say(fmt(tr('ate', lang), { food: tr(`food_${id}` as StrKey, lang) }));
     setUi({ kind: 'play' });
+  }
+
+  /** A job was done well: pay, move the clock on by the job's length, a little tired but proud. */
+  function payJob(id: Wallet.JobId) {
+    const g = gameRef.current; if (!g) return;
+    const c = g.getClock();
+    patchWorld((w) => Wallet.payJob(w, id, c.day, absMinutes(c)));
+    g.advanceClock(Wallet.JOBS[id].minutes);
+    const n = g.getClock();
+    lastTick.current = absMinutes(n); setClockState(n);
+    bumpMeters({ en: -6, mo: 5 });
   }
 
   // keyboard shortcuts for menus
@@ -461,7 +516,7 @@ export function GamePage() {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest?.('input,textarea,select')) return;
       const kind = uiRef.current.kind;
-      if (e.key === 'Escape') setUi((u) => (u.kind === 'play' ? { kind: 'pause' } : ['activity', 'dialogue', 'result', 'record', 'sleep'].includes(u.kind) ? u : { kind: 'play' }));
+      if (e.key === 'Escape') setUi((u) => (u.kind === 'play' ? { kind: 'pause' } : ['activity', 'dialogue', 'result', 'record', 'sleep', 'caseboard', 'award'].includes(u.kind) ? u : { kind: 'play' }));
       if ((e.key.toLowerCase() === 'm' || e.key.toLowerCase() === 'j') && kind === 'play') setUi({ kind: 'log' });
       if (e.key.toLowerCase() === 'p' && kind === 'play') { setUi({ kind: 'phone' }); if (hintRef.current === 'phone') setHint(null); setFlags({ h_phone: true }, false); }
     };
@@ -537,14 +592,17 @@ export function GamePage() {
       }
       const offer = npcOffer(id, progress, world);
       if (offer) { beginActivity(offer); return; }
+      if (school.interact(t)) return;
       idleTalk(id);
       return;
     }
     // objects
     const oid = t.id;
+    if (school.interact(t)) return;
     if (oid.startsWith('postcard_')) { filmPostcard(oid.slice('postcard_'.length)); return; }
     if (oid.startsWith('food_') || oid === 'chai_stall' || oid === 'food_stall') { sfx.open(); setUi({ kind: 'food' }); return; }
     if (oid === 'bike' || oid.startsWith('stand_')) return; // the engine handles mounting and the stand sheet
+    if (oid.startsWith('job_') && Wallet.isJobId(oid.slice(4))) { sfx.open(); setUi({ kind: 'job', id: oid.slice(4) as Wallet.JobId }); return; }
     sfx.open();
     const sayObj = (label: string, ...text: string[]) => openDialogue(text.map((x) => ({ speaker: objectLabel(oid, label, lang), text: x })), undefined, () => setUi({ kind: 'play' }));
     switch (oid) {
@@ -604,7 +662,8 @@ export function GamePage() {
     const rest = passed ? [...(reactsFirst ? outro.slice(1) : outro), ...(firstClear && a.kind === 'chapter' ? inPersonAfter(a.item.id) : [])] : [];
     const after = () => {
       setUi({ kind: 'play' });
-      if (firstClear && a.item.id === CASE_FINALE) accuse();
+      if (firstClear && a.item.id === CASE_FINALE) openCaseBoard();
+      else if (firstClear && a.item.id === AWARD_BEAT) setUi({ kind: 'award' });
       else if (firstClear && !psRef.current.world.flags.h_phone) setHint('phone');
     };
     setUi({
@@ -621,10 +680,31 @@ export function GamePage() {
       SUSPECTS.map((sus) => ({
         label: sus.name,
         action: () => sus.culprit
-          ? openDialogue(REVEAL, undefined, () => { setFlag('case_solved', true); setUi({ kind: 'play' }); say(tr('fullPrahari', lang)); }, host)
+          ? openDialogue(REVEAL, undefined, () => { setFlags({ case_solved: true, 'gate:s22': true, ...Case.solveGateFlags('s22', absMinutes(clock)) }); setUi({ kind: 'play' }); }, host)
           : openDialogue([{ speaker: host, text: sus.hint }], undefined, accuse, host),
       })), undefined, host);
   }
+
+  // ---------- the Case Board (state/caseboard.ts) ----------
+  function openCaseBoard() { sfx.open(); setUi({ kind: 'caseboard' }); }
+  /** Closing the board plays a gate's reveal once its last string is tied. */
+  function closeCaseBoard() {
+    const r = Case.pendingReveal(psRef.current.world.flags, psRef.current.progress);
+    if (!r) { setUi({ kind: 'play' }); return; }
+    setFlags({ ['gate:' + r.gate.beat]: true, ...(r.gate.beat === 's22' ? { case_solved: true } : {}) });
+    openDialogue(r.lines, undefined, () => setUi({ kind: 'play' }));
+  }
+  function caseLinked(r: Extract<Case.LinkTry, { kind: 'new' }>) {
+    setFlags({ ['cb:' + r.link.id]: absMinutes(gameRef.current?.getClock() ?? clock) });
+    reward(10, 0);
+    bumpMeters({ mo: 2 });
+    if (r.gateOpened || r.members.length) sfx.good(); else sfx.click();
+  }
+  const caseGate = () => { const p = pendingBeat(psRef.current.progress, psRef.current.world.flags); return p ? Case.activeGate(p.id, psRef.current.world.flags) : null; };
+  const townLocs = () => {
+    const g = gameRef.current; if (!g) return undefined;
+    return Object.fromEntries(Object.values(g.locations).filter((l) => l.zone === 'town').map((l) => [l.id, { x: l.x, z: l.z, zone: l.zone }]));
+  };
 
   function lockDc(teleportOut = true) {
     setDcToken(null);
@@ -679,6 +759,15 @@ export function GamePage() {
     return c;
   }
   const unread = useMemo(() => unreadCount(ps.world.flags), [ps.world.flags]);
+  /** The phone's Gullak: balance, next pocket money, ledger, and the licence card once earned (flag lic_cycle). */
+  function walletView() {
+    const w = ps.world, pd = Wallet.nextPocketDay(w, clock.day);
+    const lic = w.flags.lic_cycle;
+    return {
+      balance: Wallet.balance(w), pocketDay: pd, pocketInDays: pd - clock.day, ledger: Wallet.ledger(w),
+      licence: lic ? { name: player.name, number: `GJ08 BL ${String(1000 + (player.id.split('').reduce((n, ch) => n + ch.charCodeAt(0), 0) % 9000)).padStart(4, '0')}`, issuedDay: typeof lic === 'number' ? lic : undefined } : null,
+    };
+  }
 
   const quit = () => { store.set({ route: 'profiles', player: null, playerState: null }); };
   const changeLang = async (l: Lang) => {
@@ -702,7 +791,9 @@ export function GamePage() {
       start: (id: string) => { const a = findActivity(id); if (a) startActivity(a); },
       talk: (id: string) => { const a = findActivity(id); if (a) beginActivity(a); else idleTalk(id); },
       interact: (id: string, kind: 'npc' | 'object' = 'object') => interact({ id, kind, label: id }),
-      ride: (dest: string) => requestRide(dest),
+      ride: (dest: string, kind: Wallet.RideKind = 'auto') => requestRide(dest, kind),
+      job: (id: Wallet.JobId) => setUi({ kind: 'job', id }),
+      money: (n: number) => saveWorld({ ...psRef.current.world, coins: n }),
       walk: (loc: string) => walkTo(loc),
       postcard: (id: string) => filmPostcard(id),
       stats: () => ({
@@ -714,9 +805,14 @@ export function GamePage() {
       hooks: () => runHooks(absMinutes(gameRef.current!.getClock()) + 999),
       say,
       accuse: () => accuse(),
+      caseboard: () => openCaseBoard(),
+      link: (a: string, b: string) => { const r = Case.tryLink(a, b, psRef.current.world.flags); if (r.kind === 'new') caseLinked(r); return r; },
+      award: () => setUi({ kind: 'award' }),
+      safecity: () => safeCity(psRef.current.progress, psRef.current.world.flags),
       complete: (ids: string[]) => setProgress((p) => [...p.filter((x) => !ids.includes(x.chapterId)), ...ids.map((chapterId) => ({ chapterId, status: 'completed' as const, bestScore: 90, stars: 3 as const, attempts: 1, updatedAt: Date.now() }))]),
       flags: (f: Record<string, boolean | number | string>) => saveWorld({ ...psRef.current.world, flags: { ...psRef.current.world.flags, ...f } }),
       inject: (beats: Chapter[], sides: HomeMission[]) => { injectContent(beats, sides); setContentTick((n) => n + 1); setPs((p) => ({ ...p })); },
+      ...school.dev,
     };
   }
 
@@ -733,6 +829,7 @@ export function GamePage() {
     if (f.id === 'bike') return `🚲 ${f.label || tr('rideBike', lang)}`;
     if (f.id.startsWith('stand')) return `🛺 ${f.label || tr('bookAuto', lang)}`;
     if (f.id.startsWith('food_')) return `☕ ${f.label}`;
+    if (f.id.startsWith('job_') && Wallet.isJobId(f.id.slice(4))) return `💼 ${fmt(trp('jobPrompt', lang), { title: trp(`job_${f.id.slice(4)}_title` as 'job_kirana_title', lang) })}`;
     return objectLabel(f.id, f.label, lang);
   };
   const bedtimeGrey = !!ps.world.flags.dw_bed && (clock.minutes >= 22 * 60 || clock.minutes < 6 * 60);
@@ -757,12 +854,13 @@ export function GamePage() {
                 </span>
               </button>
               <MeterChip m={meters} lang={lang} />
+              {school.chip}
             </div>
             <div style={{ flex: 1 }} />
             <div className={'clock-chip' + (clock.minutes >= 19 * 60 || clock.minutes < 6 * 60 ? ' night' : '')} role="timer" aria-label={`${fmt(tr('dayN', lang), { n: clock.day })}, ${clockText(clock.minutes)}`}>
               <SkyDial minutes={clock.minutes} />
               <span className="when"><b>{clockText(clock.minutes)}</b><small>{dateText(clock.day, lang)}</small></span>
-              <span className="purse"><span title={tr('xp', lang)}>★{ps.world.xp}</span><span title={tr('coins', lang)}>🪙{ps.world.coins}</span></span>
+              <span className="purse"><span title={tr('xp', lang)}>★{ps.world.xp}</span><span title={trp('rupees', lang)}>₹{ps.world.coins}</span></span>
             </div>
             <button className={'icon-btn phone-btn' + (unread ? ' ringing' : '')} aria-label={`${tr('phoneBtn', lang)}${unread ? ` (${unread})` : ''}`} onClick={() => openPhone()}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></svg>
@@ -807,7 +905,7 @@ export function GamePage() {
       {ui.kind === 'result' && <ResultMoment npc={ui.npc} stars={ui.stars} xp={ui.xp} coins={ui.coins} line={ui.line} passed={ui.passed} lang={lang} touch={isTouch} onDone={ui.onDone} />}
       {ui.kind === 'record' && <Recorder place={ui.place} lang={lang} onDone={() => postcardDone(ui.id, ui.place)} />}
       {ui.kind === 'computer' && (
-        <Computer lang={lang} onClose={() => setUi({ kind: 'play' })} onEvents={postEvents} progress={ps.progress} infected={!!ps.world.flags.pc_infected && ui.owner === 'home'} ctx={ctx} playerId={player.id} owner={tr(ui.owner === 'home' ? 'computerHome' : ui.owner === 'cafe' ? 'computerCafe' : 'computerLab', lang)} />
+        <Computer lang={lang} onClose={() => setUi({ kind: 'play' })} onEvents={postEvents} progress={ps.progress} infected={!!ps.world.flags.pc_infected && ui.owner === 'home'} ctx={ctx} playerId={player.id} owner={tr(ui.owner === 'home' ? 'computerHome' : ui.owner === 'cafe' ? 'computerCafe' : 'computerLab', lang)} clock={clock} />
       )}
       {ui.kind === 'dc_lock' && (
         <DataCenterLock backend={backend} lang={lang} vaultConfigured={account.vaultConfigured} biometric={backend.mode === 'server' && account.biometricConfigured && backend.biometricAvailable()}
@@ -820,14 +918,21 @@ export function GamePage() {
       )}
       {ui.kind === 'phone' && (
         <Phone lang={lang} playerName={player.name} clock={clock} threads={buildThreads(ps.world.flags)} places={phonePlaces()} contacts={phoneContacts()}
-          caseBoard={<CaseBoard lang={lang} progress={ps.progress} solved={!!ps.world.flags.case_solved} />}
+          caseBoard={<CaseBoardTeaser lang={lang} progress={ps.progress} flags={ps.world.flags} onOpen={openCaseBoard} />}
+          onOpenCaseBoard={openCaseBoard}
+          mapExtra={<SafeCityPanel lang={lang} progress={ps.progress} flags={ps.world.flags} locations={townLocs()} onWalk={walkTo} compact />}
           startApp={ui.app} startThread={ui.thread} grey={bedtimeGrey}
           wellbeing={{
             screenMin: Number(ps.world.flags[WB.screenKey(today)] ?? 0), reelzMin: Number(ps.world.flags[WB.reelzKey(today)] ?? 0),
             focus: !!ps.world.flags.dw_focus, bedtime: !!ps.world.flags.dw_bed, summary: !!ps.world.flags.dw_sum, timer: Number(ps.world.flags.dw_timer ?? 0),
             held: Number(ps.world.flags['held:' + today] ?? 0),
           }}
-          ride={ride} channel={channel()} reelzBlock={reelzBlock()}
+          ride={rides.view(ride)} channel={channel()} reelzBlock={reelzBlock()}
+          wallet={walletView()}
+          rideApp={{
+            night: clock.minutes >= 21 * 60 || clock.minutes < 5 * 60, quote: rides.quote, recent: rides.recent(), receipt: rides.receipt,
+            onBook: (id, kind, share) => requestRide(id, kind, share, true), onShare: rides.share, onPlate: rides.plate, onRate: rides.rate, onReceiptDone: rides.clearReceipt,
+          }}
           onOpenThread={(id) => { const t = buildThreads(psRef.current.world.flags).find((x) => x.id === id); if (t?.unread) setFlag('pr:' + id, t.messages.length); }}
           onAct={phoneAct}
           onWalk={walkTo}
@@ -838,12 +943,27 @@ export function GamePage() {
           onWellbeing={setWellbeing}
           onClose={() => setUi({ kind: 'play' })} />
       )}
+      {ui.kind === 'job' && (
+        <JobRunner id={ui.id} lang={lang} minutes={clock.minutes} doneToday={Wallet.jobDoneToday(ps.world, ui.id, clock.day)}
+          onPaid={() => payJob(ui.id)} onClose={() => setUi({ kind: 'play' })} />
+      )}
+      {school.overlay}
       {ui.kind === 'sleep' && <div className="sleep-veil" role="status"><p>{tr('nightAt', lang)}</p></div>}
       {ui.kind === 'pause' && <PauseMenu lang={lang} onResume={() => setUi({ kind: 'play' })} onQuit={quit} onLang={changeLang} />}
       {ui.kind === 'log' && (
         <Journal lang={lang} progress={ps.progress} world={ps.world} placeName={placeName}
+          school={{ day: clock.day, minute: clock.minutes, playerName: player.name, onTimetable: () => school.openTimetable() }}
           onWalk={walkTo} onRide={(l) => { requestRide(l); }} canRide={(l) => !!phonePlaces().find((p) => p.id === l)?.auto} onReplay={(a) => startActivity(a)}
-          onCase={() => openPhone('case')} onClose={() => setUi({ kind: 'play' })} />
+          onCase={openCaseBoard} onClose={() => setUi({ kind: 'play' })} />
+      )}
+      {ui.kind === 'caseboard' && (
+        <CaseBoard lang={lang} progress={ps.progress} flags={ps.world.flags} gate={caseGate()} locations={townLocs()}
+          onLink={caseLinked} onWrong={() => { sfx.bad(); setFlags({ cbw: Number(psRef.current.world.flags.cbw ?? 0) + 1 }, false); }}
+          onSeen={(n) => setFlags({ cbseen: n }, false)} onWalk={walkTo} onClose={closeCaseBoard} />
+      )}
+      {ui.kind === 'award' && (
+        <AwardScreen lang={lang} name={player.name} strings={Case.foundLinks(ps.world.flags).length} hotspots={safeCity(ps.progress, ps.world.flags).cleared}
+          warnings={warningsHandled(ps.world.flags)} onDone={() => { setUi({ kind: 'play' }); say(tr('fullPrahari', lang)); }} />
       )}
       {ui.kind === 'ask' && <AskTeacher npcId={ui.npc} backend={backend} playerId={player.id} lang={lang} ageBand={player.ageBand} onClose={() => setUi({ kind: 'play' })} />}
       {ui.kind === 'food' && <FoodSheet vendor={ui.vendor?.replace(/ \(.*\)/, '')} coins={ps.world.coins} lang={lang} onBuy={buyFood} onClose={() => setUi({ kind: 'play' })} />}

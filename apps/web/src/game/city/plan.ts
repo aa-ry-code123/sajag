@@ -48,6 +48,7 @@ export const STANDS: Omit<Stand, 'node'>[] = [
   { id: 'stand_vav', name: 'Mithi Vav', x: -132.6, z: -116, yaw: Math.PI },
   { id: 'stand_society', name: 'Gandhi Nagar Society', x: -18, z: -72.6, yaw: Math.PI / 2 },
   { id: 'stand_newspaper', name: 'Banas Samachar', x: 140, z: -67.4, yaw: -Math.PI / 2 },
+  { id: 'stand_rto', name: 'RTO Palanpur', x: 78, z: 84.6, yaw: -Math.PI / 2 },
 ];
 
 /** Builds the road graph: nodes at every junction, bend, end, stand and at most every `step` metres. */

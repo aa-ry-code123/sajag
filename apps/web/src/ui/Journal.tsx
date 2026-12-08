@@ -5,14 +5,18 @@ import { useEffect, useState } from 'react';
 import { tr, type ChapterProgress, type Lang, type WorldState } from '@sajag/shared';
 import { BEATS, SIDES } from '../state/content';
 import { currentObjective, findActivity, npcName, openHomeMissions, type Activity } from '../state/story';
+import { ReportCardView } from './school/ReportCard';
+import { trS } from '@sajag/shared';
 
-type Tab = 'now' | 'diary' | 'learnt';
+type Tab = 'now' | 'diary' | 'learnt' | 'school';
 
-export function Journal({ lang, progress, world, placeName, onWalk, onRide, canRide, onReplay, onCase, onClose }: {
+export function Journal({ lang, progress, world, placeName, onWalk, onRide, canRide, onReplay, onCase, onClose, school }: {
   lang: Lang; progress: ChapterProgress[]; world: WorldState;
   placeName: (locId: string) => string;
   onWalk: (locId: string) => void; onRide: (locId: string) => void; canRide?: (locId: string) => boolean;
   onReplay: (a: Activity) => void; onCase: () => void; onClose: () => void;
+  /** School life: the report card tab (stream C). */
+  school?: { day: number; minute: number; playerName: string; onTimetable: () => void };
 }) {
   const [tab, setTab] = useState<Tab>('now');
   const pr = (id: string) => progress.find((p) => p.chapterId === id && p.status === 'completed');
@@ -39,9 +43,9 @@ export function Journal({ lang, progress, world, placeName, onWalk, onRide, canR
         <header className="jr-head">
           <h2>{tr('journal', lang)}</h2>
           <nav className="jr-tabs" role="tablist">
-            {(['now', 'diary', 'learnt'] as Tab[]).map((t) => (
+            {(['now', 'diary', 'learnt', ...(school ? ['school'] : [])] as Tab[]).map((t) => (
               <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
-                {tr(t === 'now' ? 'journalNow' : t === 'diary' ? 'journalDiary' : 'journalTakeaways', lang)}
+                {t === 'school' ? trS('reportCard', lang) : tr(t === 'now' ? 'journalNow' : t === 'diary' ? 'journalDiary' : 'journalTakeaways', lang)}
               </button>
             ))}
           </nav>
@@ -90,6 +94,9 @@ export function Journal({ lang, progress, world, placeName, onWalk, onRide, canR
                 ))}
               </ol>
             )
+          )}
+          {tab === 'school' && school && (
+            <ReportCardView world={world} day={school.day} minute={school.minute} lang={lang} playerName={school.playerName} onTimetable={school.onTimetable} />
           )}
           {tab === 'learnt' && (
             takeaways.length === 0 ? <p className="jr-empty hand">{tr('journalEmpty', lang)}</p> : (

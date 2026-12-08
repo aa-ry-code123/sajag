@@ -46,7 +46,8 @@ function mat(color: string, rough = 0.75) {
 export class Humanoid {
   readonly root = new THREE.Group();
   private body = new THREE.Group();
-  private head = new THREE.Group();
+  /** Head group (hats and helmets can be attached to it). */
+  readonly head = new THREE.Group();
   private armL = new THREE.Group();
   private armR = new THREE.Group();
   private legL = new THREE.Group();

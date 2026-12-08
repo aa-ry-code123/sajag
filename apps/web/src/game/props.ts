@@ -852,20 +852,24 @@ export function makeProps(k: WorldKit, { W, wood, darkWood, rnd, animated }: Pro
     });
   }
 
-  function receptionDesk(x: number, z: number) {
+  /** Reception counter, len m long. rot = the way its front (visitor side) faces: π = -z (the default), ±π/2 = ∓x. */
+  function receptionDesk(x: number, z: number, rot = Math.PI, len = 6) {
     k.model('Reception desk', 'School furniture', () => {
-      const g = grp();
-      B(g, -3, 0, -0.4, 3, 1.05, 0.4, darkWood);
-      B(g, -3.1, 1.05, -0.5, 3.1, 1.12, 0.5, k.mat('#e8dcc4'));             // counter top
-      B(g, -3, 0.1, 0.4, 3, 0.95, 0.43, wood, false);                       // front panel
-      for (let i = 0; i < 5; i++) B(g, -2.8 + i * 1.2, 0.15, 0.43, -2.0 + i * 1.2, 0.9, 0.45, darkWood, false); // panel insets
+      const g = grp(), h = len / 2;
+      B(g, -h, 0, -0.4, h, 1.05, 0.4, darkWood);
+      B(g, -h - 0.1, 1.05, -0.5, h + 0.1, 1.12, 0.5, k.mat('#e8dcc4'));     // counter top
+      B(g, -h, 0.1, 0.4, h, 0.95, 0.43, wood, false);                       // front panel
+      const n = Math.max(2, Math.round(len / 1.2));
+      for (let i = 0; i < n; i++) B(g, -h + 0.2 + i * (len / n), 0.15, 0.43, -h + (i + 1) * (len / n) - 0.2, 0.9, 0.45, darkWood, false); // panel insets
       const plaque = k.text('Reception · स्वागत', { size: 1.4, color: '#fff4d6', bg: '#8f3f2b', width: 512, height: 96 }); plaque.position.set(0, 0.7, 0.46); g.add(plaque);
-      C(g, -2.2, 1.12, 0, 0.07, 0.08, 0.05, M.chrome, 14); S(g, -2.2, 1.18, 0, 0.02, M.chrome, [1, 1, 1], 8); // service bell
-      B(g, -1.2, 1.12, -0.25, -0.6, 1.16, 0.15, k.mat('#1d3a8a'), false); B(g, -1.18, 1.16, -0.23, -0.62, 1.17, 0.13, M.paper, false); // visitor register
-      R(g, 0.8, 1.12, -0.2, 1.1, 1.2, 0.05, 0.02, M.darkPlastic); bar(g, [0.8, 1.22, -0.08], [1.1, 1.22, -0.08], 0.04, M.darkPlastic); // phone
-      B(g, 1.8, 1.12, -0.35, 2.5, 1.6, -0.3, M.black); dyn(B(g, 1.84, 1.16, -0.3, 2.46, 1.56, -0.29, W.screen, false)); B(g, 2.1, 1.12, -0.45, 2.2, 1.14, -0.3, M.black);
-      put(g, x, z, Math.PI);
-      k.colliders.push({ minX: x - 3, maxX: x + 3, minZ: z - 0.4, maxZ: z + 0.4, maxY: 1.12 });
+      const e = h / 3;
+      C(g, -e * 2.2, 1.12, 0, 0.07, 0.08, 0.05, M.chrome, 14); S(g, -e * 2.2, 1.18, 0, 0.02, M.chrome, [1, 1, 1], 8); // service bell
+      B(g, -e * 1.2, 1.12, -0.25, -e * 1.2 + 0.6, 1.16, 0.15, k.mat('#1d3a8a'), false); B(g, -e * 1.2 + 0.02, 1.16, -0.23, -e * 1.2 + 0.58, 1.17, 0.13, M.paper, false); // visitor register
+      R(g, e * 0.8 - 0.15, 1.12, -0.2, e * 0.8 + 0.15, 1.2, 0.05, 0.02, M.darkPlastic); bar(g, [e * 0.8 - 0.15, 1.22, -0.08], [e * 0.8 + 0.15, 1.22, -0.08], 0.04, M.darkPlastic); // phone
+      B(g, e * 1.8, 1.12, -0.35, e * 1.8 + 0.7, 1.6, -0.3, M.black); dyn(B(g, e * 1.8 + 0.04, 1.16, -0.3, e * 1.8 + 0.66, 1.56, -0.29, W.screen, false)); B(g, e * 1.8 + 0.3, 1.12, -0.45, e * 1.8 + 0.4, 1.14, -0.3, M.black);
+      put(g, x, z, rot);
+      const across = Math.abs(Math.sin(rot)) > 0.5;
+      k.colliders.push(across ? { minX: x - 0.4, maxX: x + 0.4, minZ: z - h, maxZ: z + h, maxY: 1.12 } : { minX: x - h, maxX: x + h, minZ: z - 0.4, maxZ: z + 0.4, maxY: 1.12 });
     });
   }
 

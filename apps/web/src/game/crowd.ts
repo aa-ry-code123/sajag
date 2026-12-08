@@ -142,15 +142,28 @@ function shinGeo() {
 function stickGeo() { return new PartBuilder().cyl(0.018, 0.02, 0.95, 6, FIXED, '#6d4c2e', [0, -0.95, 0.05]).build(); }
 
 // ---------- Schedules ----------
-export function isSchoolDay(day: number) { return day % 7 !== 0; }
-export function classInSession(day: number, m: number) { return isSchoolDay(day) && m >= 480 && m < 840; }
-function canteenOpen(day: number, m: number) { return isSchoolDay(day) && m >= 660 && m < 750; }
+// Same calendar as state/school.ts: day 1 = Fri 1 Jan 2027, Sundays and Uttarayan (day 14) off,
+// bell at 8:00, lunch 10:00-10:30, home at 13:30 (Saturday 11:10).
+const weekday = (day: number) => new Date(2027, 0, day).getDay();
+export function isSchoolDay(day: number) { return weekday(day) !== 0 && day !== 14; }
+const schoolEnd = (day: number) => (weekday(day) === 6 ? 670 : 810);
+const LUNCH0 = 600, LUNCH1 = 630;
+export function classInSession(day: number, m: number) { return isSchoolDay(day) && m >= 480 && m < schoolEnd(day) && !(m >= LUNCH0 && m < LUNCH1); }
+function canteenOpen(day: number, m: number) { return isSchoolDay(day) && m >= LUNCH0 - 5 && m < LUNCH1 + 10; }
+/** Rooms used only when 7 B is in them (see Crowd.setClassRoom); every other class room fills each period. */
+export const VISIT_ROOMS = new Set(['maths_room', 'science_lab', 'computer_lab', 'art_room', 'exam_hall']);
+/** Where the teacher of a room stands (also the home of that room's story teacher). */
+export const TEACHER_SPOTS: Record<string, { x: number; z: number; yaw: number }> = {
+  maths_room: { x: 7, z: 123.9, yaw: Math.PI },
+  science_lab: { x: 23.3, z: 28.2, yaw: Math.PI / 2 },
+};
 function walkFactor(zone: Walkway['zone'], day: number, m: number) {
   if (zone === 'school') {
     if (!isSchoolDay(day)) return 0.05;
-    if ((m >= 435 && m < 495) || (m >= 825 && m < 900)) return 1;
-    if (m >= 495 && m < 825) return m >= 660 && m < 750 ? 0.7 : 0.25;
-    if (m >= 900 && m < 1080) return 0.35;
+    const end = schoolEnd(day);
+    if ((m >= 435 && m < 495) || (m >= end && m < end + 60)) return 1;
+    if (m >= 495 && m < end) return m >= LUNCH0 && m < LUNCH1 ? 0.7 : 0.25;
+    if (m >= end + 60 && m < 1080) return 0.35;
     return 0;
   }
   if (zone === 'home') return m >= 360 && m < 1260 ? 0.6 : 0.1;
@@ -161,8 +174,9 @@ function walkFactor(zone: Walkway['zone'], day: number, m: number) {
 function groupFactor(s: CrowdSpot, day: number, m: number) {
   if (s.zone === 'school') {
     if (!isSchoolDay(day)) return 0.1;
-    if ((m >= 450 && m < 480) || (m >= 660 && m < 750) || (m >= 840 && m < 960)) return 1;
-    return m >= 480 && m < 840 ? 0.25 : 0;
+    const end = schoolEnd(day);
+    if ((m >= 450 && m < 480) || (m >= LUNCH0 && m < LUNCH1) || (m >= end && m < end + 120)) return 1;
+    return m >= 480 && m < end ? 0.25 : 0;
   }
   const night = m < 360 || m >= 1320;
   switch (s.activity) {
@@ -297,14 +311,16 @@ export class Crowd {
       const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl; cx /= seats.length; cz /= seats.length;
       let maxP = -Infinity;
       for (const s of seats) maxP = Math.max(maxP, (s.x - cx) * fx + (s.z - cz) * fz);
-      let tx = cx + fx * (maxP + 1.8), tz = cz + fz * (maxP + 1.8);
+      let tx = cx + fx * (maxP + 1.8), tz = cz + fz * (maxP + 1.8), tyaw = Math.atan2(-fx, -fz);
       for (const d of [1.8, 1.4, 2.3, 1.1, 2.8]) {
         const x = cx + fx * (maxP + d), z = cz + fz * (maxP + d);
         if (!blocked(x, z, 0.3)) { tx = x; tz = z; break; }
       }
+      const spot = TEACHER_SPOTS[room];
+      if (spot) { tx = spot.x; tz = spot.z; tyaw = spot.yaw; }
       seed++;
       const a: Agent = {
-        look: teacherLook(seed + room.length * 13), kind: 'teacher', x: tx, y: 0, z: tz, yaw: Math.atan2(-fx, -fz), sit: false, act: 'teach',
+        look: teacherLook(seed + room.length * 13), kind: 'teacher', x: tx, y: 0, z: tz, yaw: tyaw, sit: false, act: 'teach',
         speed: 0, phase: 0, present: false, rank: 0, room, lineAt: 0, sel: false, frame: 0,
       };
       this.agents.push(a); this.teachers.push(a);
@@ -357,6 +373,19 @@ export class Crowd {
   /** Positions of people the player can't walk through (standing, visible). */
   get solids() { return this.selected.filter((a) => !a.sit); }
 
+  /** The room 7 B is in this period (class_7b unless set otherwise). */
+  classRoom = 'class_7b';
+  /** 7 B moves to another room: it fills up and class_7b empties; the special rooms are only used by 7 B. */
+  setClassRoom(room: string | null) {
+    this.classRoom = room || 'class_7b';
+    this.lastClock = -1; this.scheduleT = 0;
+  }
+  private roomInUse(room: string) {
+    if (room === this.classRoom) return true;
+    if (room === 'class_7b') return false;
+    return !VISIT_ROOMS.has(room);
+  }
+
   private schedule(ctx: CrowdCtx) {
     const { day, minutes: m } = ctx;
     const cls = classInSession(day, m), can = canteenOpen(day, m);
@@ -365,7 +394,7 @@ export class Crowd {
     for (const a of this.agents) {
       if (a.kind === 'seat') {
         const k = a.seat!.kind;
-        a.present = k === 'class' ? cls && a.rank < 0.93
+        a.present = k === 'class' ? cls && this.roomInUse(a.room!) && a.rank < (a.room === this.classRoom ? 0.97 : 0.93)
           : k === 'canteen' ? can && a.rank < 0.85
           : k === 'waiting' ? (day7 ? a.rank < 0.6 : eve ? a.rank < 0.3 : a.rank < 0.08)
           : (day7 ? a.rank < 0.45 : eve ? a.rank < 0.2 : false);

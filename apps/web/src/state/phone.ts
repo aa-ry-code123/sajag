@@ -63,11 +63,31 @@ export const FAMILY_THREADS = new Set(['maa', 'papa', 'didi', 'dadaji']);
 
 export interface ThreadView {
   id: string; name: string; subtitle?: string; color?: string; unknown?: boolean; unread: number;
-  messages: { id: string; text: string; at: Clock; actions?: { id: string; label: string; kind?: 'safe' | 'danger' | 'neutral' }[]; resolved?: string; feedback?: string; good?: boolean }[];
+  messages: { id: string; text: string; at: Clock; mine?: boolean; actions?: { id: string; label: string; kind?: 'safe' | 'danger' | 'neutral' }[]; resolved?: string; feedback?: string; good?: boolean }[];
 }
+
+// Messages sent by game systems (pocket money from Papa, trip shared with Maa, a teacher's note...):
+//   dm:<id> = JSON {t: thread, x: text, a: absolute minute, m?: 1 when sent by the player}
+interface DynMsg { id: string; t: string; x: string; a: number; m?: number }
+function dynMessages(flags: Flags): DynMsg[] {
+  const out: DynMsg[] = [];
+  for (const [k, v] of Object.entries(flags)) {
+    if (!k.startsWith('dm:') || typeof v !== 'string') continue;
+    try { const d = JSON.parse(v) as Omit<DynMsg, 'id'>; if (d && typeof d.t === 'string' && typeof d.x === 'string') out.push({ id: k.slice(3), ...d, a: Number(d.a) || 0 }); } catch { /* ignore */ }
+  }
+  return out;
+}
+/** Adds a message from a game system to a thread (e.g. Papa: "Pocket money sent"). `mine` = sent by the player. */
+export function pushMessage<W extends { flags: Flags }>(world: W, id: string, thread: string, text: string, at: number, mine = false): W {
+  return { ...world, flags: { ...world.flags, ['dm:' + id]: JSON.stringify({ t: thread, x: text, a: at, ...(mine ? { m: 1 } : {}) }) } };
+}
+/** The same as flags, for GamePage's setFlags(). */
+export const messageFlag = (id: string, thread: string, text: string, at: number, mine = false) =>
+  ({ ['dm:' + id]: JSON.stringify({ t: thread, x: text, a: at, ...(mine ? { m: 1 } : {}) }) });
 
 export function buildThreads(flags: Flags): ThreadView[] {
   const threads = new Map<string, ThreadView>();
+  const dyn = dynMessages(flags);
   const arrived = allScripts().filter((s) => typeof flags['pm:' + s.id] === 'number')
     .sort((a, b) => (flags['pm:' + a.id] as number) - (flags['pm:' + b.id] as number));
   for (const s of arrived) {
@@ -82,7 +102,14 @@ export function buildThreads(flags: Flags): ThreadView[] {
       resolved: picked, feedback: choice?.feedback, good: choice?.good,
     });
   }
-  for (const t of threads.values()) t.unread = Math.max(0, t.messages.length - Number(flags['pr:' + t.id] ?? 0));
+  for (const d of dyn) {
+    const def = PHONE_THREADS[d.t] ?? { name: d.t };
+    let t = threads.get(d.t);
+    if (!t) { t = { id: d.t, ...def, unread: 0, messages: [] }; threads.set(d.t, t); }
+    t.messages.push({ id: 'dm_' + d.id, text: d.x, at: fromAbs(d.a), ...(d.m ? { mine: true } : {}) });
+  }
+  if (dyn.length) for (const t of threads.values()) t.messages.sort((a, b) => absMinutes(a.at) - absMinutes(b.at));
+  for (const t of threads.values()) t.unread = t.messages.slice(Number(flags['pr:' + t.id] ?? 0)).filter((m) => !m.mine).length;
   // Newest conversation first.
   return [...threads.values()].sort((a, b) => absMinutes(b.messages[b.messages.length - 1].at) - absMinutes(a.messages[a.messages.length - 1].at));
 }

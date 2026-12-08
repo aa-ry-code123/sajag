@@ -276,6 +276,36 @@ export const NPCS: Npc[] = [
     idle: ['One more episode! Just one!', 'Bhaiya, can I be in your video?', 'Why? But why? But WHY?', 'I made a robot from a shoebox. Want to see?'],
   },
 
+  // ---- The Black Kite story (docs/story.md) ----
+  {
+    id: 'constable', name: 'Constable Jadeja', role: 'Police constable on the Junction beat (Bhupat Jadeja)',
+    zone: 'town', location: 'auto_stand',
+    look: { skin: SKIN.c, hair: HAIR.black, hairStyle: 'short', top: '#b8a06a', bottom: '#8a7550', height: 1.04 },
+    personality: 'A big, slow-talking constable with a huge moustache and a tiny notebook he writes everything in. Has walked the Junction beat for fifteen years and knows every auto driver by name. Treats children\'s reports with complete seriousness. Says "Jai Hind" and "slowly, slowly" a lot. Never lets kids near danger.',
+    idle: ['Jai Hind, beta. Phone in a zipped pocket near the station, okay?', 'Lock it, block the SIM, block the IMEI. Then come to me.', 'Slowly, slowly. Tell me from the beginning.', 'Never chase a thief. That is my job.'],
+  },
+  {
+    id: 'parmar', name: 'Inspector Parmar (RTO)', role: 'Motor vehicles inspector (RTO), on the traffic desk at the police station',
+    zone: 'town', location: 'police',
+    look: { skin: SKIN.b, hair: HAIR.grey, hairStyle: 'short', top: '#e8eef5', bottom: '#2d3a4a', height: 1.0 },
+    personality: 'Precise, cheerful and obsessed with road safety. Can tell you the rule for anything on wheels. His daughter watches Palanpur Diaries, which he mentions often. Hates agents and touts who promise "licence without test". Explains how the vehicle registry and e-challans really work.',
+    idle: ['Helmet first, then the bicycle. Always.', 'Twelve years: cycle. Sixteen: gearless scooter. Eighteen: car.', 'E-challans only on the official Parivahan site. Never from an SMS link.', 'No licence without a test. Anyone who says otherwise is selling air.'],
+  },
+  {
+    id: 'karan', name: 'Karan', role: 'College student (B.Com) who was used as a money mule',
+    zone: 'town', location: 'bank',
+    look: { skin: SKIN.c, hair: HAIR.black, hairStyle: 'short', top: '#455a64', bottom: '#263238', height: 1.0 },
+    personality: 'Nineteen, quiet and a little ashamed, but brave enough to tell his story so younger kids don\'t repeat it. "Rented" his bank account to "Easy Earn Bunty" for ₹500 a week and ended up with a frozen account and a police notice. Now helps the Cyber Cell. Kind to the crew, like an elder brother.',
+    idle: ['₹500 a week cost me a frozen account. Not worth it.', 'If someone wants to "use" your account, they want you to take the blame.', 'I\'m talking at the college next week. About mules. Wish me luck.'],
+  },
+  {
+    id: 'collector', name: 'Collector Nandini Vaghela', role: 'District Collector of Banaskantha',
+    zone: 'town', location: 'ground',
+    look: { skin: SKIN.b, hair: HAIR.black, hairStyle: 'bun', top: '#f3e3c3', bottom: '#7b3f2a', height: 1.0 },
+    personality: 'The district\'s top officer: warm, brisk and impossible to impress with titles, very easy to impress with honesty. Grew up in Banaskantha and loves Uttarayan. Speaks to children like future officers. Gives the Sajag Nagrik Samman at the Kite Ground.',
+    idle: ['A city is safe when its children know whom to tell.', 'Street and screen. Both are our city.', 'Kai po che! I fly kites too, you know.'],
+  },
+
   // ---- Data Center ----
   {
     id: 'kavach', name: 'KAVACH', role: 'Data Center guardian AI',

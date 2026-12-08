@@ -11,3 +11,5 @@ export * from './content/npcs';
 export * from './content/saga';
 export * from './content/town';
 export * from './content/phone';
+export * from './content/caseboard';
+export * from './i18nSchool';

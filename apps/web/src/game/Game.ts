@@ -6,11 +6,13 @@ import { Humanoid, NPC_EXTRAS } from './characters';
 import { buildWorld, type BuiltWorld, type Zone } from './world';
 import type { AABB } from './builders';
 import type { Stand } from './cityTypes';
-import { Crowd } from './crowd';
+import { Crowd, TEACHER_SPOTS } from './crowd';
 import { Traffic, Bicycle } from './vehicles';
-import { Rides, type RideState, type RideEvent } from './rides';
+import { Rides, type RideState, type RideEvent, type RideKind, type RideQuote } from './rides';
 import { nightUniform } from './parts';
 import { sfx } from '../audio/sound';
+/** Story teachers who stand at the board of their own room. */
+const ROOM_TEACHER: Record<string, string> = { maths_room: 'divyesh', science_lab: 'arjun' };
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -36,7 +38,10 @@ interface NpcActor {
 }
 
 const PLAYER_RADIUS = 0.32;
+/** Bicycle body against people and vehicles (handlebars, pedals). */
 const BIKE_RADIUS = 0.42;
+/** Bicycle against walls, gate posts and furniture: the frame is thin, so it fits wherever a walker fits. */
+const BIKE_WALL_RADIUS = 0.3;
 /** Walking speed, running speed and how fast A/D turn the character (rad/s). */
 const WALK = 3.4, RUN = 6.2, TURN_RATE = 2.7;
 /** Bicycle: about 2.2x walking. */
@@ -227,6 +232,10 @@ export class Game {
     this.player.label!.visible = false;
     this.scene.add(this.player.root);
     // The player lives on layer 1 so it can be drawn in its own pass (outline through furniture).
+    // pillion helmet (bike taxi rides)
+    this.helmet = new THREE.Mesh(new THREE.SphereGeometry(0.235, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), new THREE.MeshStandardMaterial({ color: '#f4c20d', roughness: 0.35 }));
+    this.helmet.position.set(0, 0.03, -0.01); this.helmet.scale.set(1, 1.05, 1.1); this.helmet.visible = false;
+    this.player.head.add(this.helmet);
     this.player.root.traverse((o) => o.layers.set(1));
     this.camera.layers.enable(1);
     this.scene.traverse((o) => { const l = o as THREE.DirectionalLight; if (l.isLight) { l.layers.enable(1); l.shadow?.camera.layers.enable(1); } });
@@ -249,7 +258,7 @@ export class Game {
     // City life: ambient people, traffic, auto rides and the bicycle.
     this.crowd = new Crowd(this.scene, q);
     this.traffic = new Traffic(this.scene, q);
-    this.rides = new Rides(this.traffic, (e) => this.onRideEvent?.(e));
+    this.rides = new Rides(this.traffic, (e) => this.onRideEvent?.(e), this.scene);
     this.bike = new Bicycle();
     this.scene.add(this.bike.root);
     this.resetCity();
@@ -277,6 +286,7 @@ export class Game {
     this.placeCamera(0, true);
     this.loop();
   }
+  private helmet!: THREE.Mesh;
   private clouds!: THREE.Group;
   private cloudMat!: THREE.MeshStandardMaterial;
   private sky!: THREE.Mesh;
@@ -352,12 +362,24 @@ export class Game {
     for (const n of this.npcs) {
       if (n.ambient) continue;
       const npc = NPCS.find((x) => x.id === n.id)!;
-      const loc = this.world.locations[map[n.id] ?? npc.location];
+      const id = map[n.id] ?? npc.location;
+      const loc = this.world.locations[id];
       if (!loc) continue;
-      n.home.set(loc.x, 0, loc.z);
+      // a subject teacher waiting in their own room stands at the board, not among the benches
+      const spot = TEACHER_SPOTS[id];
+      if (spot && ROOM_TEACHER[id] === n.id) n.home.set(spot.x, 0, spot.z);
+      else n.home.set(loc.x, 0, loc.z);
     }
     this.spreadNpcs();
   }
+
+  /** Which bicycle the player rides: the family's own ('normal', alias 'bicycle') or a rental e-cycle (~1.5x faster). */
+  setBikeKind(kind: 'normal' | 'bicycle' | 'ecycle') { this.bike.setKind(kind === 'ecycle' ? 'ecycle' : 'normal'); }
+  get bikeKind(): 'normal' | 'ecycle' { return this.bike.kind; }
+
+  /** The room 7 B is in this period (null = its own classroom): the crowd fills it with seated students. */
+  setClassRoom(room: string | null) { this.crowd.setClassRoom(room); }
+  get classRoom() { return this.crowd.classRoom; }
 
   setNpcMarkers(map: Record<string, 'quest' | 'side' | null>) {
     for (const n of this.npcs) if (!n.ambient) n.actor.setMarker(map[n.id] ?? null);
@@ -471,17 +493,24 @@ export class Game {
   wave(id: string) { const n = this.npcs.find((x) => x.id === id); if (n) n.actor.waving = 1.2; }
 
   // ---------------- Rides, bicycle, energy ----------------
-  /** Current auto ride, or null. */
+  /** Current ride (auto, moto, cab or black), or null. */
   get ride(): RideState | null { return this.rides?.ride ? { ...this.rides.ride } : null; }
   /**
-   * Take an auto to a location. Uses an auto parked right here (or the one just chosen at a stand),
-   * otherwise one is called and drives to the nearest road. False if there is no route or a ride is on.
+   * Take a ride to a location. An auto uses one parked right here (or the one just chosen at a stand); otherwise
+   * a vehicle of that kind is called and drives through traffic to the nearest road. False if there is no route
+   * or a ride is on.
    */
-  requestRide(destLocationId: string): boolean {
+  requestRide(destLocationId: string, kind: RideKind = 'auto'): boolean {
     const l = this.world.locations[destLocationId];
     if (!l || this.rides.active) return false;
     if (this.bikeOn) this.setBikeMounted(false);
-    return this.rides.request(destLocationId, l, this.pos, this.camera);
+    return this.rides.request(destLocationId, l, this.pos, this.camera, kind);
+  }
+  /** Road distance to a location and pickup / trip times (seconds) for every ride kind; null without a route. */
+  rideQuote(destLocationId: string): RideQuote | null {
+    const l = this.world.locations[destLocationId];
+    if (!l) return null;
+    return this.rides.quote(destLocationId, l, this.pos);
   }
   /** 4x driving speed (the "Fast" button; holding Space while riding does the same). */
   setRideFast(on: boolean) { this.rides.fast = on; }
@@ -691,10 +720,13 @@ export class Game {
       this.player.pose = p.pose;
       this.player.sitAct = 'idle';
       this.player.speed = p.speed;
-      this.player.root.position.set(p.x, p.pose === 'sit' ? p.y + 0.085 * h - 0.9 * h : p.y, p.z);
+      this.player.root.position.set(p.x, p.pose === 'sit' ? p.y + 0.085 * h - 0.9 * h : p.pose === 'bike' ? p.y + 0.03 - 0.9 * h : p.y, p.z);
+      if (p.pose === 'bike') this.player.pedal = 0;
+      this.helmet.visible = p.pose === 'bike';
       this.player.root.rotation.set(0, p.yaw, 0);
       this.moving = false;
       if (p.locked) return;
+      this.helmet.visible = false;
       // just stepped out: keep the camera where it was (behind the auto, looking along the road) until the player moves
       this.camHold = true;
     }
@@ -760,8 +792,8 @@ export class Game {
   }
 
   /** Collisions for the player body: walls and furniture, people, ambient crowd, vehicles, world bounds, the DC gate. */
-  private solve(r: number) {
-    this.collide(this.pos, r, this.world.kit.colliders);
+  private solve(r: number, wallR = r) {
+    this.collide(this.pos, wallR, this.world.kit.colliders);
     // People are solid too: slide around them instead of walking through.
     for (const n of this.npcs) {
       const q = n.actor.root.position;
@@ -775,7 +807,7 @@ export class Game {
       }
     }
     if (this.pos.y < 1.2) { this.crowd.pushPlayer(this.pos, r); this.traffic.pushOut(this.pos, r, this.rides.auto); }
-    this.collide(this.pos, r, this.world.kit.colliders);
+    this.collide(this.pos, wallR, this.world.kit.colliders);
     this.pos.x = THREE.MathUtils.clamp(this.pos.x, -300, 300);
     this.pos.z = THREE.MathUtils.clamp(this.pos.z, -300, 300);
     // Data Center: children cannot walk in unless a guardian unlocked it this session.
@@ -789,7 +821,8 @@ export class Game {
 
   /** Cycling: ~2.2x walking speed, turning with inertia, pedalling, the bike under the player. */
   private updateBike(dt: number, fwdIn: number, turnIn: number, useJoy: boolean, joyLen: number, stickYaw: number, tired: boolean) {
-    const vmax = BIKE_MAX * (tired ? 0.8 : 1);
+    const eco = this.bike.kind === 'ecycle';
+    const vmax = BIKE_MAX * (eco ? 1.5 : 1) * (tired && !eco ? 0.8 : 1);
     let throttle = 0, steer = 0;
     if (useJoy) {
       const d = angDiff(stickYaw, this.yaw);
@@ -800,7 +833,7 @@ export class Game {
       steer = turnIn;
     }
     const want = throttle * vmax;
-    const acc = (want > this.bikeSpeed && this.bikeSpeed >= 0) ? 2.6 : 6;
+    const acc = (want > this.bikeSpeed && this.bikeSpeed >= 0) ? (eco ? 3.4 : 2.6) : 6;
     this.bikeSpeed += THREE.MathUtils.clamp(want - this.bikeSpeed, -acc * dt, acc * dt);
     if (Math.abs(this.bikeSpeed) < 0.02 && !throttle) this.bikeSpeed = 0;
     // turning: rate builds up and dies down (inertia); tighter when slow, but you can't spin on the spot
@@ -808,14 +841,22 @@ export class Game {
     this.bikeYawRate = THREE.MathUtils.damp(this.bikeYawRate, steer * 2.1 * grip * (this.bikeSpeed < -0.05 ? -1 : 1), 4.5, dt);
     this.yaw += this.bikeYawRate * dt;
     this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
+    // Gate posts and door frames: when the way straight ahead is blocked but a slightly different heading is
+    // clear, the handlebars turn into the gap by themselves (like a real rider lining up with a gate).
+    if (Math.abs(this.bikeSpeed) > 0.4) this.bikeAssist(dt, steer);
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     const ox = this.pos.x, oz = this.pos.z;
     this.pos.x += fx * this.bikeSpeed * dt; this.pos.z += fz * this.bikeSpeed * dt;
     this.pos.y = 0;
-    this.solve(BIKE_RADIUS);
-    // bumped into something: lose speed
+    this.solve(BIKE_RADIUS, BIKE_WALL_RADIUS);
+    // bumped into something: keep only the speed that still carries the bike forward (sliding along a wall
+    // keeps rolling; riding straight into it stops)
     const moved = Math.hypot(this.pos.x - ox, this.pos.z - oz), expect = Math.abs(this.bikeSpeed) * dt;
-    if (expect > 1e-4 && moved < expect * 0.5) this.bikeSpeed *= Math.pow(0.05, dt);
+    if (expect > 1e-4 && moved < expect * 0.95) {
+      const along = ((this.pos.x - ox) * fx + (this.pos.z - oz) * fz) / dt * Math.sign(this.bikeSpeed);
+      const keep = Math.max(0, Math.min(Math.abs(this.bikeSpeed), along * 1.05 + 0.3));
+      this.bikeSpeed = Math.sign(this.bikeSpeed) * (Math.abs(this.bikeSpeed) + (keep - Math.abs(this.bikeSpeed)) * Math.min(1, dt * 12));
+    }
     const dist = moved * Math.sign(this.bikeSpeed || 1);
     this.crank += dist / 0.33 * 0.45;
     const lean = THREE.MathUtils.clamp(-this.bikeYawRate * Math.abs(this.bikeSpeed) * 0.045, -0.3, 0.3);
@@ -830,6 +871,36 @@ export class Game {
     this.player.root.rotation.set(0, this.yaw, 0);
     this.player.root.rotateZ(lean);
     this.vel.set(fx * this.bikeSpeed, 0, fz * this.bikeSpeed);
+  }
+
+  /** True when the bicycle (wall radius) can roll from (x, z) along heading a for len metres (only `near` colliders). */
+  private bikeClear(near: AABB[], x: number, z: number, a: number, len: number) {
+    const dx = Math.sin(a), dz = Math.cos(a), r = BIKE_WALL_RADIUS + 0.02;
+    for (let d = len ? 0.25 : 0; d <= len + 1e-6; d += 0.25) {
+      const px = x + dx * d, pz = z + dz * d;
+      for (const b of near) {
+        const cx = Math.max(b.minX, Math.min(px, b.maxX)), cz = Math.max(b.minZ, Math.min(pz, b.maxZ));
+        if ((px - cx) ** 2 + (pz - cz) ** 2 < r * r) return false;
+      }
+    }
+    return true;
+  }
+  /** Steer gently round a post or into a gateway that the current heading would just clip. */
+  private bikeAssist(dt: number, steer: number) {
+    const dir = Math.sign(this.bikeSpeed), look = Math.min(2.2, 0.8 + Math.abs(this.bikeSpeed) * 0.25);
+    const head = this.yaw + (dir < 0 ? Math.PI : 0);
+    const { x, z } = this.pos, R = look + 0.5;
+    const near = this.world.kit.colliders.filter((b) => b.minX < x + R && b.maxX > x - R && b.minZ < z + R && b.maxZ > z - R);
+    if (!near.length || !this.bikeClear(near, x, z, head, 0) || this.bikeClear(near, x, z, head, look)) return;
+    for (const off of [0.12, 0.25, 0.4, 0.55]) {
+      for (const s of [1, -1]) {
+        // don't fight the rider: only turn the way they steer, or either way when they don't
+        if (steer && Math.sign(steer) !== s) continue;
+        if (!this.bikeClear(near, x, z, head + s * off, look)) continue;
+        this.yaw += s * Math.min(off, 1.6 * dt) * dir;
+        return;
+      }
+    }
   }
 
   private updateNpcs(dt: number) {
@@ -913,7 +984,7 @@ export class Game {
       const ra = this.rides.auto;
       if (ra && this.rides.waiting) {
         const d = Math.hypot(ra.x - this.pos.x, ra.z - this.pos.z) - 1;
-        if (d < 3.5 && d < bestD) { bestD = d; best = { id: 'ride_auto', kind: 'object', label: 'Get in the auto' }; }
+        if (d < 3.5 && d < bestD) { bestD = d; best = { id: 'ride_auto', kind: 'object', label: this.rides.boardLabel }; }
       }
       if (!this.rides.active) {
         const v = this.traffic.parkedNear(this.pos.x, this.pos.z, 3.4);

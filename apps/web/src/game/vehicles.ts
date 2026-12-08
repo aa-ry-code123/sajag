@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { RoadGraph, Stand } from './cityTypes';
 import { PartBuilder, SLOT, InstPart, slotMaterial, hash01 } from './parts';
 
-export type VType = 'auto' | 'car' | 'taxi' | 'scooter' | 'bus' | 'cow';
+export type VType = 'auto' | 'car' | 'taxi' | 'scooter' | 'bus' | 'cow' | 'sedan';
 type P = { x: number; z: number };
 
 // ---------------- Road navigation ----------------
@@ -188,6 +188,32 @@ function carGeo(taxi: boolean) {
     b.box(0.3, 0.12, 0.04, GLOW, '#ff2a1a', [sx * 0.6, 0.7, -1.95]);
   }
   if (taxi) b.box(0.5, 0.14, 0.24, GLOW, '#ffd23a', [0, 1.42, -0.2]);
+  // driver on the right (India), seen through the windscreen
+  b.sphere(0.13, 8, 6, FIXED, '#a0704a', [-0.38, 1.12, 0.25]);
+  b.capsule(0.16, 0.2, FIXED, '#e9e4d8', [-0.38, 0.78, 0.2], [0, 0, 0], [1, 1, 0.75]);
+  return b.build();
+}
+
+/** Premium black sedan (ride "Black"): long, low, tinted glass and a chrome line. */
+function sedanGeo() {
+  const b = new PartBuilder();
+  b.box(1.74, 0.5, 4.4, C1, '#fff', [0, 0.56, 0]);
+  b.box(1.7, 0.16, 1.2, C1, '#fff', [0, 0.86, 1.45], [-0.06, 0, 0]);
+  b.box(1.52, 0.46, 2.2, C2, '#fff', [0, 1.04, -0.25]);
+  b.box(1.54, 0.32, 1.9, FIXED, '#141a20', [0, 1.05, -0.25]);
+  b.box(1.4, 0.44, 0.05, FIXED, '#1b232b', [0, 1.02, 0.9], [-0.62, 0, 0]);
+  b.box(1.4, 0.4, 0.05, FIXED, '#1b232b', [0, 1.02, -1.42], [0.6, 0, 0]);
+  for (const sx of [-1, 1]) b.box(0.03, 0.04, 4.1, FIXED, '#d8dde2', [sx * 0.875, 0.72, 0]);
+  b.box(1.76, 0.14, 0.12, FIXED, '#2a2e33', [0, 0.36, 2.2]);
+  b.box(1.76, 0.14, 0.12, FIXED, '#2a2e33', [0, 0.36, -2.2]);
+  b.box(0.9, 0.12, 0.03, FIXED, '#c9ced4', [0, 0.62, 2.21]);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { wheel(b, sx * 0.78, 0.31, sz * 1.38, 0.31, 0.22); b.cyl(0.2, 0.2, 0.24, 10, FIXED, '#c9ced4', [sx * 0.78, 0.31, sz * 1.38], [0, 0, PI / 2]); }
+  for (const sx of [-1, 1]) {
+    b.box(0.42, 0.08, 0.04, GLOW, '#eaf4ff', [sx * 0.58, 0.7, 2.2]);
+    b.box(0.5, 0.08, 0.04, GLOW, '#ff2a1a', [sx * 0.55, 0.74, -2.2]);
+  }
+  b.sphere(0.13, 8, 6, FIXED, '#a0704a', [-0.38, 1.08, 0.25]);
+  b.capsule(0.16, 0.2, FIXED, '#1d1d22', [-0.38, 0.74, 0.2], [0, 0, 0], [1, 1, 0.75]);
   return b.build();
 }
 
@@ -196,7 +222,8 @@ function scooterGeo() {
   b.box(0.36, 0.38, 0.95, C1, '#fff', [0, 0.52, -0.25]);
   b.box(0.42, 0.72, 0.1, C1, '#fff', [0, 0.7, 0.42], [-0.2, 0, 0]);
   b.box(0.34, 0.05, 0.5, FIXED, '#2a2a2a', [0, 0.32, 0.12]);
-  b.box(0.3, 0.1, 0.55, FIXED, '#222', [0, 0.76, -0.32]);
+  b.box(0.3, 0.1, 0.78, FIXED, '#222', [0, 0.76, -0.42]);
+  b.box(0.3, 0.03, 0.18, FIXED, '#555', [0, 0.69, -0.86]); // grab rail / rack
   b.cyl(0.02, 0.02, 0.6, 6, FIXED, '#222', [0, 1.07, 0.5], [0, 0, PI / 2]);
   b.sphere(0.07, 8, 6, GLOW, '#fff6d0', [0, 1.0, 0.55]);
   b.box(0.12, 0.06, 0.03, GLOW, '#ff2a1a', [0, 0.62, -0.74]);
@@ -259,6 +286,7 @@ const SIZE: Record<VType, { hw: number; hl: number; vmax: number }> = {
   scooter: { hw: 0.35, hl: 0.85, vmax: 10.5 },
   bus: { hw: 1.27, hl: 5.05, vmax: 8.5 },
   cow: { hw: 0.4, hl: 1.0, vmax: 0.5 },
+  sedan: { hw: 0.87, hl: 2.2, vmax: 12 },
 };
 
 const col = (h: string) => new THREE.Color(h);
@@ -271,6 +299,7 @@ function vehicleColors(type: VType, seed: number): THREE.Color[] {
     case 'scooter': return [col(['#e2b48c', '#c68c63', '#8d5a3b'][Math.floor(hash01(seed * 3) * 3)]), col(['#c0392b', '#2e86c1', '#f2f2f0', '#16a085', '#1d1d1f', '#8e44ad'][Math.floor(r * 6)]), col(['#cfe0f5', '#f2efe6', '#e8b04a', '#e84393', '#5d6d7e'][Math.floor(hash01(seed * 5) * 5)]), col(['#1d1d1f', '#c0392b', '#f2f2f0', '#2e5fa8'][Math.floor(hash01(seed * 7) * 4)])];
     case 'bus': return r < 0.6 ? [col('#000'), col('#c0392b'), col('#f4d03f'), col('#000')] : [col('#000'), col('#2e5fa8'), col('#f2f2f0'), col('#000')];
     case 'cow': return [col('#000'), col(['#efe9dc', '#e6dccb', '#8a5a3a', '#cfc6b8'][Math.floor(r * 4)]), col('#000'), col('#000')];
+    case 'sedan': return [col('#000'), col('#101114'), col('#16181c'), col('#000')];
   }
 }
 
@@ -339,6 +368,7 @@ export class Traffic {
     this.parts.set('scooter', new InstPart(scooterGeo(), cap, mat, shadow));
     this.parts.set('bus', new InstPart(busGeo(), 12, mat, shadow));
     this.parts.set('cow', new InstPart(cowGeo(), 16, slotMaterial(0.9), shadow));
+    this.parts.set('sedan', new InstPart(sedanGeo(), 4, slotMaterial(0.25, 0.35), shadow));
     for (const p of this.parts.values()) this.group.add(p.mesh);
     scene.add(this.group);
   }
@@ -559,7 +589,9 @@ export class Traffic {
   }
 
   /** A fresh auto out of sight, 50-100 m from (x, z) along the roads, for a ride pickup. */
-  spawnRideAuto(x: number, z: number, camera: THREE.Camera): Vehicle | null {
+  spawnRideAuto(x: number, z: number, camera: THREE.Camera): Vehicle | null { return this.spawnRide('auto', x, z, camera); }
+  /** A fresh ride vehicle of any type (auto, scooter, taxi, sedan) out of sight, 50-100 m from (x, z) along the roads. */
+  spawnRide(type: VType, x: number, z: number, camera: THREE.Camera, colors?: THREE.Color[]): Vehicle | null {
     const nav = this.nav;
     if (!nav || nav.empty) return null;
     this.updateFrustum(camera);
@@ -577,7 +609,8 @@ export class Traffic {
     if (!best) return null;
     const [a, b] = best.e;
     const A = nav.node(a), B = nav.node(b);
-    const v = this.make('auto', (A.x + B.x) / 2, (A.z + B.z) / 2, 0, 'ride');
+    const v = this.make(type, (A.x + B.x) / 2, (A.z + B.z) / 2, 0, 'ride');
+    if (colors) v.colors = colors;
     // face along the edge towards the end nearer the player
     const toB = Math.hypot(B.x - x, B.z - z) < Math.hypot(A.x - x, A.z - z);
     v.yaw = toB ? Math.atan2(B.x - A.x, B.z - A.z) : Math.atan2(A.x - B.x, A.z - B.z);
@@ -708,13 +741,15 @@ export class Traffic {
     }
     if (v.speed < 6 && ctx.personNear(v.x + fx * (v.hl + 1.2), v.z + fz * (v.hl + 1.2), 1.0)) want = Math.min(want, 0.5);
     // deadlocks at junctions: after a while, squeeze past
-    if (blockedBy === 'vehicle' && v.speed < 0.4) { v.blockedT += dt; if (v.blockedT > (v.mode === 'ride' ? 1.5 : 4)) { v.ghostT = 2.5; v.blockedT = 0; } } else v.blockedT = 0;
+    if (blockedBy === 'vehicle' && v.speed < 0.4) { v.blockedT += dt; if (v.blockedT > (v.mode === 'ride' ? (v.type === 'scooter' ? 0.5 : 1.5) : 4)) { v.ghostT = 2.5; v.blockedT = 0; } } else v.blockedT = 0;
+    // a bike taxi filters past slow traffic instead of queueing
+    if (v.mode === 'ride' && v.type === 'scooter' && blockedBy === 'vehicle' && want < v.vmax * 0.5 && this.remaining(v) > 15) { v.ghostT = Math.max(v.ghostT, 1.2); want = Math.max(want, v.vmax * 0.45); }
     if (blockedBy === 'player' && v.speed < 0.5) {
       v.playerT += dt;
       v.honkT -= dt;
       if (v.playerT > 1.2 && v.honkT <= 0) { v.honkT = 3.5 + Math.random() * 3; ctx.honk(0.8); }
     } else v.playerT = 0;
-    const accel = want > v.speed ? 3.2 : 9;
+    const accel = v.type === 'sedan' ? (want > v.speed ? 2.6 : 6) : want > v.speed ? (v.type === 'scooter' ? 4 : 3.2) : 9;
     v.speed += Math.max(-accel * dt, Math.min(accel * dt, want - v.speed));
     if (v.speed < 0.01 && want <= 0) v.speed = 0;
     const step = v.speed * v.mult * dt;
@@ -801,34 +836,50 @@ export class Bicycle {
   private wheels: THREE.Mesh[] = [];
   private crank: THREE.Mesh;
   x = 0; z = 0; yaw = 0;
+  /** Frames: the family's red bicycle and the teal rental e-cycle (battery box, hub motor, display). */
+  private frames: Record<'normal' | 'ecycle', THREE.Mesh>;
+  kind: 'normal' | 'ecycle' = 'normal';
   constructor() {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 });
-    const b = new PartBuilder();
-    const red = '#c0392b', steel = '#8d949c';
-    const tube = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number, c: string) => {
-      const dx = bx - ax, dy = by - ay, dz = bz - az, len = Math.hypot(dx, dy, dz);
-      const g = new THREE.CylinderGeometry(r, r, len, 6);
-      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / len, dy / len, dz / len));
-      g.applyQuaternion(q);
-      b.add(g, FIXED, c, [(ax + bx) / 2, (ay + by) / 2, (az + bz) / 2]);
+    const frameMesh = (eco: boolean) => {
+      const b = new PartBuilder();
+      const red = eco ? '#11a58a' : '#c0392b', steel = eco ? '#2b2f36' : '#8d949c';
+      const tube = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number, c: string) => {
+        const dx = bx - ax, dy = by - ay, dz = bz - az, len = Math.hypot(dx, dy, dz);
+        const g = new THREE.CylinderGeometry(r, r, len, 6);
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / len, dy / len, dz / len));
+        g.applyQuaternion(q);
+        b.add(g, FIXED, c, [(ax + bx) / 2, (ay + by) / 2, (az + bz) / 2]);
+      };
+      tube(0, 0.33, 0.0, 0, 0.82, -0.2, 0.025, red); // seat tube
+      tube(0, 0.33, 0.0, 0, 0.86, 0.42, eco ? 0.04 : 0.027, red); // down tube
+      if (!eco) tube(0, 0.8, -0.18, 0, 0.88, 0.4, 0.025, red); // top tube (the e-cycle is step-through)
+      for (const sx of [-1, 1]) {
+        tube(sx * 0.05, 0.33, -0.52, 0, 0.33, 0.0, 0.016, red); // chain stays
+        tube(sx * 0.05, 0.33, -0.52, 0, 0.8, -0.18, 0.016, red); // seat stays
+        tube(sx * 0.04, 0.33, 0.52, 0, 0.9, 0.42, 0.02, steel); // fork
+      }
+      tube(0, 0.82, -0.2, 0, 0.9, -0.22, 0.02, steel);
+      b.box(0.16, 0.06, 0.26, FIXED, '#1d1d1f', [0, 0.92, -0.24]);
+      tube(0, 0.86, 0.42, 0, 1.02, 0.4, 0.02, steel);
+      tube(-0.28, 1.02, 0.38, 0.28, 1.02, 0.38, 0.018, steel);
+      for (const sx of [-1, 1]) b.cyl(0.03, 0.03, 0.1, 6, FIXED, '#1d1d1f', [sx * 0.3, 1.02, 0.38], [0, 0, PI / 2]);
+      b.box(0.2, 0.03, 0.3, FIXED, '#444', [0, 0.72, -0.48]); // carrier
+      if (eco) {
+        // battery on the down tube, hub motor in the rear wheel, a small display and a headlight
+        b.box(0.12, 0.12, 0.34, FIXED, '#1f2329', [0, 0.62, 0.22], [-0.62, 0, 0]);
+        b.box(0.125, 0.03, 0.1, FIXED, '#45e0c0', [0, 0.68, 0.18], [-0.62, 0, 0]);
+        b.cyl(0.09, 0.09, 0.1, 10, FIXED, '#2b2f36', [0, 0.33, -0.52], [0, 0, PI / 2]);
+        b.box(0.08, 0.05, 0.03, FIXED, '#7fe7ff', [0, 1.06, 0.36]);
+        b.box(0.07, 0.06, 0.05, FIXED, '#fff6c8', [0, 0.95, 0.47]);
+        b.box(0.22, 0.03, 0.34, FIXED, '#11a58a', [0, 0.75, -0.48]);
+      }
+      const m = new THREE.Mesh(b.build(), mat);
+      m.castShadow = true; m.visible = !eco;
+      this.root.add(m);
+      return m;
     };
-    tube(0, 0.33, 0.0, 0, 0.82, -0.2, 0.025, red); // seat tube
-    tube(0, 0.33, 0.0, 0, 0.86, 0.42, 0.027, red); // down tube
-    tube(0, 0.8, -0.18, 0, 0.88, 0.4, 0.025, red); // top tube
-    for (const sx of [-1, 1]) {
-      tube(sx * 0.05, 0.33, -0.52, 0, 0.33, 0.0, 0.016, red); // chain stays
-      tube(sx * 0.05, 0.33, -0.52, 0, 0.8, -0.18, 0.016, red); // seat stays
-      tube(sx * 0.04, 0.33, 0.52, 0, 0.9, 0.42, 0.02, steel); // fork
-    }
-    tube(0, 0.82, -0.2, 0, 0.9, -0.22, 0.02, steel);
-    b.box(0.16, 0.06, 0.26, FIXED, '#1d1d1f', [0, 0.92, -0.24]);
-    tube(0, 0.86, 0.42, 0, 1.02, 0.4, 0.02, steel);
-    tube(-0.28, 1.02, 0.38, 0.28, 1.02, 0.38, 0.018, steel);
-    for (const sx of [-1, 1]) b.cyl(0.03, 0.03, 0.1, 6, FIXED, '#1d1d1f', [sx * 0.3, 1.02, 0.38], [0, 0, PI / 2]);
-    b.box(0.2, 0.03, 0.3, FIXED, '#444', [0, 0.72, -0.48]); // carrier
-    const frame = new THREE.Mesh(b.build(), mat);
-    frame.castShadow = true;
-    this.root.add(frame);
+    this.frames = { normal: frameMesh(false), ecycle: frameMesh(true) };
     for (const z of [-0.52, 0.52]) {
       const w = new PartBuilder();
       w.add(new THREE.TorusGeometry(0.31, 0.025, 6, 22), FIXED, '#1b1b1f', [0, 0, 0], [0, PI / 2, 0]);
@@ -848,6 +899,10 @@ export class Bicycle {
     this.crank = new THREE.Mesh(cr.build(), mat);
     this.crank.position.set(0, 0.33, 0);
     this.root.add(this.crank);
+  }
+  setKind(kind: 'normal' | 'ecycle') {
+    this.kind = kind;
+    this.frames.normal.visible = kind === 'normal'; this.frames.ecycle.visible = kind === 'ecycle';
   }
   place(x: number, z: number, yaw: number) { this.x = x; this.z = z; this.yaw = yaw; this.root.position.set(x, 0, z); this.root.rotation.set(0, yaw, 0); }
   /** Lean into turns, spin wheels with distance travelled. */

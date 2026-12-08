@@ -1,8 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Lang } from '@sajag/shared/src/types';
-import { trp } from '@sajag/shared/src/i18nPhone';
+import { trp, type PhoneStrKey } from '@sajag/shared/src/i18nPhone';
 import './phone.css';
 import { REELS, type Reel } from './reelzFeed';
+import {
+  IconAdult, IconBack, IconCall, IconCase, IconChannel, IconCheck, IconCross, IconGlobe, IconHeart, IconHelp, IconLock, IconMap, IconMessages,
+  IconNavBack, IconNavDown, IconNavHome, IconPin, IconQuestion, IconReelz, IconRide, IconWalk, IconWallet, IconWarn, IconWellbeing,
+  Wallpaper, clockParts, dateText, fill, initials, makeT, rupees, timeText, type IconProps,
+} from './phone/kit';
+import { RideApp, type PhoneRide, type RideQuoteView, type RideReceipt, type RideDest } from './phone/RideApp';
+import { WalletApp, type PhoneWallet } from './phone/WalletApp';
+import type { RideKind } from './phone/kit';
+
+export type { PhoneRide, RideQuoteView, RideReceipt, PhoneWallet, RideKind };
 
 // ---------- Contract (wired by GamePage) ----------
 export interface PhoneAction { id: string; label: string; kind?: 'safe' | 'danger' | 'neutral' }
@@ -16,28 +26,47 @@ export interface PhoneMessage {
 }
 export interface PhoneThread { id: string; name: string; subtitle?: string; color?: string; unknown?: boolean; /* unknown number styling + warning chip */ messages: PhoneMessage[]; unread: number }
 export interface PhonePlace { id: string; name: string; area: 'Home' | 'School' | 'Town'; unlocked: boolean; here?: boolean; target?: boolean;
-  /** Set when an auto can take you there (one gate per building, every town place): the name shown in the ride app. */
+  /** Set when a ride can take you there (one gate per building, every town place): the name shown in the ride app. */
   ride?: { name: string; here: boolean };
-  /** The map offers an auto to this place (false inside the building you are already in). */
+  /** The map offers a ride to this place (false inside the building you are already in). */
   auto?: boolean }
 export interface PhoneContact { id: string; name: string; role: string; color?: string; tip: string /* what they say when you "call" */ }
-export type PhoneApp = 'home' | 'messages' | 'map' | 'case' | 'calls' | 'help' | 'reelz' | 'wellbeing' | 'ride' | 'channel';
+export type PhoneApp = 'home' | 'messages' | 'map' | 'case' | 'calls' | 'help' | 'reelz' | 'wellbeing' | 'ride' | 'channel' | 'wallet';
 export interface PhoneWellbeing { screenMin: number; reelzMin: number; focus: boolean; bedtime: boolean; summary: boolean; timer: number; held: number }
-export interface PhoneRide { phase: 'coming' | 'boarding' | 'riding' | 'arrived'; destName: string; etaSec: number; fast: boolean }
 export interface PhoneChannel { subs: number; stage: number; postcards: { id: string; name: string; filmed: boolean }[] }
+/** Everything the ride app needs besides the live `ride`. */
+export interface PhoneRideApp {
+  night: boolean;
+  quote: (placeId: string) => RideQuoteView | null;
+  recent: string[];
+  receipt: RideReceipt | null;
+  onBook: (placeId: string, kind: RideKind, share: boolean) => boolean;
+  onShare: (on: boolean) => void;
+  onPlate: (ok: boolean) => void;
+  onRate: (stars: number) => void;
+  onReceiptDone: () => void;
+}
 export interface PhoneProps {
   lang: Lang; playerName: string;
   clock: { day: number; minutes: number };
   threads: PhoneThread[];
   places: PhonePlace[];
   contacts: PhoneContact[];
-  caseBoard: React.ReactNode;            // rendered inside the Case Board app
+  /** Rendered inside the Case Board app when `onOpenCaseBoard` is not given (legacy embedded board). */
+  caseBoard: React.ReactNode;
+  /** Opens the full-screen Case Board (stream D's ui/CaseBoard.tsx). When set, the Case Board icon calls it. */
+  onOpenCaseBoard?: () => void;
+  /** Shown at the top of the Map app (stream D: the Safe City hotspot map). */
+  mapExtra?: ReactNode;
   startApp?: PhoneApp;
   startThread?: string;
   /** Bedtime mode after 22:00: the whole screen turns grey. */
   grey?: boolean;
   wellbeing: PhoneWellbeing;
   ride: PhoneRide | null;
+  /** Ride app wiring; without it the ride app falls back to booking an auto with onRequestRide. */
+  rideApp?: PhoneRideApp;
+  wallet?: PhoneWallet;
   channel: PhoneChannel;
   /** Reelz: why the feed is closed right now, if it is. */
   reelzBlock: 'timer' | 'focus' | null;
@@ -53,21 +82,8 @@ export interface PhoneProps {
 }
 
 // ---------- helpers ----------
-const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
-
-function clockParts(minutes: number, lang: Lang) {
-  const m = ((Math.floor(minutes) % 1440) + 1440) % 1440;
-  const h24 = Math.floor(m / 60);
-  const h = h24 % 12 === 0 ? 12 : h24 % 12;
-  return { hm: `${h}:${String(m % 60).padStart(2, '0')}`, ap: trp(h24 < 12 ? 'am' : 'pm', lang) };
-}
-const timeText = (minutes: number, lang: Lang) => { const c = clockParts(minutes, lang); return `${c.hm} ${c.ap}`; };
 const stampText = (at: { day: number; minutes: number }, lang: Lang) => `${fill(trp('day', lang), { n: at.day })} · ${timeText(at.minutes, lang)}`;
 const atValue = (at: { day: number; minutes: number }) => at.day * 1440 + at.minutes;
-const initials = (name: string) => {
-  const w = name.replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).filter(Boolean);
-  return ((w[0]?.[0] ?? '?') + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase();
-};
 
 // Make web addresses in SMS text look like links (they are never clickable: that is the lesson).
 const LINK_RE = /((?:https?:\/\/)?(?:[\w-]+\.)+(?:com|in|net|org|xyz|ly|co|link|top|info|online|site|app|me)(?:\/[^\s]*)?)/gi;
@@ -76,103 +92,50 @@ function SmsText({ text }: { text: string }) {
   return <>{parts.map((p, i) => (i % 2 === 1 ? <span key={i} className="ph-link">{p}</span> : p))}</>;
 }
 
-// ---------- icons ----------
-type IconProps = { className?: string };
-const Svg = ({ children, className, vb = '0 0 24 24' }: { children: ReactNode; className?: string; vb?: string }) => (
-  <svg className={className} viewBox={vb} aria-hidden="true" focusable="false">{children}</svg>
-);
-const IconMessages = (p: IconProps) => (
-  <Svg {...p}><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.6 3.8a.6.6 0 0 1-1-.46V16A2.5 2.5 0 0 1 4 13.5z" fill="currentColor" /><circle cx="8.5" cy="9.6" r="1.25" fill="var(--ph-icon-ink)" /><circle cx="12" cy="9.6" r="1.25" fill="var(--ph-icon-ink)" /><circle cx="15.5" cy="9.6" r="1.25" fill="var(--ph-icon-ink)" /></Svg>
-);
-const IconMap = (p: IconProps) => (
-  <Svg {...p}><path d="M3 6.2 8.5 4l7 2.4L21 4.3v13.5L15.5 20l-7-2.4L3 19.7z" fill="currentColor" opacity=".45" /><path d="M8.5 4v13.6M15.5 6.4V20" stroke="currentColor" strokeWidth="1.4" fill="none" /><path d="M12 6.2a3.6 3.6 0 0 0-3.6 3.6c0 2.7 3.6 6.4 3.6 6.4s3.6-3.7 3.6-6.4A3.6 3.6 0 0 0 12 6.2z" fill="currentColor" /><circle cx="12" cy="9.8" r="1.4" fill="var(--ph-icon-ink)" /></Svg>
-);
-const IconCase = (p: IconProps) => (
-  <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="2.2" fill="currentColor" opacity=".45" /><rect x="5.6" y="6.6" width="5.4" height="4.6" rx=".6" fill="currentColor" /><rect x="13" y="12.4" width="5.4" height="4.8" rx=".6" fill="currentColor" /><path d="M8.3 9 15.7 14.8" stroke="var(--ph-icon-ink)" strokeWidth="1.3" strokeDasharray="1.6 1.4" /><circle cx="8.3" cy="6.6" r="1.3" fill="var(--ph-icon-ink)" /><circle cx="15.7" cy="12.4" r="1.3" fill="var(--ph-icon-ink)" /></Svg>
-);
-const IconCall = (p: IconProps) => (
-  <Svg {...p}><path d="M6.6 3.3 9 3a1 1 0 0 1 1 .66l1.1 3.3a1 1 0 0 1-.3 1.07L9.3 9.4a12 12 0 0 0 5.3 5.3l1.37-1.5a1 1 0 0 1 1.07-.3l3.3 1.1a1 1 0 0 1 .66 1l-.3 2.4A2.6 2.6 0 0 1 18.1 20 14.6 14.6 0 0 1 4 5.9a2.6 2.6 0 0 1 2.6-2.6z" fill="currentColor" /></Svg>
-);
-const IconHelp = (p: IconProps) => (
-  <Svg {...p}><path d="M12 2.6 19.6 5.6v5.6c0 4.6-3.2 8.4-7.6 10.2-4.4-1.8-7.6-5.6-7.6-10.2V5.6z" fill="currentColor" /><path d="M12 16.4s-4-2.5-4-5.3A2.2 2.2 0 0 1 12 9.8a2.2 2.2 0 0 1 4 1.3c0 2.8-4 5.3-4 5.3z" fill="var(--ph-icon-ink)" /></Svg>
-);
-const IconBack = (p: IconProps) => <Svg {...p}><path d="M15.5 4.5 7.5 12l8 7.5" stroke="currentColor" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>;
-const IconNavBack = (p: IconProps) => <Svg {...p}><path d="M16.5 5.5v13L6.5 12z" stroke="currentColor" strokeWidth="2" fill="none" strokeLinejoin="round" /></Svg>;
-const IconNavHome = (p: IconProps) => <Svg {...p}><circle cx="12" cy="12" r="6.5" stroke="currentColor" strokeWidth="2" fill="none" /></Svg>;
-const IconNavDown = (p: IconProps) => <Svg {...p}><path d="M6 9.5 12 15.5l6-6" stroke="currentColor" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>;
-const IconLock = (p: IconProps) => <Svg {...p}><rect x="5" y="10.5" width="14" height="10" rx="2" fill="currentColor" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" strokeWidth="2.2" fill="none" /></Svg>;
-const IconPin = (p: IconProps) => <Svg {...p}><path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5c0 4.9 6.5 12.5 6.5 12.5s6.5-7.6 6.5-12.5A6.5 6.5 0 0 0 12 2.5z" fill="currentColor" /><circle cx="12" cy="9" r="2.4" fill="#fff" /></Svg>;
-const IconWarn = (p: IconProps) => <Svg {...p}><path d="M12 3 22 20.5H2z" fill="currentColor" /><path d="M12 9.5v5" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" /><circle cx="12" cy="17.4" r="1.3" fill="#fff" /></Svg>;
-const IconCheck = (p: IconProps) => <Svg {...p}><circle cx="12" cy="12" r="10" fill="currentColor" /><path d="m7.2 12.4 3.2 3.2 6.4-6.8" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>;
-const IconCross = (p: IconProps) => <Svg {...p}><circle cx="12" cy="12" r="10" fill="currentColor" /><path d="m8.5 8.5 7 7m0-7-7 7" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" /></Svg>;
-const IconQuestion = (p: IconProps) => <Svg {...p}><path d="M9.3 9.2a2.8 2.8 0 1 1 3.9 2.6c-.8.35-1.2.9-1.2 1.8v.6" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="round" /><circle cx="12" cy="17.6" r="1.35" fill="currentColor" /></Svg>;
-const IconAdult = (p: IconProps) => <Svg {...p}><circle cx="9" cy="7" r="3.2" fill="currentColor" /><path d="M3.5 20c0-3.6 2.5-6.3 5.5-6.3s5.5 2.7 5.5 6.3z" fill="currentColor" /><circle cx="17" cy="10" r="2.3" fill="currentColor" opacity=".7" /><path d="M13.6 20c.2-2.8 1.6-4.7 3.4-4.7s3.4 1.9 3.5 4.7z" fill="currentColor" opacity=".7" /></Svg>;
-const IconGlobe = (p: IconProps) => <Svg {...p}><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" fill="none" /><path d="M3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18" stroke="currentColor" strokeWidth="1.6" fill="none" /></Svg>;
-const IconReelz = (p: IconProps) => (
-  <Svg {...p}><rect x="4" y="2.5" width="16" height="19" rx="4" fill="currentColor" /><path d="M10 8.6v6.8l5.6-3.4z" fill="var(--ph-icon-ink)" /><path d="M4.6 6.5h14.8" stroke="var(--ph-icon-ink)" strokeWidth="1.1" opacity=".5" /></Svg>
-);
-const IconWellbeing = (p: IconProps) => (
-  <Svg {...p}><path d="M12 21.2c-5-3.1-8.4-6.3-8.4-10.2A4.6 4.6 0 0 1 12 8.3 4.6 4.6 0 0 1 20.4 11c0 3.9-3.4 7.1-8.4 10.2z" fill="currentColor" /><path d="M7.5 13h2.6l1.4-2.6 2 4.4 1.3-1.8h2.2" stroke="var(--ph-icon-ink)" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
-);
-const IconRide = (p: IconProps) => (
-  <Svg {...p}><path d="M3.5 15.5V10c0-2.8 2-5 5-5h6.2c1.6 0 2.7.8 3.3 2.2l2.3 5.3v3z" fill="currentColor" /><path d="M8.5 7.2h5.4l1.8 4H8.5z" fill="var(--ph-icon-ink)" opacity=".8" /><circle cx="7" cy="17" r="2.6" fill="currentColor" stroke="var(--ph-icon-ink)" strokeWidth="1.3" /><circle cx="17.6" cy="17" r="2.6" fill="currentColor" stroke="var(--ph-icon-ink)" strokeWidth="1.3" /></Svg>
-);
-const IconChannel = (p: IconProps) => (
-  <Svg {...p}><rect x="2.5" y="7" width="13" height="11" rx="2.4" fill="currentColor" /><path d="m16.5 10.6 5-2.8v9.4l-5-2.8z" fill="currentColor" /><circle cx="6.5" cy="10.8" r="1.4" fill="var(--ph-icon-ink)" /><path d="M5 3.5h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></Svg>
-);
-const IconHeart = (p: IconProps) => <Svg {...p}><path d="M12 20.5C6.6 16.9 3 13.8 3 9.6A4.6 4.6 0 0 1 12 7.8a4.6 4.6 0 0 1 9 1.8c0 4.2-3.6 7.3-9 10.9z" fill="currentColor" /></Svg>;
-const IconWalk = (p: IconProps) => <Svg {...p}><circle cx="13" cy="4.2" r="2" fill="currentColor" /><path d="m9.5 21 2.2-6.2 2.6 2.4V21M8 11.5l2.4-3.6 3.4.4 1.6 3.2 2.6 1M11.7 14.8l.9-6.3" stroke="currentColor" strokeWidth="2.1" fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>;
 const AREA_ICON: Record<PhonePlace['area'], (p: IconProps) => JSX.Element> = {
-  Home: (p) => <Svg {...p}><path d="M3 11 12 3.5 21 11v9.5h-6.5v-6h-5v6H3z" fill="currentColor" /></Svg>,
-  School: (p) => <Svg {...p}><path d="M12 2.5v5" stroke="currentColor" strokeWidth="1.6" /><path d="M12 2.5h5l-1.4 1.6L17 5.7h-5z" fill="currentColor" /><path d="M2.5 12.5 12 7.5l9.5 5v8h-7v-4.5h-5v4.5h-7z" fill="currentColor" /></Svg>,
-  Town: (p) => <Svg {...p}><path d="M2.5 20.5V10l5-3.5 5 3.5v10.5zM13.5 20.5V5.5l4-2.5 4 2.5v15z" fill="currentColor" /></Svg>,
+  Home: (p) => <svg className={p.className} viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3.5 21 11v9.5h-6.5v-6h-5v6H3z" fill="currentColor" /></svg>,
+  School: (p) => <svg className={p.className} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v5" stroke="currentColor" strokeWidth="1.6" /><path d="M12 2.5h5l-1.4 1.6L17 5.7h-5z" fill="currentColor" /><path d="M2.5 12.5 12 7.5l9.5 5v8h-7v-4.5h-5v4.5h-7z" fill="currentColor" /></svg>,
+  Town: (p) => <svg className={p.className} viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 20.5V10l5-3.5 5 3.5v10.5zM13.5 20.5V5.5l4-2.5 4 2.5v15z" fill="currentColor" /></svg>,
 };
 
-// A rangoli drawn in SVG for the home-screen wallpaper.
-function Rangoli({ className }: IconProps) {
-  const petals = (n: number, rx: number, ry: number, cy: number) =>
-    Array.from({ length: n }, (_, i) => <ellipse key={i} cx="0" cy={cy} rx={rx} ry={ry} transform={`rotate(${(360 / n) * i})`} />);
-  const dots = (n: number, r: number, size: number) =>
-    Array.from({ length: n }, (_, i) => { const a = (Math.PI * 2 * i) / n; return <circle key={i} cx={Math.cos(a) * r} cy={Math.sin(a) * r} r={size} />; });
-  return (
-    <svg className={className} viewBox="-100 -100 200 200" aria-hidden="true" focusable="false">
-      <g fill="none" stroke="currentColor" strokeWidth="1.4">
-        <circle r="96" strokeDasharray="2 5" />
-        <circle r="84" />
-        <g>{petals(16, 9, 22, -62)}</g>
-        <circle r="44" />
-        <g>{petals(8, 11, 24, -26)}</g>
-        <circle r="10" />
-      </g>
-      <g fill="currentColor">{dots(32, 90, 2)}{dots(8, 52, 3.2)}<circle r="4" /></g>
-    </svg>
-  );
-}
-
-// ---------- the component ----------
+// ---------- apps ----------
 type AppId = Exclude<PhoneApp, 'home'>;
-const APPS: { id: AppId; label: Parameters<typeof trp>[0]; Icon: (p: IconProps) => JSX.Element }[] = [
-  { id: 'messages', label: 'appMessages', Icon: IconMessages },
-  { id: 'calls', label: 'appCalls', Icon: IconCall },
-  { id: 'reelz', label: 'appReelz', Icon: IconReelz },
-  { id: 'map', label: 'appMap', Icon: IconMap },
-  { id: 'ride', label: 'appRide', Icon: IconRide },
-  { id: 'channel', label: 'appChannel', Icon: IconChannel },
-  { id: 'wellbeing', label: 'appWellbeing', Icon: IconWellbeing },
-  { id: 'case', label: 'appCase', Icon: IconCase },
-  { id: 'help', label: 'appHelp', Icon: IconHelp },
-];
+const APP: Record<AppId, { label: PhoneStrKey; Icon: (p: IconProps) => JSX.Element }> = {
+  messages: { label: 'appMessages', Icon: IconMessages },
+  calls: { label: 'appCalls', Icon: IconCall },
+  ride: { label: 'appRide', Icon: IconRide },
+  wallet: { label: 'appWallet', Icon: IconWallet },
+  map: { label: 'appMap', Icon: IconMap },
+  reelz: { label: 'appReelz', Icon: IconReelz },
+  channel: { label: 'appChannel', Icon: IconChannel },
+  wellbeing: { label: 'appWellbeing', Icon: IconWellbeing },
+  case: { label: 'appCase', Icon: IconCase },
+  help: { label: 'appHelp', Icon: IconHelp },
+};
+const GRID: AppId[] = ['map', 'reelz', 'channel', 'wellbeing', 'case', 'help'];
+const DOCK: AppId[] = ['messages', 'calls', 'ride', 'wallet'];
 const AREAS: PhonePlace['area'][] = ['Home', 'School', 'Town'];
 const AREA_KEY = { Home: 'areaHome', School: 'areaSchool', Town: 'areaTown' } as const;
 
+/** Game minute of the last unlock: the lock screen shows again after an hour of game time or with new messages. */
+let lastUnlock = -1e9;
+let lastSeenUnread = 0;
+
 export function Phone(props: PhoneProps) {
   const { lang, playerName, clock, threads, places, contacts, caseBoard, onOpenThread, onAct, onClose } = props;
-  const t = (k: Parameters<typeof trp>[0], vars?: Record<string, string | number>) => (vars ? fill(trp(k, lang), vars) : trp(k, lang));
+  const t = makeT(lang);
 
+  const totalUnread = threads.reduce((n, x) => n + Math.max(0, x.unread), 0);
+  const nowAbs = clock.day * 1440 + clock.minutes;
+  const [locked, setLocked] = useState(() => !props.startApp && !props.startThread && (nowAbs - lastUnlock > 60 || totalUnread > lastSeenUnread));
+  const [unlocking, setUnlocking] = useState(false);
   const [app, setApp] = useState<PhoneApp>(props.startThread ? 'messages' : props.startApp ?? 'home');
   const [threadId, setThreadId] = useState<string | null>(props.startThread ?? null);
   const [calleeId, setCalleeId] = useState<string | null>(null);
   const [callSecs, setCallSecs] = useState(0);
+  const [dir, setDir] = useState<'open' | 'close' | 'push' | 'pop'>('open');
+  const [rideDest, setRideDest] = useState<string | null>(null);
+  const [banner, setBanner] = useState<{ key: number; thread: PhoneThread } | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
@@ -182,8 +145,8 @@ export function Phone(props: PhoneProps) {
 
   // Follow the caller if it asks for a different start app / thread while the phone is open.
   useEffect(() => {
-    if (props.startThread) { setApp('messages'); setThreadId(props.startThread); setCalleeId(null); }
-    else if (props.startApp) { setApp(props.startApp); setThreadId(null); setCalleeId(null); }
+    if (props.startThread) { setLocked(false); setApp('messages'); setThreadId(props.startThread); setCalleeId(null); }
+    else if (props.startApp) { setLocked(false); setApp(props.startApp); setThreadId(null); setCalleeId(null); }
   }, [props.startApp, props.startThread]);
 
   const thread = threadId ? threads.find((x) => x.id === threadId) ?? null : null;
@@ -191,15 +154,27 @@ export function Phone(props: PhoneProps) {
 
   // Mark the open thread read (also when new messages arrive while it is open).
   useEffect(() => {
-    if (app === 'messages' && thread && thread.unread > 0) onOpenThread(thread.id);
-  }, [app, thread?.id, thread?.unread]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!locked && app === 'messages' && thread && thread.unread > 0) onOpenThread(thread.id);
+  }, [locked, app, thread?.id, thread?.unread]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Heads-up banner when a message arrives while the phone is in your hand.
+  const prevUnread = useRef(totalUnread);
+  useEffect(() => {
+    if (totalUnread > prevUnread.current && !locked) {
+      const th = [...threads].filter((x) => x.unread > 0 && x.id !== threadId).sort((a, b) => atValue(b.messages[b.messages.length - 1].at) - atValue(a.messages[a.messages.length - 1].at))[0];
+      if (th) setBanner({ key: Date.now(), thread: th });
+    }
+    prevUnread.current = totalUnread;
+  }, [totalUnread]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!banner) return; const id = window.setTimeout(() => setBanner(null), 4200); return () => window.clearTimeout(id); }, [banner]);
+  useEffect(() => () => { lastSeenUnread = prevUnread.current; }, []);
 
   // Escape closes the phone. Capture phase on window + stopPropagation so the game's pause menu stays shut.
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.stopPropagation(); e.stopImmediatePropagation(); e.preventDefault(); closeRef.current(); return; }
       if (e.key === 'Tab' && rootRef.current) {
-        const f = [...rootRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')];
+        const f = [...rootRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), input, [href], [tabindex]:not([tabindex="-1"])')];
         if (!f.length) return;
         const first = f[0], last = f[f.length - 1], a = document.activeElement;
         if (!rootRef.current.contains(a)) { e.preventDefault(); first.focus(); }
@@ -212,7 +187,7 @@ export function Phone(props: PhoneProps) {
   }, []);
 
   // Move focus into the new screen whenever the view changes (the button that was pressed may be gone).
-  const viewKey = `${app}|${threadId ?? ''}|${calleeId ?? ''}`;
+  const viewKey = `${locked ? 'lock' : app}|${threadId ?? ''}|${calleeId ?? ''}`;
   useEffect(() => { viewRef.current?.focus({ preventScroll: true }); }, [viewKey]);
 
   // Keep the conversation scrolled to the newest message.
@@ -230,26 +205,33 @@ export function Phone(props: PhoneProps) {
     return () => window.clearInterval(id);
   }, [calleeId]);
 
-  const totalUnread = threads.reduce((n, x) => n + Math.max(0, x.unread), 0);
   const sortedThreads = useMemo(() => {
     const last = (x: PhoneThread) => (x.messages.length ? atValue(x.messages[x.messages.length - 1].at) : -1);
     return [...threads].sort((a, b) => last(b) - last(a));
   }, [threads]);
 
-  const openApp = (a: PhoneApp) => { setApp(a); setThreadId(null); setCalleeId(null); };
-  const openThread = (id: string) => { setApp('messages'); setThreadId(id); onOpenThread(id); };
+  const unlock = () => {
+    lastUnlock = nowAbs;
+    setUnlocking(true);
+    window.setTimeout(() => { setLocked(false); setUnlocking(false); setDir('close'); }, 260);
+  };
+  const openApp = (a: PhoneApp) => {
+    if (a === 'case' && props.onOpenCaseBoard) { props.onOpenCaseBoard(); return; }
+    setDir(a === 'home' ? 'close' : 'open'); setApp(a); setThreadId(null); setCalleeId(null); if (a !== 'ride') setRideDest(null);
+  };
+  const openThread = (id: string) => { setDir(app === 'messages' ? 'push' : 'open'); setApp('messages'); setThreadId(id); onOpenThread(id); };
   const goBack = () => {
-    if (app === 'messages' && threadId) setThreadId(null);
-    else if (app === 'calls' && calleeId) setCalleeId(null);
+    if (locked) { onClose(); return; }
+    if (app === 'messages' && threadId) { setDir('pop'); setThreadId(null); }
+    else if (app === 'calls' && calleeId) { setDir('pop'); setCalleeId(null); }
     else if (app !== 'home') openApp('home');
     else onClose();
   };
 
   const clk = clockParts(clock.minutes, lang);
-  const dayLabel = t('day', { n: clock.day });
 
   // ---------- screens ----------
-  const header = (title: string, opts?: { back?: boolean; sub?: ReactNode; lead?: ReactNode }) => (
+  const header = (title: string, opts?: { sub?: ReactNode; lead?: ReactNode; right?: ReactNode }) => (
     <header className="ph-head">
       <button type="button" className="ph-head-back" onClick={goBack} aria-label={t('back')}><IconBack /></button>
       {opts?.lead}
@@ -257,6 +239,7 @@ export function Phone(props: PhoneProps) {
         <h2>{title}</h2>
         {opts?.sub && <p>{opts.sub}</p>}
       </div>
+      {opts?.right && <div className="ph-head-right">{opts.right}</div>}
     </header>
   );
 
@@ -266,40 +249,73 @@ export function Phone(props: PhoneProps) {
     </span>
   );
 
+  const appIcon = (id: AppId, withLabel = true) => {
+    const { label, Icon } = APP[id];
+    const badge = id === 'messages' ? totalUnread : 0;
+    return (
+      <button key={id} type="button" className={`ph-app ph-app-${id}`} onClick={() => openApp(id)} aria-label={t(label) + (badge ? `, ${t('unreadCount', { n: badge })}` : '')}>
+        <span className="ph-app-icon"><Icon />{badge > 0 && <span className="ph-badge">{badge}</span>}</span>
+        {withLabel && <span className="ph-app-label">{t(label)}</span>}
+      </button>
+    );
+  };
+
+  function notifCards(max: number, onTap: (id: string) => void) {
+    return sortedThreads.filter((x) => x.unread > 0).slice(0, max).map((x) => {
+      const last = x.messages[x.messages.length - 1];
+      return (
+        <button key={x.id} type="button" className={`ph-notif${x.unknown ? ' unknown' : ''}`} onClick={() => onTap(x.id)}>
+          <span className="ph-notif-icon"><IconMessages /></span>
+          <span className="ph-notif-body">
+            <span className="ph-notif-top"><b>{t('appMessages')}</b><time>{timeText(last.at.minutes, lang)}</time></span>
+            <span className="ph-notif-from">{x.name}{x.unread > 1 && <small> · {x.unread}</small>}</span>
+            <span className="ph-notif-text">{last.text}</span>
+          </span>
+        </button>
+      );
+    });
+  }
+
+  function LockScreen() {
+    return (
+      <div className={`ph-lock${unlocking ? ' out' : ''}`}>
+        <Wallpaper className="ph-wall" />
+        <div className="ph-lock-top">
+          <span className="ph-lock-ic"><IconLock /></span>
+          <p className="ph-lock-date">{dateText(clock.day, lang)}</p>
+          <p className="ph-lock-time">{clk.hm}<small>{clk.ap}</small></p>
+        </div>
+        <div className="ph-lock-notifs">
+          {totalUnread > 0 ? notifCards(3, (id) => { lastUnlock = nowAbs; setLocked(false); openThread(id); }) : <p className="ph-lock-none">{t('lockNone')}</p>}
+        </div>
+        <button type="button" className="ph-unlock" onClick={unlock}
+          onPointerDown={(e) => { (e.currentTarget as HTMLElement).dataset.y = String(e.clientY); }}
+          onPointerUp={(e) => { const y = Number((e.currentTarget as HTMLElement).dataset.y ?? e.clientY); if (y - e.clientY > 30) unlock(); }}>
+          <span className="ph-unlock-bar" aria-hidden="true" />
+          {t('lockSwipe')}
+        </button>
+      </div>
+    );
+  }
+
   function HomeScreen() {
-    const latest = sortedThreads.find((x) => x.unread > 0);
-    const lastMsg = latest?.messages[latest.messages.length - 1];
+    const w = props.wallet;
     return (
       <div className="ph-home">
-        <Rangoli className="ph-rangoli" />
-        <div className="ph-widget">
-          <p className="ph-widget-time"><span>{clk.hm}</span> <small>{clk.ap}</small></p>
-          <p className="ph-widget-day">{dayLabel}</p>
-          <p className="ph-widget-hi">{t('greeting', { name: playerName })}</p>
-        </div>
-        {latest && lastMsg && (
-          <button type="button" className={`ph-notif${latest.unknown ? ' unknown' : ''}`} onClick={() => openThread(latest.id)}>
-            <span className="ph-notif-icon"><IconMessages /></span>
-            <span className="ph-notif-body">
-              <span className="ph-notif-top">
-                <b>{totalUnread === 1 ? t('newOne') : t('newMany', { n: totalUnread })}</b>
-                <time>{timeText(lastMsg.at.minutes, lang)}</time>
-              </span>
-              <span className="ph-notif-from">{latest.name}</span>
-              <span className="ph-notif-text">{lastMsg.text}</span>
-            </span>
-          </button>
-        )}
-        <nav className="ph-apps" aria-label={t('phoneLabel')}>
-          {APPS.map(({ id, label, Icon }) => (
-            <button key={id} type="button" className={`ph-app ph-app-${id}`} onClick={() => openApp(id)}>
-              <span className="ph-app-icon"><Icon />
-                {id === 'messages' && totalUnread > 0 && <span className="ph-badge" aria-label={t('unreadCount', { n: totalUnread })}>{totalUnread}</span>}
-              </span>
-              <span className="ph-app-label">{t(label)}</span>
+        <Wallpaper className="ph-wall dim" />
+        <div className="ph-glance">
+          <p className="ph-glance-date">{dateText(clock.day, lang, { weekday: 'short', day: 'numeric', month: 'short' })}</p>
+          <p className="ph-glance-hi">{t('greeting', { name: playerName })}</p>
+          {w && (
+            <button type="button" className="ph-glance-chip" onClick={() => openApp('wallet')}>
+              <IconWallet /><b>{rupees(w.balance)}</b>
+              <small>{w.pocketInDays === 0 ? t('walletPocketToday') : t('walletPocketIn', { n: w.pocketInDays })}</small>
             </button>
-          ))}
-        </nav>
+          )}
+        </div>
+        {totalUnread > 0 && <div className="ph-home-notifs">{notifCards(1, openThread)}</div>}
+        <nav className="ph-grid" aria-label={t('phoneLabel')}>{GRID.map((id) => appIcon(id))}</nav>
+        <nav className="ph-dock" aria-label={t('dock')}>{DOCK.map((id) => appIcon(id))}</nav>
       </div>
     );
   }
@@ -307,7 +323,7 @@ export function Phone(props: PhoneProps) {
   function ThreadList() {
     return (
       <>
-        {header(t('appMessages'))}
+        {header(t('appMessages'), { sub: totalUnread ? t('unreadCount', { n: totalUnread }) : undefined })}
         <div className="ph-body ph-threads">
           {sortedThreads.length === 0 && <p className="ph-empty">{t('noMessages')}</p>}
           <ul>
@@ -393,10 +409,15 @@ export function Phone(props: PhoneProps) {
   }
 
   function MapScreen() {
+    const bookRide = (id: string) => {
+      if (props.rideApp) { setRideDest(id); setDir('push'); setApp('ride'); }
+      else props.onRequestRide(id);
+    };
     return (
       <>
         {header(t('appMap'), { sub: t('mapWalkHint') })}
         <div className="ph-body ph-map">
+          {props.mapExtra}
           {AREAS.filter((a) => places.some((p) => p.area === a)).map((area) => {
             const AreaIcon = AREA_ICON[area];
             return (
@@ -410,7 +431,7 @@ export function Phone(props: PhoneProps) {
                       {p.here ? <span className="ph-place-tag here">{t('youAreHere')}</span> : !p.unlocked ? <span className="ph-place-tag">{t('locked')}</span> : (
                         <span className="ph-place-acts">
                           <button type="button" className="ph-place-btn" onClick={() => props.onWalk(p.id)} aria-label={`${t('mapWalk')}: ${p.name}`}><IconWalk />{t('mapWalk')}</button>
-                          {p.auto && <button type="button" className="ph-place-btn auto" onClick={() => props.onRequestRide(p.id)} aria-label={`${t('appRide')}: ${p.name}`}><IconRide /></button>}
+                          {p.auto && <button type="button" className="ph-place-btn auto" onClick={() => bookRide(p.id)} aria-label={`${t('appRide')}: ${p.name}`}><IconRide /></button>}
                         </span>
                       )}
                     </li>
@@ -424,7 +445,8 @@ export function Phone(props: PhoneProps) {
     );
   }
 
-  function RideScreen() {
+  /** Fallback ride screen when the game has not wired the ride app (auto only, no fares). */
+  function LegacyRideScreen() {
     const r = props.ride;
     const dests = places.filter((p) => p.unlocked && p.ride);
     return (
@@ -432,31 +454,33 @@ export function Phone(props: PhoneProps) {
         {header(t('appRide'), { sub: t('rideHint') })}
         <div className="ph-body ph-ride">
           {r && (
-            <section className={`ph-trip phase-${r.phase}`} aria-live="polite">
-              <p className="ph-trip-k">{t('rideOnTrip')}</p>
+            <section className="ph-trip" aria-live="polite">
               <h3>{r.destName}</h3>
-              <div className="ph-trip-road" aria-hidden="true"><i style={{ left: `${r.phase === 'coming' ? 12 : r.phase === 'boarding' ? 30 : r.phase === 'riding' ? 62 : 92}%` }}><IconRide /></i></div>
-              <p className="ph-trip-eta">{r.phase === 'arrived' ? '✓' : t('rideEta', { n: Math.max(1, Math.round(r.etaSec)) })}</p>
-              <div className="ph-trip-acts">
-                <button type="button" role="switch" aria-checked={r.fast} className={`ph-switch-btn${r.fast ? ' on' : ''}`} onClick={() => props.onRideFast(!r.fast)}>⏩ {t('rideFastFwd')}</button>
-                <button type="button" className="ph-trip-cancel" onClick={props.onCancelRide}>{t('rideCancel')}</button>
-              </div>
+              <p>{r.phase === 'arrived' ? '✓' : t('rideEta', { n: Math.max(1, Math.round(r.etaSec)) })}</p>
+              <button type="button" className="sv-chip danger" onClick={props.onCancelRide}>{t('rideCancel')}</button>
             </section>
           )}
-          <h3 className="ph-ride-where">{t('rideWhere')}</h3>
-          <ul className="ph-ride-list">
+          <ul className="sv-list">
             {dests.map((p) => (
-              <li key={p.id}>
-                <button type="button" className="ph-ride-dest" disabled={!!r || p.ride!.here} onClick={() => props.onRequestRide(p.id)}>
-                  <span className="ph-place-pin"><IconPin /></span>
-                  <span className="ph-place-name">{p.ride!.name}</span>
-                  <span className="ph-ride-book">{p.ride!.here ? t('youAreHere') : t('rideBook')}</span>
-                </button>
-              </li>
+              <li key={p.id}><button type="button" className="sv-dest" disabled={!!r || p.ride!.here} onClick={() => props.onRequestRide(p.id)}><span className="sv-dest-ic"><IconPin /></span><span className="sv-dest-name">{p.ride!.name}</span></button></li>
             ))}
           </ul>
         </div>
       </>
+    );
+  }
+
+  function RideScreen() {
+    const ra = props.rideApp;
+    if (!ra) return LegacyRideScreen();
+    const group = (p: PhonePlace) => (p.area === 'Town' ? t('areaTown') : p.area === 'Home' ? t('areaHome') : t('areaSchool'));
+    const dests: RideDest[] = places.filter((p) => p.unlocked && p.ride).map((p) => ({ id: p.id, name: p.ride!.name, group: group(p), here: p.ride!.here }));
+    return (
+      <RideApp lang={lang} night={ra.night} balance={props.wallet?.balance ?? 0} pocketInDays={props.wallet?.pocketInDays ?? 0} initialDest={rideDest}
+        dests={dests} recent={ra.recent} ride={props.ride} receipt={ra.receipt} quote={ra.quote}
+        header={(title, o) => header(title, o)}
+        onBook={ra.onBook} onShare={ra.onShare} onPlate={ra.onPlate} onRate={ra.onRate} onReceiptDone={() => { ra.onReceiptDone(); }}
+        onFast={props.onRideFast} onCancel={props.onCancelRide} onWalk={props.onWalk} onWallet={() => openApp('wallet')} onPutAway={onClose} />
     );
   }
 
@@ -532,7 +556,7 @@ export function Phone(props: PhoneProps) {
           <ul>
             {contacts.map((c) => (
               <li key={c.id}>
-                <button type="button" className="ph-contact" onClick={() => setCalleeId(c.id)} aria-label={`${t('call')}: ${c.name}, ${c.role}`}>
+                <button type="button" className="ph-contact" onClick={() => { setDir('push'); setCalleeId(c.id); }} aria-label={`${t('call')}: ${c.name}, ${c.role}`}>
                   {avatar(c.name, c.color)}
                   <span className="ph-contact-main"><b>{c.name}</b><span>{c.role}</span></span>
                   <span className="ph-contact-dial"><IconCall /></span>
@@ -557,7 +581,7 @@ export function Phone(props: PhoneProps) {
         </div>
         <blockquote className="ph-call-tip"><p>{c.tip}</p></blockquote>
         <div className="ph-call-end">
-          <button type="button" className="ph-hangup" onClick={() => setCalleeId(null)} aria-label={t('hangUp')}>
+          <button type="button" className="ph-hangup" onClick={() => { setDir('pop'); setCalleeId(null); }} aria-label={t('hangUp')}>
             <IconCall />
           </button>
           <span aria-hidden="true">{t('hangUp')}</span>
@@ -604,10 +628,12 @@ export function Phone(props: PhoneProps) {
   }
 
   let screen: ReactNode;
-  if (app === 'home') screen = HomeScreen();
+  if (locked) screen = LockScreen();
+  else if (app === 'home') screen = HomeScreen();
   else if (app === 'messages') screen = thread ? Conversation({ th: thread }) : ThreadList();
   else if (app === 'map') screen = MapScreen();
   else if (app === 'ride') screen = RideScreen();
+  else if (app === 'wallet') screen = props.wallet ? <WalletApp lang={lang} w={props.wallet} today={clock.day} header={(title, o) => header(title, o)} /> : HelpScreen();
   else if (app === 'channel') screen = ChannelScreen();
   else if (app === 'wellbeing') screen = WellbeingScreen();
   else if (app === 'reelz') screen = <ReelzApp lang={lang} block={props.reelzBlock} onSwipe={props.onSwipe} onStop={() => openApp('home')} onOpenWb={() => openApp('wellbeing')} onBack={goBack} />;
@@ -615,7 +641,8 @@ export function Phone(props: PhoneProps) {
   else if (app === 'calls') screen = callee ? CallScreen({ c: callee }) : CallsScreen();
   else screen = HelpScreen();
 
-  const tone = app === 'calls' && callee ? 'call' : app;
+  const tone = locked ? 'lock' : app === 'calls' && callee ? 'call' : app;
+  const lightStatus = ['lock', 'home', 'call', 'reelz', 'messages', 'calls', 'ride', 'wallet', 'channel', 'wellbeing', 'case', 'help'].includes(tone) && tone !== 'map';
 
   return (
     <div className="ph-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -623,27 +650,34 @@ export function Phone(props: PhoneProps) {
         <span className="ph-key ph-key-power" aria-hidden="true" />
         <span className="ph-key ph-key-vol" aria-hidden="true" />
         <div className={`ph-screen tone-${tone}${props.grey ? ' grey' : ''}`}>
-          <div className="ph-status">
-            <span className="ph-status-time">{clk.hm}<small> {clk.ap}</small></span>
+          <div className={`ph-status${lightStatus ? '' : ' dark'}`}>
+            <span className="ph-status-time">{clk.hm}</span>
             <span className="ph-camera" aria-hidden="true" />
             <span className="ph-status-right">
-              <span className="ph-status-day">{dayLabel}</span>
+              {props.ride && <span className="ph-status-ride" aria-label={t('appRide')}><IconRide /></span>}
               <svg className="ph-signal" viewBox="0 0 18 12" role="img" aria-label={t('signal')}>
                 <rect x="0" y="8" width="3" height="4" rx=".6" /><rect x="5" y="5.5" width="3" height="6.5" rx=".6" /><rect x="10" y="3" width="3" height="9" rx=".6" /><rect x="15" y="0" width="3" height="12" rx=".6" opacity=".4" />
               </svg>
+              <span className="ph-net" aria-hidden="true">4G</span>
               <svg className="ph-battery" viewBox="0 0 26 12" role="img" aria-label={`${t('battery')} 78%`}>
-                <rect x=".75" y=".75" width="22" height="10.5" rx="2.6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                <rect x=".75" y=".75" width="22" height="10.5" rx="3" fill="none" stroke="currentColor" strokeWidth="1.5" />
                 <rect x="24" y="4" width="1.8" height="4" rx=".8" />
-                <rect x="2.6" y="2.6" width="14" height="6.8" rx="1.3" />
+                <rect x="2.6" y="2.6" width="14" height="6.8" rx="1.6" />
               </svg>
             </span>
           </div>
-          <div className="ph-view" ref={viewRef} tabIndex={-1} key={viewKey}>
+          {banner && (
+            <button type="button" key={banner.key} className="ph-banner" onClick={() => { setBanner(null); setLocked(false); openThread(banner.thread.id); }}>
+              {avatar(banner.thread.name, banner.thread.color, banner.thread.unknown)}
+              <span><b>{banner.thread.name}</b><span>{banner.thread.messages[banner.thread.messages.length - 1]?.text}</span></span>
+            </button>
+          )}
+          <div className={`ph-view anim-${dir}`} ref={viewRef} tabIndex={-1} key={viewKey}>
             {screen}
           </div>
-          <nav className="ph-nav" aria-label={t('phoneLabel')}>
+          <nav className="ph-nav" aria-label={t('navBar')}>
             <button type="button" onClick={goBack} aria-label={t('back')}><IconNavBack /></button>
-            <button type="button" onClick={() => openApp('home')} aria-label={t('home')}><IconNavHome /></button>
+            <button type="button" onClick={() => (locked ? unlock() : openApp('home'))} aria-label={t('home')}><IconNavHome /></button>
             <button type="button" onClick={onClose} aria-label={t('close')}><IconNavDown /></button>
           </nav>
         </div>

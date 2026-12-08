@@ -14,6 +14,7 @@ import { buildLandmarks } from './city/landmarks';
 import { buildPlaces } from './city/places';
 import { buildStreets } from './city/streets';
 import { buildFill } from './city/fill';
+import { buildCivic } from './city/civic';
 import { WorldKit, tileTexture, woodTexture, noiseTexture, canvasTexture, type AABB } from './builders';
 
 export type Zone = 'home' | 'school' | 'datacenter' | 'town';
@@ -447,8 +448,10 @@ export function buildWorld(quality: 'low' | 'medium' | 'high', opts: { captureMo
   const schoolSign = k.text('Shri Ram Vidyalaya · Est. 1987', { size: 6, color: '#8f3f2b', bg: '#f5ecd9', width: 1024, height: 128 });
   schoolSign.position.set(0, 3.0, 23.8); schoolSign.rotation.y = Math.PI; k.root.add(schoolSign);
 
-  // Reception (-8..8, 24..32)
-  P.receptionDesk(0, 29);
+  // Reception (-8..8, 24..32): the counter stands along the east side, so the way from the entrance (x 0, z 24)
+  // to the corridor door (x 0, z 32) stays open; Mr. Deshmukh works behind it.
+  P.receptionDesk(5, 27.2, -Math.PI / 2, 4);
+  chair(6.5, 28.2, Math.PI / 2, W.black);
   sofa(-6.5, 25.2, 0, W.fabricRed, 2.4);
   plant(7.3, 24.7); plant(-7.3, 31.3);
   P.noticeBoard(6.4, 31.8);
@@ -481,6 +484,25 @@ export function buildWorld(quality: 'low' | 'medium' | 'high', opts: { captureMo
     for (let i = 0; i < 6; i++) { const x = 25 + i * 1.6; k.model('Lab stool', 'School furniture', () => { k.cyl(x, 0, z + 1.7, 0.16, 0.2, 0.6, W.metal, 10); k.cyl(x, 0.6, z + 1.7, 0.2, 0.2, 0.06, k.mat('#2f6f8f'), 12); }); seatAt('science_lab', 'class', x, z + 1.7, Math.PI, 0.66); }
   }
   const periodic = k.text('H He Li Be B C N O F Ne', { size: 4, color: '#22423a', bg: '#e8f4ef' }); periodic.position.set(29, 2.4, 31.88); periodic.rotation.y = Math.PI; k.root.add(periodic);
+  // the teacher's corner by the west wall: whiteboard with today's experiments, demonstration trolley
+  P.board('Whiteboard', [22.15, 28], 4.2, 'z', 1);
+  plane(paint(1024, 400, (g, w, h) => {
+    g.fillStyle = '#fbfbf6'; g.fillRect(0, 0, w, h);
+    write(g, [['Acids & Bases · अम्ल और क्षार', 46, '#1d3a8a']], w / 2, 14, w * 0.9);
+    for (const [x, c, t] of [[150, '#e84a5f', 'Acid: blue → red'], [500, '#3d7fd8', 'Base: red → blue'], [850, '#7bdc5b', 'Neutral: no change']] as const) {
+      g.fillStyle = c; g.fillRect(x - 40, 110, 80, 150); g.fillStyle = '#333'; g.font = F(30); g.textAlign = 'center'; g.fillText(t, x, 300);
+    }
+    write(g, [['Lemon juice · Soap water · Salt water', 32, '#555']], w / 2, 340, w * 0.9);
+  }), 4.0, 1.5, 22.18, 1.8, 28, Math.PI / 2);
+  k.model('Demonstration trolley', 'School furniture', () => {
+    k.box(22.4, 0.8, 25.2, 23.2, 0.85, 26.4, k.mat('#2e3b3f')); k.box(22.45, 0.1, 25.25, 23.15, 0.14, 26.35, W.metal);
+    for (const [x, z] of [[22.45, 25.25], [23.15, 25.25], [22.45, 26.35], [23.15, 26.35]]) k.box(x - 0.03, 0, z - 0.03, x + 0.03, 0.8, z + 0.03, W.metal);
+    k.cyl(22.8, 0.85, 25.6, 0.07, 0.07, 0.2, W.glass, 10); k.cyl(22.8, 0.85, 26, 0.05, 0.06, 0.3, k.mat('#3dd6ff', { transparent: true, opacity: 0.8 }), 10);
+    k.colliders.push({ minX: 22.4, maxX: 23.2, minZ: 25.2, maxZ: 26.4, maxY: 0.85 });
+  });
+  P.almirah(35.45, 26.2);
+  P.framedArt(35.88, 1.7, 29.6, -Math.PI / 2, 1.4, 1.6, chart('Lab safety', ['Goggles on', 'Never taste', 'Wash hands', 'Tell the teacher'], '#fbf6e6', '#cc3b30', 360, 420));
+  k.model('Fire extinguisher', 'School furniture', () => { k.cyl(35.7, 0, 31.4, 0.11, 0.11, 0.55, W.red, 10); k.box(35.66, 0.55, 31.36, 35.74, 0.66, 31.44, W.black); });
   // Classrooms (-36..-22 and -22..-8, 35..46)
   for (const [x0, label] of [[-36, '8 A'], [-22, '8 B']] as const) {
     P.board('Blackboard', [x0 + 0.125, 40.5], 7, 'z', 1);
@@ -525,7 +547,22 @@ export function buildWorld(quality: 'low' | 'medium' | 'high', opts: { captureMo
   });
   P.stage();
   const banner = k.text('ANNUAL DAY · वार्षिकोत्सव', { size: 9, color: '#fff4d6', bg: '#8b1e2d', width: 1024, height: 128 }); banner.position.set(-39.5, 4.6, 64); banner.rotation.y = Math.PI / 2; k.root.add(banner);
-  for (let r = 0; r < 5; r++) for (let c = 0; c < 8; c++) { if (c === 4) continue; chair(-30 + r * 2.3, 57 + c * 2, Math.PI / 2, W.fabricRed); if (r < 3) seats.push({ x: -30 + r * 2.3, z: 57 + c * 2, yaw: -Math.PI / 2, y: 0.47, room: 'auditorium', kind: 'class' }); }
+  // Exam hall: the auditorium floor is set out with single exam desks (one pupil each, a gap all round) facing the
+  // stage, where the invigilator stands. The middle row (z 65) stays clear as the aisle.
+  k.model('Exam desks', 'School furniture', () => {
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 8; c++) {
+      if (c === 4) continue;
+      const x = -30 + r * 2.3, z = 57 + c * 2, dx = x - 0.62;
+      k.box(dx - 0.24, 0.7, z - 0.32, dx + 0.24, 0.75, z + 0.32, wood);                       // top
+      for (const s of [-1, 1]) k.box(dx - 0.22, 0, z + s * 0.29 - 0.025, dx + 0.22, 0.7, z + s * 0.29 + 0.025, darkWood); // side frames
+      k.box(dx - 0.2, 0.55, z - 0.27, dx + 0.2, 0.57, z + 0.27, darkWood);                     // book shelf
+      k.box(dx - 0.1, 0.75, z - 0.12, dx + 0.12, 0.752, z + 0.15, W.white, { shadow: false });  // answer sheet
+      k.colliders.push({ minX: dx - 0.24, maxX: dx + 0.24, minZ: z - 0.32, maxZ: z + 0.32, maxY: 0.75 });
+    }
+  });
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 8; c++) { if (c === 4) continue; chair(-30 + r * 2.3, 57 + c * 2, Math.PI / 2, W.fabricRed); seats.push({ x: -30 + r * 2.3, z: 57 + c * 2, yaw: -Math.PI / 2, y: 0.47, room: 'exam_hall', kind: 'class' }); }
+  P.framedArt(-16.12, 2.2, 58, -Math.PI / 2, 2.2, 1.4, chart('Exam rules · परीक्षा नियम', ['No phones or notes', 'Write your roll no.', 'Eyes on your own paper', 'Raise hand to ask'], '#fbf6e6', '#8f3f2b'));
+  P.wallClock(-16.12, 3.6, 69, -Math.PI / 2);
   mm.push({ box: { minX: -40, maxX: -16, minZ: 54, maxZ: 74 }, color: '#c98a6a' });
   const audSign = k.text('Auditorium', { size: 3, color: '#fff', bg: '#8f3f2b' }); audSign.position.set(-15.85, 4.4, 64); audSign.rotation.y = Math.PI / 2; k.root.add(audSign);
 
@@ -658,7 +695,7 @@ export function buildWorld(quality: 'low' | 'medium' | 'high', opts: { captureMo
     g.beginPath(); g.moveTo(1240, 170); g.lineTo(1500, 170); g.moveTo(1240, 170); g.lineTo(1380, 60); g.stroke();
     g.beginPath(); g.arc(1240, 170, 60, -0.67, 0); g.stroke(); g.font = F(28); g.fillText('60°', 1330, 150);
   }), 11.4, 1.48, 10, 1.8, 125.84, Math.PI);
-  for (const z0 of [110, 112.7, 115.4]) { P.deskRow(3.4, z0, 4, 3.4, 1); for (let i = 0; i < 4; i++) for (const a of [0.4, 1.2]) seatAt('maths_room', 'class', 3.4 + i * 3.4 + a, z0 + 0.2, 0, 0.46); }
+  for (const z0 of [110, 112.7, 115.4, 118.1]) { P.deskRow(3.4, z0, 4, 3.4, 1); for (let i = 0; i < 4; i++) for (const a of [0.4, 1.2]) seatAt('maths_room', 'class', 3.4 + i * 3.4 + a, z0 + 0.2, 0, 0.46); }
   P.teacherDesk(10, 122.6); chair(10, 123.8, 0, wood);
   k.model('Geometry models table', 'School furniture', () => {
     k.box(16.2, 0.72, 116, 17.7, 0.78, 120, wood); for (const [x, z] of [[16.3, 116.1], [17.6, 116.1], [16.3, 119.9], [17.6, 119.9]]) k.box(x - 0.04, 0, z - 0.04, x + 0.04, 0.72, z + 0.04, darkWood);
@@ -1007,7 +1044,7 @@ export function buildWorld(quality: 'low' | 'medium' | 'high', opts: { captureMo
   );
   const stats: Record<string, number> = {};
   let t0 = cells.tris();
-  for (const [name, fn] of [['landmarks', buildLandmarks], ['places', buildPlaces], ['streets', buildStreets], ['fill', buildFill]] as const) { fn(ctx); const t = cells.tris(); stats[name] = t - t0; t0 = t; }
+  for (const [name, fn] of [['landmarks', buildLandmarks], ['places', buildPlaces], ['civic', buildCivic], ['streets', buildStreets], ['fill', buildFill]] as const) { fn(ctx); const t = cells.tris(); stats[name] = t - t0; t0 = t; }
   // nudge walkway points and crowd spots off anything solid (walls inside footpaths, posts, benches)
   {
     const solidAt = (x: number, z: number, r: number) => k.colliders.some((q) => (q.maxY ?? 9) > 0.3 && x + r > q.minX && x - r < q.maxX && z + r > q.minZ && z - r < q.maxZ);
@@ -1027,10 +1064,10 @@ export function buildWorld(quality: 'low' | 'medium' | 'high', opts: { captureMo
   const locations: Record<string, Location> = Object.fromEntries([
     L('living', 'Living room', 0.5, 4.5, 'home'), L('kitchen', 'Kitchen', 9.5, 1.8, 'home'), L('study', 'Study', -7.5, 4, 'home'),
     L('bedroom', 'Your bedroom', -7.5, -4.5, 'home'), L('didi_room', "Priya Didi's room", -0.5, -4.6, 'home'), L('dadaji_room', "Dadaji's room", 5.5, -4.6, 'home'),
-    L('reception', 'Reception', 0, 27.4, 'school'), L('computer_lab', 'Computer lab', -28.5, 28, 'school'), L('library', 'Library', -15, 27.2, 'school'),
+    L('reception', 'Reception', 6.7, 26.2, 'school'), L('computer_lab', 'Computer lab', -28.5, 28, 'school'), L('library', 'Library', -15, 27.2, 'school'),
     L('teachers_room', "Teachers' room", 15, 25.6, 'school'), L('science_lab', 'Science lab', 29, 28.2, 'school'), L('classroom_a', 'Classroom 8 A', -29, 42.5, 'school'),
     L('classroom_b', 'Classroom 8 B', -15, 42.5, 'school'), L('corridor', 'Corridor', 0, 40, 'school'), L('cafeteria', 'Cafeteria', 31, 38.8, 'school'),
-    L('auditorium', 'Auditorium', -31, 64, 'school'), L('garden', 'School garden', -24.5, 87, 'school'), L('playground', 'Playground', 17, 66, 'school'),
+    L('auditorium', 'Auditorium', -31, 64, 'school'), L('exam_hall', 'Exam hall (auditorium)', -22.5, 65, 'school'), L('garden', 'School garden', -24.5, 87, 'school'), L('playground', 'Playground', 17, 66, 'school'),
     L('datacenter', 'Data Center', -50, -4, 'datacenter'),
     // middle school block
     L('principal_office', "Principal's office", -29, 110, 'school'), L('class_7b', 'Class 7 B', -11, 107, 'school'), L('class_7b_front', 'Class 7 B (teacher)', -11, 122, 'school'),

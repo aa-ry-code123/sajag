@@ -3,7 +3,7 @@
 // when real scammers strike: the player has to decide with no teacher in the room.
 // Story hooks that pull the player to a beat live in Chapter.hook, not here.
 import type { Skill } from '../types';
-import { SACH_BOLO, SAMEER } from './saga';
+import { PATANG_RAJA, SACH_BOLO, SAMEER } from './saga';
 
 export interface PhoneThreadDef { name: string; subtitle?: string; color?: string; unknown?: boolean }
 
@@ -24,6 +24,13 @@ export const PHONE_THREADS: Record<string, PhoneThreadDef> = {
   sach_bolo: { name: '@sach_bolo', subtitle: 'Reelz · anonymous account', unknown: true, color: '#7a1f3d' },
   sameer: { name: 'Sameer Bhai (StarMaker Talent)', subtitle: 'Reelz DM · ✔ "verified"', unknown: true, color: '#b8860b' },
   unknown: { name: 'Unknown number', subtitle: 'Unknown', unknown: true, color: '#6d6d6d' },
+  // the Black Kite gang (docs/story.md): warnings arrive from these
+  kite_unknown: { name: '+91 70XXX XX011', subtitle: 'Unknown number', unknown: true, color: '#1b1b1f' },
+  patang_bot: { name: 'PatangRaja_bot 🪁', subtitle: 'Reelz DM · no profile photo', unknown: true, color: '#1b1b1f' },
+  zoya_hacked: { name: 'zoya.draws ✏️', subtitle: 'Reelz DM', color: '#e65100' },
+  bunty: { name: 'Easy Earn Bunty 💸', subtitle: 'WhatsApp · "student income"', unknown: true, color: '#6d6d6d' },
+  constable: { name: 'Constable Jadeja', subtitle: 'Junction beat, Palanpur police', color: '#3e4a2a' },
+  karan: { name: 'Karan', subtitle: 'Met at Nagar Bank', color: '#00838f' },
   // scam senders
   sms_kyc: { name: 'AX-BNKKYC', subtitle: 'SMS', unknown: true, color: '#6d6d6d' },
   lottery: { name: '+92 3XX XXX 1180', subtitle: 'WhatsApp', unknown: true, color: '#6d6d6d' },
@@ -36,12 +43,19 @@ export const PHONE_THREADS: Record<string, PhoneThreadDef> = {
   gamer: { name: 'xX_ProSniper_Xx', subtitle: 'Battle Royale X chat', unknown: true, color: '#6d6d6d' },
 };
 
-export interface PhoneChoice { id: string; label: string; good: boolean; feedback: string }
+export interface PhoneChoice {
+  id: string; label: string; good: boolean; feedback: string;
+  /** A follow-up message (a PhoneScript with after: '@then') that arrives right after this choice. */
+  then?: string;
+  /** Rupees this choice costs (paying a scammer). Taken from the wallet, as much as there is. */
+  pay?: number;
+}
 
 export interface PhoneScript {
   id: string;
   thread: string;
-  /** Delivered once this beat is completed ('start' = from the first day). */
+  /** Delivered once this beat or side story is completed ('start' = from the first day; '@then' = only as a
+   *  follow-up to a choice, see PhoneChoice.then). */
   after: string;
   /** Night messages wait until 9 PM or until the player sleeps. */
   night?: boolean;
@@ -53,7 +67,7 @@ export interface PhoneScript {
 const report = (feedback: string): PhoneChoice => ({ id: 'report', label: 'Block & report', good: true, feedback });
 const tell = (feedback: string): PhoneChoice => ({ id: 'tell', label: 'Show Maa or Papa', good: true, feedback });
 
-export const PHONE_SCRIPTS: PhoneScript[] = [
+const BASE_SCRIPTS: PhoneScript[] = [
   // ---------------- Day 1 ----------------
   { id: 'p_maa_tiffin', thread: 'maa', after: 'start', text: 'Tiffin is in your bag 🍱 Aloo paratha + extra achaar. Happy birthday beta, best of luck in 7 B! ❤️ Don\'t give your number to everyone.' },
   { id: 'p_dadaji_gm1', thread: 'dadaji', after: 'start', text: '🌅🌸 [Image: sunrise over a railway track, glitter text "SUPRABHAT, have a blessed day"] Jai Shri Krishna beta. First message from my phone to your phone! I typed it myself. 👍👍' },
@@ -180,8 +194,93 @@ export const PHONE_SCRIPTS: PhoneScript[] = [
   { id: 'p_crew_deepfake', thread: 'crew', after: 's25', text: 'Zoya: Divyesh Sir laughed so hard when he saw his watch change hands in the fake 😂\nAnanya: 300 kids now know how to spot a deepfake.\nKabir: i\'m putting "deepfake detective" in my bio\nRohan: can I come to the screening tomorrow? 🪁\nZoya: ROHAN YOU\'RE IN THE CREDITS. obviously 😭' },
   { id: 'p_papa_sorry', thread: 'papa', after: 's26', text: 'Beta, I was proud of my 20 years in diamonds and still I almost fell. You and Maa saved the house. I am going to tell the whole bazaar what happened. No shame. Shame is the scammer\'s weapon. ❤️ - Papa' },
   { id: 'p_dadaji_kites', thread: 'dadaji', after: 's26', text: '🪁🪁 [Image: glitter kites, "HAPPY UTTARAYAN"] Manja is ready, chikki is ready, undhiyu is ready. Phones go in the basket at 8 AM. Dadaji\'s orders! 🙏😄' },
-  { id: 'p_vishal_finale', thread: 'vishal', after: 's27', text: 'Cyber Prahari Club, next term: we\'re running workshops for Class 5 and 6, and Dadaji\'s Senior Citizens group asked for one too. I need trainers. Interested? 😊 - Vishal Sir' },
+  { id: 'p_vishal_finale', thread: 'vishal', after: 's34', text: 'Cyber Prahari Club, next term: we\'re running workshops for Class 5 and 6, and Dadaji\'s Senior Citizens group asked for one too. I need trainers. Interested? 😊 - Vishal Sir' },
 ];
 
-/** Story lines from @sach_bolo and Sameer (see saga.ts) become night phone messages on these threads. */
-export const SAGA_THREADS: Record<string, string> = { [SACH_BOLO]: 'sach_bolo', [SAMEER]: 'sameer' };
+// ---------------- The Black Kite: warnings and the people around the gang ----------------
+// Warnings are interactive: the right moves are don't reply, don't pay, screenshot, block, tell an adult,
+// report on 1930. Wrong moves have consequences in the story (a follow-up message via `then`, money lost
+// via `pay`), never violence.
+const block = (label: string, feedback: string): PhoneChoice => ({ id: 'tell', label, good: true, feedback });
+export const KITE_SCRIPTS: PhoneScript[] = [
+  // --- after s28: the first warning ---
+  { id: 'p_dadaji_snatch', thread: 'dadaji', after: 's28', text: 'Beta, I am typing from Didi\'s old phone 😅 Shah says thank you for the call, he nearly sent ₹5,000 to "me". Constable Jadeja says I am the fastest complainant of the year. 🚂👍' },
+  { id: 'w1', thread: 'kite_unknown', after: 's28', skill: 'social_engineering',
+    text: '[Photo: Palanpur Junction auto stand, with a black kite drawn over it in marker]\nSaw you at the station today, little reporter 📷 Kids who play police lose their phones too. Stop filming. 🪁',
+    choices: [
+      block('Don\'t reply. Screenshot, block, show Papa', 'Papa reads it twice, then calls Constable Jadeja. "You did it right: no reply, proof saved, and you told us." The screenshot goes on your Case Board.'),
+      { id: 'reply', label: 'Reply: "We\'re NOT scared of you!"', good: false, then: 'w1b', feedback: 'Replying tells them this number is alive and that they got to you. That\'s exactly what a threat is for.' },
+      { id: 'hide', label: 'Delete it and tell nobody', good: false, feedback: 'Deleting it deletes the evidence, and secrecy leaves you alone with the fear. Luckily Zoya got the same message and screenshotted it. Tell Papa in the morning.' },
+    ] },
+  { id: 'w1b', thread: 'kite_unknown', after: '@then', skill: 'social_engineering',
+    text: '😂 brave. We know your channel. We know your school. Next time we won\'t just message. 🪁',
+    choices: [
+      block('Stop. Screenshot, block, tell Papa now', 'Papa takes the phone, blocks the number and sits with you till you sleep. "They want you scared and alone. You are neither."'),
+      { id: 'fight', label: 'Reply with a threat back', good: false, feedback: 'This is the fight they want. Grown-ups and the police deal with them. You just stop replying and tell someone.' },
+    ] },
+  // --- after s14: a friend's account is hacked ---
+  { id: 'w2', thread: 'zoya_hacked', after: 's14', night: true, skill: 'passwords',
+    text: 'hiii 🙏 sorry I sent a 6-digit code to ur number by mistake!! pls send it back fast, my account is getting locked 😭😭',
+    choices: [
+      { id: 'call', label: 'Call Zoya on her real number first', good: true, feedback: 'Zoya, confused: "I\'m at home drawing! I didn\'t send anything." Her account was hacked, and the code was for YOUR account. She resets her password with Vishal Sir.' },
+      { id: 'send', label: 'Send the code, she\'s my friend', good: false, then: 'w2b', feedback: 'That code was the key to YOUR account, not hers. A hacked friend\'s account is the most trusted mask there is.' },
+      { id: 'ignore', label: 'Don\'t reply, and tell Zoya her account is hacked', good: true, feedback: 'Safe, and kind: Zoya gets her account back before it messages all 300 of her friends.' },
+    ] },
+  { id: 'w2b', thread: 'zoya_hacked', after: '@then', skill: 'passwords',
+    text: '[Reelz Security] New login to "Palanpur Diaries" from an unknown device in another state. Password changed. A post was published: "HeeraCoin 💎 1% daily! Link in bio"',
+    choices: [
+      { id: 'recover', label: 'Tell Vishal Sir and use the backup codes to recover it now', good: true, feedback: 'Back in 20 minutes thanks to 2-step login and the backup codes. The HeeraCoin post is deleted and every device is logged out. Lesson learned: an OTP is never "sent by mistake".' },
+      { id: 'newacc', label: 'Make a new channel and say nothing', good: false, feedback: 'The old channel keeps posting scams to 1,000 people in your name. Tell an adult and recover it.' },
+    ] },
+  // --- after s16: the school-gate photo ---
+  { id: 'w3', thread: 'patang_bot', after: 's16', night: true, skill: 'social_engineering',
+    text: '[Photo: the Shri Ram Vidyalaya gate at 1:40 PM, shot through a car window. Faces blurred. One small figure circled in red.]\nWe know when school ends. Stop asking questions about Sameer Bhai. Last warning. — Patang Raja 🪁',
+    choices: [
+      block('Don\'t reply. Screenshot, show Maa, Papa and Divyesh Sir', 'Maa holds you for a long time. Divyesh Sir tells Veena Ma\'am, and a constable stands at the gate at 1:40 all week. In the photo, Zoya spots a reflection in the window glass: a plate starting GJ 08 KP 07.'),
+      { id: 'report', label: 'Report it on 1930 with a parent', good: true, feedback: 'Maa files it with you that night: screenshot, time, account name. The complaint number goes on your Case Board, next to the photo.' },
+      { id: 'quit', label: 'Quit the channel and tell no one', good: false, feedback: 'Going silent and alone is exactly what a threat is for. Zoya notices you\'re scared and makes you tell your Maa. Nobody quits. Everybody gets safer.' },
+      { id: 'reply', label: 'Reply: "Who are you??"', good: false, then: 'w3b', feedback: 'Every reply tells them you\'re reading and you\'re scared.' },
+    ] },
+  { id: 'w3b', thread: 'patang_bot', after: '@then', skill: 'social_engineering',
+    text: 'Someone who sees everything. 🪁 [typing...] [typing...]',
+    choices: [
+      block('Stop replying. Screenshot, block, wake Maa', 'Maa reads it, screenshots it again, and reports it on 1930 with you. "Seeing everything" is a costume. They saw one gate, once.'),
+      { id: 'more', label: 'Keep asking questions', good: false, feedback: 'They will keep typing as long as you keep reading. Put the phone down and tell an adult.' },
+    ] },
+  // --- after s30: Bunty wants a "penalty" ---
+  { id: 'w4', thread: 'bunty', after: 's30', night: true, skill: 'fraud',
+    text: 'Your friend backed out because of YOU. That account was worth ₹50,000 to us. Pay ₹100 "penalty" to bunty.easy@okpay by morning, or your Papa gets a call from "CBI" about his child\'s friend laundering money 😈🪁',
+    choices: [
+      block('Don\'t pay. Screenshot, block, tell Papa and Inspector Kavita', 'Papa: "A penalty for NOT committing a crime? Ha." Inspector Kavita adds the UPI ID to the case. Paying never ends a threat. It just proves you\'ll pay.'),
+      { id: 'pay', label: 'Pay ₹100 so it ends', good: false, pay: 100, then: 'w4b', feedback: 'The ₹100 leaves your wallet. And it doesn\'t end.' },
+      { id: 'argue', label: 'Argue: "You can\'t scare me"', good: false, feedback: 'Arguing keeps the conversation going, and that\'s what they need. Screenshot, block, tell.' },
+    ] },
+  { id: 'w4b', thread: 'bunty', after: '@then', skill: 'fraud',
+    text: 'Received 👍 Now ₹500 more by tonight. You paid a mule account, so now you\'re one of us. Don\'t tell anyone, or we tell them first 😈',
+    choices: [
+      block('Stop paying. Tell Papa and report on 1930 now', 'Papa doesn\'t shout. He reports it on 1930 with you, with the payment screenshot. "You paid once because you were scared. That doesn\'t make you one of them. Telling me makes you one of us."'),
+      { id: 'pay2', label: 'Pay again, quietly', good: false, pay: 100, feedback: 'Another ₹100 gone, and tomorrow they\'ll want ₹1,000. Paying never ends it. Tell an adult now; it\'s not your fault.' },
+    ] },
+  { id: 'p_karan_thanks', thread: 'karan', after: 's30', text: 'Hi, it\'s Karan from the bank. I gave my whole statement to the Cyber Cell today. Feels like putting down a heavy bag. If your friends ever see "easy money for students" ads, send them to me. I\'ll tell them my story. 🙏' },
+  // --- after s32: Patang Raja\'s voice note ---
+  { id: 'w5', thread: 'patang_bot', after: 's32', skill: 'ai',
+    text: '🎤 Voice note · 0:19\n[A deep, robotic voice:] "Little detectives. You talked to the RTO man today. Clever. But talent is patient. Kaali Patang flies high. Stop now."\n(Behind the voice, very faint: a long train horn. Two long, one short.)',
+    choices: [
+      { id: 'save', label: 'Don\'t reply. Save it, send it to Inspector Kavita, play it to Dadaji', good: true, feedback: 'Dadaji listens three times with his eyes closed. "Two long, one short. That\'s the 11:10 goods train braking at the yard crossing. I gave that signal for thirty years." The voice note goes on your Case Board.' },
+      { id: 'voice', label: 'Reply with your own voice note: "We\'re not scared"', good: false, feedback: 'Now they have 20 seconds of YOUR voice. Remember Papa\'s cloned voice? Never send your voice to a scammer.' },
+      { id: 'delete', label: 'Delete it. It\'s creepy.', good: false, feedback: 'Deleted is gone, and that horn was a clue. Luckily Rohan\'s phone got the same note and the Cyber Cell kept it. Next time: save, then tell.' },
+    ] },
+  { id: 'p_constable_plate', thread: 'constable', after: 's32', text: 'Jai Hind beta. Inspector Kavita told me about the cloned plate. My men will watch the goods-yard road. YOU will watch your cycle test. No detective work after dark. - Jadeja' },
+  // --- after s33: the network is down ---
+  { id: 'w6', thread: 'patang_bot', after: 's33', text: '⚠️ This account has been suspended for violating community guidelines.' },
+  { id: 'p_constable_phone', thread: 'constable', after: 's33', text: 'Dadaji\'s phone is at the station, IMEI matched. Sixty phones going home this week. Tell Dadaji to come and collect it, and please, a new pattern. Not an L. 😄' },
+  { id: 'p_crew_raid', thread: 'crew', after: 's33', text: 'Kabir: I DIDN\'T FILM THE RAID. I want credit for that.\nAnanya: Credit given. 🏅\nZoya: Rohan are you ok?\nRohan: I slept 9 hours. first time in a month. 🪁\nZoya: 😭😭😭' },
+  // --- after s34: the city says thank you ---
+  { id: 'p_didi_award', thread: 'didi', after: 's34', text: 'my sibling. a NATIONAL HERO. ok district hero. ok fine I cried a little. don\'t tell anyone. also I put my phone in the basket before you. I WIN 💜' },
+  { id: 'p_karan_award', thread: 'karan', after: 's34', text: 'Account unfrozen today. College fees paid. Bunty is in custody. I\'m going to talk at Palanpur College next week about mule accounts. Thank you, Prahari. 🙏' },
+];
+
+export const PHONE_SCRIPTS: PhoneScript[] = [...BASE_SCRIPTS, ...KITE_SCRIPTS];
+
+/** Story lines from @sach_bolo, Sameer and Patang Raja (see saga.ts) become night phone messages on these threads. */
+export const SAGA_THREADS: Record<string, string> = { [SACH_BOLO]: 'sach_bolo', [SAMEER]: 'sameer', [PATANG_RAJA]: 'patang_bot' };

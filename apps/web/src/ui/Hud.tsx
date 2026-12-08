@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { NPCS, fmt, tr, type Lang } from '@sajag/shared';
 import { FOOD, type FoodId, type Meters } from '../state/wellbeing';
+import { trp } from '@sajag/shared/src/i18nPhone';
 import { npcColor } from './Dialogue';
 
 const initials = (name: string) => name.replace(/\(.*\)/, '').split(/\s+/).filter((w) => w && !/^(mr|mrs|ms)\.?$/i.test(w)).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
@@ -150,7 +151,8 @@ export function FoodSheet({ vendor, coins, lang, onBuy, onClose }: { vendor?: st
           );
         })}
       </ul>
-      <p className="sheet-note">🪙 {coins}</p>
+      <p className="sheet-note">{trp('walletBalance', lang)}: <b>₹{coins}</b></p>
+      {coins < Math.min(...Object.values(FOOD).map((f) => f.price)) && <p className="sheet-note broke" role="status">{trp('foodBroke', lang)}</p>}
     </Sheet>
   );
 }

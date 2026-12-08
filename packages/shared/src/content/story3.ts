@@ -344,8 +344,8 @@ export const ACT3: Chapter[] = [
       ],
     }],
     outro: [
-      { speaker: 'inspector', text: 'Complaint registered. And look what your Case Board gave me: smk.collect on Raju\'s QR, smk-pension for your Dadaji, SMK_Free_WiFi at the station, SMK Digital Solutions behind HeeraCoin.' },
-      { speaker: 'inspector', text: 'StarMaker. SMK. One call centre wearing many masks. Now I know where to look.' },
+      { speaker: 'inspector', text: 'Complaint registered. And look what your Case Board gave me: smk.collect on Raju\'s QR and on HeeraCoin, Sameer\'s name on both, a black kite on a snatcher\'s scooter, a silver car with a wrong plate.' },
+      { speaker: 'inspector', text: 'This is not one man. It\'s a network: street crew, cars, callers, mule accounts. Kaali Patang. Keep pinning, keep telling me, and never go near any of them.' },
       { speaker: 'rohan', text: 'Zoya is outside. I\'m going to tell her. Myself.' },
       { speaker: 'zoya', text: '(through the door) I heard. Idiot. Come here. You\'re still our editor.' },
       { speaker: 'inspector', text: 'One more thing. When these gangs feel the net, they get desperate. If any "officer" calls you tonight, you wake your parents. Promise me.' },
@@ -410,7 +410,7 @@ export const ACT3: Chapter[] = [
     outro: [
       { speaker: 'maa', text: 'Come here. You were so brave. Do you know what brave was? Opening my door.' },
       { speaker: 'maa', text: 'There is no "digital arrest". Police come to the door, in daylight, with papers. They never ask for money on a video call, and never ask you to hide from me.' },
-      { speaker: 'player', text: 'His screen had a little logo in the corner. Like HeeraCoin\'s.' },
+      { speaker: 'player', text: 'His number was +91 98XXX XX413. Maa... I\'ve seen that number before. Somewhere on my Case Board.' },
       { speaker: 'maa', text: 'Then Inspector Kavita gets that screenshot first thing. Now sleep. In my room tonight. Assembly tomorrow, and I hear something strange is going on with your Divyesh Sir.' },
     ],
     takeaways: [
@@ -466,7 +466,7 @@ export const ACT3: Chapter[] = [
   {
     id: 's26', number: 26, act: 3, skill: 'fraud', npc: 'papa', location: 'heera_bazaar',
     title: t('Four Minutes, Papa', 'चार मिनट, पापा', 'চার মিনিট, বাবা', 'चार मिनिटं, बाबा', 'నాలుగు నిమిషాలు, నాన్నా', 'நான்கு நிமிடங்கள், அப்பா'),
-    summary: 'Papa is about to move the family savings into HeeraCoin "before it closes". The player talks to him, Maa joins, and the Cyber Cell raid flashes on TV.',
+    summary: 'Papa is about to move the family savings into HeeraCoin "before it closes". The player talks to him, Maa joins, and when "Sameer sir" calls, Papa hangs up on him.',
     objective: 'Find Papa at Heera Bazaar before noon. Hurry!',
     hook: { thread: 'papa', text: 'Beta, don\'t tell Maa yet. HeeraCoin closes new deposits at 12 today. I\'m doing it. For all of us. 💎 Big surprise tonight!' },
     intro: [
@@ -520,16 +520,16 @@ export const ACT3: Chapter[] = [
             { text: 'Call Maa at the bank and dial 1930, right now, together.', next: 'freeze', quality: 0.5, feedback: 'Fast reporting is the best second chance.' },
           ] },
         freeze: { from: 'narrator', text: 'Maa\'s team flags the transfer in minutes and the 1930 complaint goes through. Most of the money is held. It was far too close.', next: 'tv' },
-        e: { from: 'narrator', text: 'Papa calls Maa on speaker. Maa: "Rajesh. Don\'t move a rupee. Mrs. D\'Souza checked: HeeraCoin isn\'t registered anywhere. And look at the TV at Raju\'s stall. Now."', next: 'tv' },
-        tv: { from: 'other', name: 'Banas TV, on Raju\'s stall', text: 'BREAKING: Palanpur Cyber Cell raids fake "HeeraCoin" call centre near the highway. 40 SIM cards seized. Accused posed as "StarMaker Talent" manager "Sameer". Victims urged to report on 1930.', next: 'end' },
-        end: { from: 'them', text: 'That\'s him. "Sameer sir". He called me five times this week. ...Come here, beta.', end: true },
+        e: { from: 'narrator', text: 'Papa calls Maa on speaker. Maa: "Rajesh. Don\'t move a rupee. Mrs. D\'Souza checked: HeeraCoin isn\'t registered anywhere, and its money goes through students\' rented accounts. The Cyber Cell is on it."', next: 'tv' },
+        tv: { from: 'other', name: 'Papa\'s phone', text: '📞 Incoming call: "Sameer sir (HeeraCoin) 💎". Papa looks at the name for a long time. Then he presses the red button.', next: 'end' },
+        end: { from: 'them', text: 'Five times he called me this week. "Sameer sir." ...Come here, beta. Show me everything you have on this man.', end: true },
       },
     }],
     outro: [
       { speaker: 'papa', text: '(holding you very tight, smelling of chai and diamond dust) Twenty years polishing stones, and I couldn\'t see a fake one.' },
       { speaker: 'nilesh', text: 'Rajesh bhai, my money...' },
       { speaker: 'papa', text: 'We go to the Cyber Cell together, Nilesh. Today. And I tell the whole bazaar what happened. No shame. Shame is their weapon.' },
-      { speaker: 'inspector', text: '(on Papa\'s phone, on speaker) Sameer is in custody. Your children\'s evidence led us to the door. See you all at the Kite Ground tomorrow. I\'ll be the one without a kite.' },
+      { speaker: 'inspector', text: '(on Papa\'s phone, on speaker) Don\'t answer him, don\'t warn him. We\'re close. Beta, finish your Case Board: the car, the callers, the mules, the voice. Then bring it to me.' },
     ],
     takeaways: [
       'Countdown timers and "everyone is in" are pressure, not proof.',
@@ -543,7 +543,7 @@ export const ACT3: Chapter[] = [
   {
     id: 's27', number: 27, act: 3, skill: 'wellbeing', npc: 'zoya', location: 'ground',
     title: t('Kai Po Che!', 'काई पो छे!', 'কাই পো ছে!', 'काई पो छे!', 'కాయ్ పో చే!', 'காய் போ சே!'),
-    summary: 'Uttarayan. The whole city at the Kite Ground; the screening of the crew\'s honest series; Rohan back with the crew; kites; and the family on the terrace with phones in a basket.',
+    summary: 'Uttarayan. The whole city at the Kite Ground; the screening of the crew\'s honest series; Rohan back with the crew; kites; and the jury\'s verdict.',
     objective: 'Uttarayan! Meet the crew at the Kite Ground for the screening.',
     hook: { thread: 'crew', text: 'Zoya: KITE GROUND. 4 PM. SCREENING. ALL OF US. 🪁🎬\nRohan: i\'m coming. i finished the edit last night. at 10:30. then i slept. 🙂\nKabir: dabeli on me. ok, on my Ammi.' },
     intro: [
@@ -588,29 +588,28 @@ export const ACT3: Chapter[] = [
           skill: 'wellbeing', difficulty: 1,
         },
         {
-          id: 's27d', scene: 'Evening. On the terrace at home, Dadaji holds out a cane basket. "Phones in. Dadaji\'s orders." Your phone buzzes: the jury results are out.', speaker: 'dadaji',
-          question: 'What do you do?',
+          id: 's27d', scene: 'An announcement crackles over the loudspeakers: "Lost child near the dabeli stalls, blue frock, name Pinky!" Within seconds a blurry photo is in every group: "CHILD KIDNAPPED AT KITE GROUND!!"', speaker: 'ananya',
+          question: 'Ananya: "People are panicking. What do we do?"',
           options: [
-            { text: 'Put the phone in the basket. Results can wait. Kai po che!', quality: 1, feedback: 'The results will still be there in an hour. This sunset won\'t.' },
-            { text: 'Check the results first, quickly, then the basket.', quality: 0.6, feedback: 'Fair! One look, then really put it down.' },
-            { text: 'Keep the phone and refresh all evening.', quality: 0.1, feedback: 'The kites are right there. So is your family.' },
+            { text: 'Don\'t forward the scary version. Help look nearby, and point people to the announcement desk.', quality: 1, feedback: 'Ten minutes later Pinky is found eating candyfloss with her cousin. The real news travelled by loudspeaker; the panic travelled by forwards.' },
+            { text: 'Forward it to every group, just in case.', quality: 0.1, feedback: '"Just in case" turned a lost child into a kidnapping rumour across the city.' },
+            { text: 'Livestream the search.', quality: 0.2, feedback: 'A lost child\'s face on a stranger\'s livestream is not help. The desk and the police have it.' },
           ],
-          skill: 'wellbeing', difficulty: 1,
+          skill: 'misinformation', difficulty: 1,
         },
       ],
     }],
     outro: [
-      { speaker: 'meera', text: '(an hour later, on Dadaji\'s old landline, which nobody knew still worked) "Jury\'s choice: Palanpur Diaries, Shri Ram Vidyalaya. For honesty, for courage, and for teaching a city to check." Not the most views. The best series.' },
-      { speaker: 'dadaji', text: 'In 1979 a kite cut my signal wire at the Junction and a train waited forty minutes for a bird and a boy. Today I would wait forty minutes for this sky also. Kai po che!' },
-      { speaker: 'papa', text: 'Pull, pull, PULL! Arre, slowly, slowly! ...Ha! I said it myself, the real one.' },
-      { speaker: 'maa', text: 'Look at the five of you. Phones in a basket, faces in the sun. This is the picture I\'ll keep.' },
-      { speaker: 'player', text: '(Kites in the orange sky. Rohan laughing at Kabir\'s tangled manja. Zoya drawing it all. Ananya, for once, not checking anything. I think I know what kind of person I want to be online. The same one as here.)' },
+      { speaker: 'meera', text: 'Results, on the giant screen: "Jury\'s choice: Palanpur Diaries, Shri Ram Vidyalaya. For honesty, for courage, and for teaching a city to check." Not the most views. The best series.' },
+      { speaker: 'zoya', text: 'WE WON?! Kabir, stop crying into the dabeli.' },
+      { speaker: 'kabir', text: 'I\'m not crying, it\'s the chutney. ...Okay I\'m crying.' },
+      { speaker: 'inspector', text: 'Don\'t go anywhere, Praharis. At sunset the Collector has something for you. But first, check your Safe City map: is every corner of Palanpur green?' },
     ],
     takeaways: [
       'Real people over big numbers: honesty wins the people who matter.',
       'Capture the moment, then live it.',
-      'Be the same kind person online as offline.',
+      'A scary forward in a crowd: don\'t share it, go to the official desk.',
     ],
-    journal: 'We didn\'t get the most views. We got the jury, the city, and Rohan back. Vishal Sir says the Cyber Prahari Club starts workshops for the little kids next term, and Dadaji has already signed up to teach the seniors. Kai po che!',
+    journal: 'We didn\'t get the most views. We got the jury, the city, and Rohan back. A lost little girl was found in ten minutes because nobody forwarded the panic. And Inspector Kavita says the Collector wants to see us at sunset.',
   },
 ];

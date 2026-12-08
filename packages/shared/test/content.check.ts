@@ -220,28 +220,113 @@ function checkCommon(kind: string, e: Chapter | HomeMission) {
 }
 
 // ---- Chapters ----
-if (CHAPTERS.length !== 27) err('CHAPTERS', `expected 27 beats, found ${CHAPTERS.length}`);
+// Ids are stable for saves (s01..s34) but the array order is the story order, so ids need not be sequential.
+if (CHAPTERS.length < 27) err('CHAPTERS', `expected at least 27 beats, found ${CHAPTERS.length}`);
+const seenBeat = new Set<string>();
+const beatIndex = new Map<string, number>();
 CHAPTERS.forEach((c, i) => {
   const n = i + 1;
-  const id = `s${String(n).padStart(2, '0')}`;
-  if (c.id !== id) err(`CHAPTERS[${i}]`, `id "${c.id}", expected "${id}"`);
+  if (!/^s\d\d$/.test(c.id)) err(`CHAPTERS[${i}]`, `id "${c.id}" is not sNN`);
+  if (seenBeat.has(c.id)) err(`CHAPTERS[${i}]`, `duplicate id "${c.id}"`);
+  seenBeat.add(c.id); beatIndex.set(c.id, i);
   if (c.number !== n) err(`chapter ${c.id}`, `number ${c.number}, expected ${n}`);
   if (![1, 2, 3].includes(c.act)) err(`chapter ${c.id}`, `act ${c.act} not 1..3`);
-  const expectedAct = n <= 8 ? 1 : n <= 18 ? 2 : 3;
-  if (c.act !== expectedAct) err(`chapter ${c.id}`, `act ${c.act}, expected ${expectedAct}`);
   if (i > 0 && c.act < CHAPTERS[i - 1].act) err(`chapter ${c.id}`, 'act goes backwards');
   checkCommon('chapter', c);
 });
+for (let k = 1; k <= CHAPTERS.length; k++) { const id = `s${String(k).padStart(2, '0')}`; if (!seenBeat.has(id)) err('CHAPTERS', `missing beat ${id}`); }
 
 // ---- Side stories ----
 const beatIds = new Set(CHAPTERS.map((c) => c.id));
-if (SIDE_MISSIONS.length !== 18) err('SIDE_MISSIONS', `expected 18 side stories, found ${SIDE_MISSIONS.length}`);
+if (SIDE_MISSIONS.length < 18) err('SIDE_MISSIONS', `expected at least 18 side stories, found ${SIDE_MISSIONS.length}`);
 SIDE_MISSIONS.forEach((q, i) => {
   const id = `q${String(i + 1).padStart(2, '0')}`;
   if (q.id !== id) err(`SIDE_MISSIONS[${i}]`, `id "${q.id}", expected "${id}"`);
   if (!beatIds.has(q.unlockAfter)) err(`side ${q.id}`, `unlockAfter "${q.unlockAfter}" is not a beat`);
   checkCommon('side', q);
 });
+const sideIds = new Set(SIDE_MISSIONS.map((q) => q.id));
+
+// ---- Phone scripts ----
+const scripts = All.PHONE_SCRIPTS;
+const scriptIds = new Set<string>();
+for (const sc of scripts) {
+  const w = `phone ${sc.id}`;
+  if (scriptIds.has(sc.id)) err(w, 'duplicate id');
+  scriptIds.add(sc.id);
+  if (!(sc.thread in All.PHONE_THREADS)) err(w, `unknown thread "${sc.thread}"`);
+  if (sc.after !== 'start' && sc.after !== '@then' && !beatIds.has(sc.after) && !sideIds.has(sc.after)) err(w, `after "${sc.after}" is not a beat or side story`);
+  if (!sc.text.trim()) err(w, 'empty text');
+  if (sc.skill) addSkill(sc.skill, w);
+  if (sc.choices) {
+    if (!sc.choices.some((c) => c.good)) err(w, 'no good choice');
+    for (const c of sc.choices) if (!c.feedback.trim()) err(w, `choice ${c.id} without feedback`);
+  }
+}
+for (const sc of scripts) for (const c of sc.choices ?? []) {
+  if (!c.then) continue;
+  const f = scripts.find((x) => x.id === c.then);
+  if (!f) err(`phone ${sc.id}`, `choice ${c.id}: then "${c.then}" missing`);
+  else if (f.after !== '@then') err(`phone ${sc.id}`, `choice ${c.id}: follow-up "${c.then}" must have after: '@then'`);
+  else if (f.thread !== sc.thread) warn(`phone ${sc.id}`, `follow-up "${c.then}" is on another thread`);
+  if (c.good && c.pay) err(`phone ${sc.id}`, `choice ${c.id}: a good choice never pays`);
+}
+for (const sc of scripts) if (sc.after === '@then' && !scripts.some((x) => x.choices?.some((c) => c.then === sc.id))) err(`phone ${sc.id}`, 'follow-up that no choice leads to');
+
+// ---- Case Board ----
+// When is a card earned, as a story position (index in the beat order)? Side stories count from their unlockAfter.
+const pos = (from: { beat?: string; side?: string; msg?: string }): number => {
+  if (from.beat) return beatIndex.get(from.beat) ?? Infinity;
+  if (from.side) { const q = SIDE_MISSIONS.find((x) => x.id === from.side); return q ? (beatIndex.get(q.unlockAfter) ?? Infinity) + 0.5 : Infinity; }
+  if (from.msg) { const m = scripts.find((x) => x.id === from.msg); if (!m) return Infinity; return m.after === 'start' ? -1 : beatIndex.get(m.after) ?? (sideIds.has(m.after) ? pos({ side: m.after }) : Infinity); }
+  return Infinity;
+};
+const cards = new Map(All.CASE_CARDS.map((c) => [c.id, c]));
+if (cards.size !== All.CASE_CARDS.length) err('CASE_CARDS', 'duplicate card id');
+for (const c of All.CASE_CARDS) {
+  const w = `card ${c.id}`;
+  const f = c.from;
+  if ([f.beat, f.side, f.msg].filter(Boolean).length !== 1) err(w, 'needs exactly one of from.beat / from.side / from.msg');
+  if (f.beat && !beatIds.has(f.beat)) err(w, `unknown beat "${f.beat}"`);
+  if (f.side && !sideIds.has(f.side)) err(w, `unknown side story "${f.side}"`);
+  if (f.msg && !scriptIds.has(f.msg)) err(w, `unknown phone script "${f.msg}"`);
+  if (c.x < 0 || c.x > 100 || c.y < 0 || c.y > 100) err(w, 'position outside 0..100');
+  if (!c.title.trim() || !c.text.trim() || !c.big.trim()) err(w, 'empty title, text or big');
+}
+const links = new Map(All.CASE_LINKS.map((l) => [l.id, l]));
+const pairs = new Set<string>();
+for (const l of All.CASE_LINKS) {
+  const w = `link ${l.id}`;
+  if (!cards.has(l.a) || !cards.has(l.b)) err(w, 'unknown card');
+  if (l.a === l.b) err(w, 'links a card to itself');
+  const k = [l.a, l.b].sort().join('|');
+  if (pairs.has(k)) err(w, 'duplicate pair'); pairs.add(k);
+  if (cards.get(l.a)?.herring || cards.get(l.b)?.herring) err(w, 'a red herring cannot be part of a real link');
+  if (!l.insight.title.trim() || !l.insight.text.trim() || !l.hint.trim()) err(w, 'empty insight or hint');
+}
+for (const g of All.GANG) for (const id of g.by) if (!links.has(id)) err(`gang ${g.id}`, `unknown link "${id}"`);
+for (const g of All.CASE_GATES) {
+  const w = `gate ${g.beat}`;
+  const at = beatIndex.get(g.beat);
+  if (at === undefined) { err(w, 'unknown beat'); continue; }
+  for (const id of g.links) {
+    const l = links.get(id);
+    if (!l) { err(w, `unknown link "${id}"`); continue; }
+    for (const cid of [l.a, l.b]) { const c = cards.get(cid); if (c && !(pos(c.from) < at)) err(w, `card ${cid} is not earned before ${g.beat}`); }
+  }
+}
+
+// ---- Safe City ----
+const hot = new Set<string>();
+for (const h of All.CITY_HOTSPOTS) {
+  const w = `hotspot ${h.id}`;
+  if (hot.has(h.id)) err(w, 'duplicate id'); hot.add(h.id);
+  if (!LOCATIONS.has(h.location)) err(w, `unknown location "${h.location}"`);
+  if (!beatIds.has(h.clearedBy) && !sideIds.has(h.clearedBy)) err(w, `clearedBy "${h.clearedBy}" is not a beat or side story`);
+  if (beatIds.has(h.clearedBy) && (beatIndex.get(h.clearedBy)! >= (beatIndex.get(All.AWARD_BEAT) ?? Infinity))) err(w, 'cleared after the award beat');
+}
+if (!beatIds.has(All.AWARD_BEAT)) err('AWARD_BEAT', 'unknown beat');
+else if (beatIndex.get(All.AWARD_BEAT) !== CHAPTERS.length - 1) err('AWARD_BEAT', 'the award must be the last beat');
 
 // ---- Summary ----
 const total = Object.values(counts).reduce((a, b) => a + b, 0);
@@ -249,6 +334,8 @@ console.log('SAJAG content check');
 console.log(`  NPCs: ${NPCS.length}`);
 console.log(`  Beats: ${CHAPTERS.length} (act 1: ${CHAPTERS.filter((c) => c.act === 1).length}, act 2: ${CHAPTERS.filter((c) => c.act === 2).length}, act 3: ${CHAPTERS.filter((c) => c.act === 3).length})`);
 console.log(`  Side stories: ${SIDE_MISSIONS.length}`);
+console.log(`  Phone scripts: ${All.PHONE_SCRIPTS.length} (${All.PHONE_SCRIPTS.filter((x) => x.choices).length} with choices)`);
+console.log(`  Case Board: ${All.CASE_CARDS.length} cards, ${All.CASE_LINKS.length} links, ${All.GANG.length} gang entries, ${All.CASE_GATES.length} gates; Safe City: ${All.CITY_HOTSPOTS.length} hotspots`);
 console.log(`  Challenges: ${total} (${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ')})`);
 console.log(`  Classify items: ${classifyItems}, dilemma steps: ${dilemmaSteps}, chat nodes: ${chatNodes}`);
 console.log(`  Skills covered: ${SKILLS.map((s) => `${s} ${skillsCovered.get(s) ?? 0}`).join(', ')}`);
