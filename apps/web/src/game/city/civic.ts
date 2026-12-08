@@ -4,7 +4,7 @@
 // separate meshes (token display, charts).
 import * as THREE from 'three';
 import type { Ctx, Bx } from './ctx';
-import { bake, signalProto } from './protos';
+import { bake, signalProto, scooterProto } from './protos';
 
 const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z);
 const cyl = (rt: number, rb: number, h: number, seg: number, x = 0, y = 0, z = 0) => new THREE.CylinderGeometry(rt, rb, h, seg, 1).translate(x, y + h / 2, z);
@@ -114,7 +114,8 @@ export function buildCivic(c: Ctx) {
     c.mm.top.push({ box: { minX: 58, maxX: 80, minZ: 92, maxZ: 106 }, color: '#8fa9c9' });
     c.crowd.push({ x: 69, z: 89.5, radius: 2.5, count: 3, zone: 'town', activity: 'wait' });
     // scooters parked in the forecourt
-    for (let i = 0; i < 4; i++) cells.instance('rto_scooter', { geo: bake([[box(1.2, 0.5, 0.42, 0, 0.1), ['#c0392b', '#2f6f8f', '#e9eef2', '#3a3a3a'][i]], [box(0.5, 0.12, 0.34, -0.25, 0.6), '#2a2a2a'], [box(0.18, 0.6, 0.36, 0.55, 0.35), '#555']]), mat: plain }, 59.5 + i * 1.3, 0, 89.4, Math.PI / 2);
+    const sc = ['#c0392b', '#2f6f8f', '#e9eef2', '#3a3a3a'].map((col) => ({ geo: scooterProto(col), mat: plain }));
+    for (let i = 0; i < 4; i++) cells.instance('rto_scooter' + i, sc[i], 74 + i * 1.3, 0, 90.2, Math.PI / 2);
 
     // ---- practice yard (fenced): asphalt loop around a grass island, zebra crossing, stop line, signal, cone slalom
     const Y = { x1: 84, z1: 92, x2: 106, z2: 122 };
@@ -127,7 +128,8 @@ export function buildCivic(c: Ctx) {
     // zebra crossing across the west leg, a stop line before it and a signal at the kerb
     for (let x = 84.5; x < 90.3; x += 1.0) B(x, 0.03, 104.5, x + 0.55, 0.05, 107.5, '#f4f4f2', 'detail');
     B(84.2, 0.03, 102.9, 90.2, 0.05, 103.25, '#f4f4f2', 'detail');
-    c.atlasQuad(c.atlasSign('STOP', 'થોભો', '#fff', '#cc3b30'), 87.2, 0.06, 101.9, 0, 2.2, 0.7);
+    B(84.55, 0, 101.95, 84.65, 2.0, 102.05, '#5d6670', 'detail'); k.collide(84.5, 101.9, 84.7, 102.1);
+    c.atlasQuad(c.atlasSign('STOP', 'થોભો', '#fff', '#cc3b30'), 84.6, 2.2, 101.93, Math.PI, 0.9, 0.6);
     cells.instance('signal', signal, 90.0, 0.2, 102.6, Math.PI);
     // painted "pedestrian" bollards at the zebra ends
     for (const x of [84.3, 90.1]) for (const z of [104.3, 107.7]) { B(x - 0.08, 0, z - 0.08, x + 0.08, 0.7, z + 0.08, '#f2c230', 'detail'); k.collide(x - 0.08, z - 0.08, x + 0.08, z + 0.08); }
@@ -159,9 +161,9 @@ export function buildCivic(c: Ctx) {
 
   // ======================================================== E-CYCLE RENTAL DOCKS
   const docks: { id: string; x: number; z: number; along: 'x' | 'z'; face: 1 | -1; name: string }[] = [
-    { id: 'ecycle_1', x: 117, z: 8.2, along: 'x', face: 1, name: 'Palanpur Junction' },
-    { id: 'ecycle_2', x: 57.6, z: -38, along: 'z', face: -1, name: 'Kirti Stambh' },
-    { id: 'ecycle_3', x: 11, z: 18.75, along: 'x', face: -1, name: 'Shri Ram Vidyalaya' },
+    { id: 'ecycle_1', x: 123.6, z: 8.2, along: 'x', face: 1, name: 'Palanpur Junction' },
+    { id: 'ecycle_2', x: 55.3, z: -36.6, along: 'z', face: -1, name: 'Kirti Stambh' },
+    { id: 'ecycle_3', x: 9.4, z: 18.75, along: 'x', face: -1, name: 'Shri Ram Vidyalaya' },
   ];
   const ds = c.atlasSign('ઈ-સાયકલ · E-CYCLE', 'Scan · Ride · Return', '#fff', '#0b8a6f');
   for (const d of docks) {

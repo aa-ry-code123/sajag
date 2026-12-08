@@ -148,7 +148,7 @@ export function Computer({ onClose, onEvents, progress, infected, ctx, playerId,
             {!infected && APPS.map((a) => {
               const w = wins.find((x) => x.app === a);
               return (
-                <button key={a} type="button" className={`pc-task${w ? ' open' : ''}${w && top === w && !w.min ? ' active' : ''}`} onClick={() => taskClick(a)} aria-label={label(a)} title={label(a)}>
+                <button key={a} type="button" data-app={a} className={`pc-task${w ? ' open' : ''}${w && top === w && !w.min ? ' active' : ''}`} onClick={() => taskClick(a)} aria-label={label(a)} title={label(a)}>
                   {ICON[a]}
                 </button>
               );
@@ -191,7 +191,10 @@ function PatolaWall() {
 function practiceItems(): ClassifyItem[] {
   const pool: ClassifyItem[] = [];
   for (const c of CHAPTERS) for (const s of c.stages) {
-    if (s.engine === 'classify' && s.verdicts[0] === 'Safe') pool.push(...s.items.filter((i) => i.kind === 'email' || i.kind === 'sms'));
+    // Two-verdict stages list the good verdict first (Safe/Real/Normal…) and a scam-ish one second, so answers map onto Safe/Suspicious.
+    if (s.engine === 'classify' && s.verdicts.length === 2 && /scam|trick|fake|trap|phishing|suspicious|warning/i.test(s.verdicts[1])) {
+      pool.push(...s.items.filter((i) => i.kind === 'email' || i.kind === 'sms' || i.kind === 'chat'));
+    }
   }
   return pool.sort(() => Math.random() - 0.5).slice(0, 5);
 }
@@ -217,7 +220,7 @@ function MailApp({ ctx, onEvents, playerId, lang }: { ctx: EngineCtx; onEvents: 
         </ul>
       </aside>
       <div className="pc-mail-main">
-        {done ? <div className="explain ok">{tr('inboxClear', lang)}</div>
+        {done || !ch.items.length ? <div className="explain ok">{tr('inboxClear', lang)}</div>
           : <ClassifyEngine ch={ch} ctx={ctx} onGraded={graded} onDone={() => { onEvents(evs.current); setDone(true); }} />}
       </div>
     </div>
