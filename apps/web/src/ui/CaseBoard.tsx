@@ -3,9 +3,9 @@
 // insight note; enough insights unmask the Black Kite gang in the "who's who" file. Wrong links get a hint.
 // State lives in world flags (state/caseboard.ts); this component only reports what the player did.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { CASE_CARDS, CASE_LINKS, GANG, type CaseCard, type CaseGate, type ChapterProgress, type Lang, type WorldState } from '@sajag/shared';
+import { CASE_CARDS, CASE_LINKS, GANG, fmt, tr, type CaseCard, type CaseGate, type ChapterProgress, type Lang, type WorldState } from '@sajag/shared';
 import { trs } from '@sajag/shared/src/i18nStory';
-import { earnedCards, foundLinks, linkFound, memberRevealed, tryLink, type LinkTry } from '../state/caseboard';
+import { earnedCards, foundLinks, linkFound, memberRevealed, memberWaitsFor, tryLink, type LinkTry } from '../state/caseboard';
 import { safeCity } from '../state/safecity';
 import { SafeCityPanel } from './SafeCity';
 import './caseboard.css';
@@ -205,7 +205,7 @@ export function CaseBoard({ lang, progress, flags, gate, locations, onLink, onWr
 
         {side && (
           <aside className={'cbx-side ' + side}>
-            {side === 'who' ? <WhosWho flags={flags} lang={lang} /> : (
+            {side === 'who' ? <WhosWho flags={flags} lang={lang} progress={progress} /> : (
               <SafeCityPanel lang={lang} progress={progress} flags={flags} locations={locations} onWalk={onWalk ? (l) => { onWalk(l); } : undefined} />
             )}
           </aside>
@@ -235,13 +235,14 @@ function InsightNote({ note, lang, onClose }: { note: { kind: string; title?: st
   );
 }
 
-function WhosWho({ flags, lang }: { flags: Flags; lang: Lang }) {
+function WhosWho({ flags, lang, progress }: { flags: Flags; lang: Lang; progress: ChapterProgress[] }) {
   return (
     <section className="cbx-who" aria-label={trs('cbWho', lang)}>
       <h2>Kaali Patang</h2>
       <ol>
         {GANG.map((m) => {
           const on = memberRevealed(m, flags);
+          const wait = on ? null : memberWaitsFor(m, progress, flags);
           return (
             <li key={m.id} className={(on ? 'on' : '') + (m.victim ? ' victim' : '') + (m.place ? ' place' : '') + (m.id === 'raja' ? ' boss' : '')}>
               <span className="cbx-who-face" aria-hidden="true">{m.place ? <PlaceGlyph /> : <KiteGlyph victim={m.victim} lit={on} />}</span>
@@ -249,6 +250,7 @@ function WhosWho({ flags, lang }: { flags: Flags; lang: Lang }) {
                 <small>{m.role}</small>
                 <b>{on ? m.name : '?'}</b>
                 <span>{on ? m.text : m.unknown}</span>
+                {wait && <em className="cbx-who-wait">{fmt(tr('comeBackAfter', lang), { n: wait })}</em>}
               </span>
             </li>
           );

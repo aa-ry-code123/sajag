@@ -14,7 +14,8 @@ export function PauseMenu({ lang, onResume, onQuit, onLang }: { lang: Lang; onRe
         <div className="panel-head"><h3>SAJAG</h3><button className="close-x" onClick={onResume} aria-label={tr('resume', lang)}>×</button></div>
         <div className="panel-body">
           <div className="field"><label>{tr('language', lang)}</label>
-            <select value={lang} onChange={(e) => onLang(e.target.value as Lang)}>{LANGUAGES.map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}</select></div>
+            <select value={lang} onChange={(e) => onLang(e.target.value as Lang)}>{LANGUAGES.map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}</select>
+            <span className="note">{tr('langNote', lang)}</span></div>
           <div className="field"><label>{tr('quality', lang)}</label>
             <div className="seg">{(['low', 'medium', 'high'] as Quality[]).map((q) => <button key={q} className={settings.quality === q ? 'on' : ''} onClick={() => set({ quality: q })}>{tr(`q_${q}`, lang)}</button>)}</div></div>
           <div className="row" style={{ marginBottom: 16 }}>

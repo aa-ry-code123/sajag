@@ -195,6 +195,9 @@ function checkChallenge(where: string, c: Challenge) {
 
 function checkCommon(kind: string, e: Chapter | HomeMission) {
   const w = `${kind} ${e.id}`;
+  if (!e.summary?.trim()) err(w, 'empty summary');
+  if (!e.objective?.trim()) err(w, 'empty objective');
+  (e.takeaways ?? []).forEach((t, i) => { if (!t?.trim()) err(w, `empty takeaway ${i + 1}`); });
   for (const l of LANGS) if (!e.title?.[l]?.trim()) err(w, `title missing "${l}"`);
   addSkill(e.skill, w);
   if (!NPC_IDS.has(e.npc)) err(w, `unknown npc "${e.npc}"`);

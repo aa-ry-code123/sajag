@@ -4,7 +4,8 @@
 import { useEffect, useState } from 'react';
 import { tr, type ChapterProgress, type Lang, type WorldState } from '@sajag/shared';
 import { BEATS, SIDES } from '../state/content';
-import { currentObjective, findActivity, npcName, openHomeMissions, type Activity } from '../state/story';
+import { currentObjective, findActivity, npcName, questList, type Activity } from '../state/story';
+import { fmt } from '@sajag/shared';
 import { ReportCardView } from './school/ReportCard';
 import { trS } from '@sajag/shared';
 
@@ -21,10 +22,10 @@ export function Journal({ lang, progress, world, placeName, onWalk, onRide, canR
   const [tab, setTab] = useState<Tab>('now');
   const pr = (id: string) => progress.find((p) => p.chapterId === id && p.status === 'completed');
   const obj = currentObjective(progress, world);
-  const sides = openHomeMissions(progress, world.flags);
+  const quests = questList(progress, world.flags);
   const diary = [...BEATS(), ...SIDES()].map((x) => ({ x, p: pr(x.id) })).filter((e) => e.p)
     .sort((a, b) => a.p!.updatedAt - b.p!.updatedAt);
-  const takeaways = diary.flatMap((e) => e.x.takeaways.map((t) => ({ t, id: e.x.id })));
+  const takeaways = diary.flatMap((e) => e.x.takeaways.filter((t) => t?.trim()).map((t) => ({ t, id: e.x.id })));
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key.toLowerCase() === 'j') { e.preventDefault(); e.stopPropagation(); onClose(); } };
     window.addEventListener('keydown', k, true);
@@ -64,16 +65,20 @@ export function Journal({ lang, progress, world, placeName, onWalk, onRide, canR
                 ) : <p className="jr-goal-text">{tr('objFree', lang)}</p>}
               </article>
               <h3 className="jr-h">{tr('journalSides', lang)}</h3>
-              {sides.length === 0 ? <p className="jr-empty">{tr('noSides', lang)}</p> : (
-                <ul className="jr-sides">
-                  {sides.map((m) => (
-                    <li key={m.id}>
-                      <div><b>{m.objective}</b><span className="jr-where">{placeName(m.location)} · {npcName(m.npc)}</span></div>
-                      {goButtons(m.location)}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              {/* every quest: open ones first with directions, then locked (greyed, with when), then done */}
+              <ul className="jr-sides">
+                {[...quests.filter((q) => q.status === 'open'), ...quests.filter((q) => q.status === 'locked'), ...quests.filter((q) => q.status === 'done')].map(({ m, status, after }) => (
+                  <li key={m.id} className={'jr-quest ' + status}>
+                    <div>
+                      <b>{status === 'done' ? '✓ ' : status === 'locked' ? '🔒 ' : ''}{status === 'locked' ? m.title[lang] || m.title.en : m.objective}</b>
+                      <span className="jr-where">{status === 'locked' ? fmt(tr('questUnlocks', lang), { n: after }) : `${placeName(m.location)} · ${npcName(m.npc)}`}</span>
+                    </div>
+                    {status === 'open' && goButtons(m.location)}
+                    {status === 'done' && <button type="button" className="jr-link" onClick={() => { const a = findActivity(m.id); if (a) onReplay(a); }}>{tr('playAgain', lang)}</button>}
+                  </li>
+                ))}
+              </ul>
+              {quests.every((q) => q.status !== 'open') && <p className="jr-empty">{tr('noSides', lang)}</p>}
               <button type="button" className="jr-case" onClick={onCase}>
                 <span aria-hidden="true" className="jr-case-pin" />{tr('openCaseBoard', lang)}
               </button>

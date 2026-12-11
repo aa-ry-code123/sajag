@@ -9,7 +9,7 @@ const t = (en: string, hi: string, bn: string, mr: string, te: string, ta: strin
 
 // ------------------------------------------------------------------ s28 (Act 1, after s08)
 export const S28: Chapter = {
-  id: 's28', number: 0, act: 1, skill: 'privacy', npc: 'constable', location: 'auto_stand',
+  id: 's28', number: 9, act: 1, skill: 'privacy', npc: 'constable', location: 'auto_stand',
   title: t('Snatched!', 'झपट लिया!', 'ছিনতাই!', 'हिसकावला!', 'లాక్కెళ్లారు!', 'பறிப்பு!'),
   summary: 'At the Junction auto stand two helmeted riders on a scooter snatch Dadaji\'s phone out of his hand. A black kite sticker on the mudguard. Within minutes, his number starts asking the family for money.',
   objective: 'Dadaji is at the Junction auto stand. Something just happened. Run!',
@@ -83,7 +83,7 @@ export const S28: Chapter = {
 
 // ------------------------------------------------------------------ s29 (Act 2, after s14)
 export const S29: Chapter = {
-  id: 's29', number: 0, act: 2, skill: 'social_engineering', npc: 'bhavesh', location: 'auto_stand',
+  id: 's29', number: 16, act: 2, skill: 'social_engineering', npc: 'bhavesh', location: 'auto_stand',
   title: t('The Wrong Car', 'ग़लत गाड़ी', 'ভুল গাড়ি', 'चुकीची गाडी', 'తప్పు కారు', 'தவறான கார்'),
   summary: 'After the open day, "StarMaker" offers the crew a free ride home with a partner app. A silver car is waiting at the auto stand. Its number plate doesn\'t match the app.',
   objective: 'It\'s getting dark. A "free ride" is waiting at the Junction auto stand. Check it before you get in.',
@@ -156,7 +156,7 @@ export const S29: Chapter = {
 
 // ------------------------------------------------------------------ s30 (Act 2, after s16)
 export const S30: Chapter = {
-  id: 's30', number: 0, act: 2, skill: 'fraud', npc: 'karan', location: 'bank',
+  id: 's30', number: 19, act: 2, skill: 'fraud', npc: 'karan', location: 'bank',
   title: t('Rent-a-Account', 'खाता किराए पर', 'অ্যাকাউন্ট ভাড়া', 'खातं भाड्याने', 'అకౌంట్ అద్దెకు', 'கணக்கு வாடகைக்கு'),
   summary: 'Kabir wants to pay back his Ammi\'s ₹1,800 by "renting" his student bank account to "Easy Earn Bunty" for ₹500 a week. At Nagar Bank, a college student called Karan shows what happened when he did the same.',
   objective: 'Stop Kabir at Nagar Bank before he "rents out" his bank account.',
@@ -229,7 +229,7 @@ export const S30: Chapter = {
 
 // ------------------------------------------------------------------ s31 (Act 3, after s23)
 export const S31: Chapter = {
-  id: 's31', number: 0, act: 3, skill: 'fraud', npc: 'manager', location: 'bank',
+  id: 's31', number: 27, act: 3, skill: 'fraud', npc: 'manager', location: 'bank',
   title: t('The ATM Watcher', 'एटीएम पर नज़र', 'এটিএম-এর পাহারাদার', 'एटीएमवर पाळत', 'ఏటీఎం కాపలా', 'ஏடிஎம் கண்காணிப்பு'),
   summary: 'Mrs. D\'Souza found a skimmer on the Nagar Bank ATM. The CCTV shows who fitted it, and who waited outside. The crew helps sort the footage.',
   objective: 'Nagar Bank. Mrs. D\'Souza found something on the ATM and wants you to see the CCTV.',
@@ -268,7 +268,7 @@ export const S31: Chapter = {
 
 // ------------------------------------------------------------------ s32 (Act 3, after s31)
 export const S32: Chapter = {
-  id: 's32', number: 0, act: 3, skill: 'phishing', npc: 'parmar', location: 'rto',
+  id: 's32', number: 28, act: 3, skill: 'phishing', npc: 'parmar', location: 'rto',
   title: t('Plates Don\'t Lie', 'नंबर प्लेट झूठ नहीं बोलती', 'নম্বর প্লেট মিথ্যে বলে না', 'नंबर प्लेट खोटं बोलत नाही', 'నంబర్ ప్లేట్ అబద్ధం చెప్పదు', 'எண் பலகை பொய் சொல்லாது'),
   summary: 'At the RTO office on Civil Lines, Inspector Parmar shows the crew how vehicles, licences and e-challans really work, and how scammers fake them. Then he runs GJ 08 KP 0711 through the national registry.',
   objective: 'Go to the RTO office on Civil Lines. Inspector Parmar can check the silver car\'s number plate.',
@@ -307,7 +307,7 @@ export const S32: Chapter = {
 
 // ------------------------------------------------------------------ s33 (Act 3, after s26)
 export const S33: Chapter = {
-  id: 's33', number: 0, act: 3, skill: 'social_engineering', npc: 'inspector', location: 'police',
+  id: 's33', number: 32, act: 3, skill: 'social_engineering', npc: 'inspector', location: 'police',
   title: t('Operation Kaali Patang', 'ऑपरेशन काली पतंग', 'অপারেশন কালী পতঙ্গ', 'ऑपरेशन काळी पतंग', 'ఆపరేషన్ కాళీ పతంగ్', 'ஆபரேஷன் காளி பதங்'),
   summary: 'The Case Board is complete. Inspector Kavita turns it into a raid on Godown 7 by the goods yard, while the crew stays safe in the police control room. Who is Patang Raja?',
   objective: 'Take your Case Board to Inspector Kavita. Tonight, Operation Kaali Patang.',
@@ -381,7 +381,7 @@ export const S33: Chapter = {
 
 // ------------------------------------------------------------------ s34 (Act 3, the final beat)
 export const S34: Chapter = {
-  id: 's34', number: 0, act: 3, skill: 'wellbeing', npc: 'collector', location: 'ground',
+  id: 's34', number: 34, act: 3, skill: 'wellbeing', npc: 'collector', location: 'ground',
   title: t('Sajag Nagrik Samman', 'सजग नागरिक सम्मान', 'সজাগ নাগরিক সম্মান', 'सजग नागरिक सन्मान', 'సజగ్ నాగరిక్ సమ్మాన్', 'சஜக் நாகரிக் சம்மான்'),
   summary: 'Sunset at the Kite Ground. With the gang gone and every hotspot in the city cleared, the District Collector and Inspector Kavita give the player the Sajag Nagrik Samman, the vigilant citizen award. Then home, to the terrace.',
   objective: 'Sunset at the Kite Ground: the District Collector is waiting with Inspector Kavita.',

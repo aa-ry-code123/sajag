@@ -943,8 +943,9 @@ export function GamePage() {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></svg>
               {unread > 0 && <span className="badge">{unread}</span>}
             </button>
-            <button className="icon-btn" aria-label={tr('journalBtn', lang)} onClick={() => setUi({ kind: 'log' })}>
+            <button className="icon-btn" aria-label={`${tr('journalBtn', lang)}${sideCount ? ` (${sideCount})` : ''}`} onClick={() => setUi({ kind: 'log' })}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 4.5h11.5a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2z" /><path d="M5 17.5a2 2 0 0 1 2-2h11.5M9 8.5h6M9 11.5h4" /></svg>
+              {sideCount > 0 && <span className="badge">{sideCount}</span>}
             </button>
             <button className="icon-btn" aria-label={tr('menu', lang)} onClick={() => setUi({ kind: 'pause' })}>
               <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>

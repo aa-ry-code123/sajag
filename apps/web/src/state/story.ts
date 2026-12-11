@@ -80,8 +80,20 @@ export function nextChapter(progress: ChapterProgress[], world: WorldState): Cha
 }
 
 const sideUnlocked = (m: HomeMission, progress: ChapterProgress[], flags: Flags = {}) => passed(progress, flags, m.unlockAfter);
+/** Side stories open as soon as their chapter is done. The hook message is a nudge, not a gate, so a quest can
+ *  never be lost by missing or clearing a message thread. */
 export function openHomeMissions(progress: ChapterProgress[], flags: Flags = {}): HomeMission[] {
-  return SIDES().filter((m) => sideUnlocked(m, progress, flags) && !done(progress, m.id) && hookArrived(m, flags));
+  return SIDES().filter((m) => sideUnlocked(m, progress, flags) && !done(progress, m.id));
+}
+
+/** Every side story with where the player stands: for the Journal's quest list. */
+export function questList(progress: ChapterProgress[], flags: Flags = {}) {
+  const num = (id: string) => BEATS().find((c) => c.id === id)?.number ?? 0;
+  return SIDES().map((m) => ({
+    m,
+    status: done(progress, m.id) ? 'done' as const : sideUnlocked(m, progress, flags) ? 'open' as const : 'locked' as const,
+    after: num(m.unlockAfter),
+  })).sort((a, b) => a.after - b.after);
 }
 
 export function failedHomeMissions(progress: ChapterProgress[], world: WorldState): HomeMission[] {

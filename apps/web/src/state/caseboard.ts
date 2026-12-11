@@ -10,6 +10,8 @@ import {
   type CaseCard, type CaseGate, type CaseLink, type ChapterProgress, type DialogueLine, type GangMember, type WorldState,
 } from '@sajag/shared';
 
+import { BEATS, SIDES } from './content';
+
 type Flags = WorldState['flags'];
 
 export const isDoneOrSkipped = (progress: ChapterProgress[], flags: Flags, id: string) =>
@@ -61,6 +63,25 @@ export function tryLink(a: string, b: string, flags: Flags): LinkTry {
 }
 
 export const memberRevealed = (m: GangMember, flags: Flags) => m.by.every((id) => linkFound(flags, id));
+/**
+ * For a gang member the player can't unmask yet because a needed evidence card comes later in the story:
+ * the chapter number after which to come back (null when every card is already on the board).
+ */
+export function memberWaitsFor(m: GangMember, progress: ChapterProgress[], flags: Flags): number | null {
+  let wait = 0;
+  for (const id of m.by) {
+    const l = CASE_LINKS.find((x) => x.id === id);
+    if (!l) continue;
+    for (const cid of [l.a, l.b]) {
+      const c = CASE_CARDS.find((x) => x.id === cid);
+      if (!c || cardEarned(c, progress, flags)) continue;
+      const beat = c.from.beat ?? SIDES().find((q) => q.id === c.from.side)?.unlockAfter;
+      const n = beat ? BEATS().find((b) => b.id === beat)?.number ?? 0 : 0;
+      wait = Math.max(wait, n);
+    }
+  }
+  return wait || null;
+}
 
 /** The gate that holds back this beat, if it is still closed. */
 export function closedGate(beatId: string, flags: Flags): CaseGate | null {

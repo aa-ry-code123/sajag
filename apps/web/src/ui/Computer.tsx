@@ -367,7 +367,7 @@ function Notebook({ progress, lang }: { progress: ChapterProgress[]; lang: Lang 
       {done.map((c) => (
         <div key={c.id} style={{ marginBottom: 14 }}>
           <b>{loc(c.title, lang)}</b>
-          <ul style={{ margin: '4px 0' }}>{c.takeaways.map((t) => <li key={t}>{t}</li>)}</ul>
+          <ul style={{ margin: '4px 0' }}>{c.takeaways.filter((t) => t?.trim()).map((t) => <li key={t}>{t}</li>)}</ul>
         </div>
       ))}
     </div>

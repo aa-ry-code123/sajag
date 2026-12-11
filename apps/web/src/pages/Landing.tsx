@@ -9,9 +9,12 @@ export function LangSelect() {
   const lang = useLang();
   const settings = useStore((s) => s.settings);
   return (
-    <select className="lang-select" aria-label={tr('language', lang)} value={lang} onChange={(e) => store.set({ settings: { ...settings, lang: e.target.value as Lang } })}>
-      {LANGUAGES.map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}
-    </select>
+    <span className="lang-wrap">
+      <select className="lang-select" aria-label={tr('language', lang)} title={tr('langNote', lang)} value={lang} onChange={(e) => store.set({ settings: { ...settings, lang: e.target.value as Lang } })}>
+        {LANGUAGES.map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}
+      </select>
+      {lang !== 'en' && <small className="lang-note">{tr('langNote', lang)}</small>}
+    </span>
   );
 }
 

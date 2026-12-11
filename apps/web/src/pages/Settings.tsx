@@ -17,7 +17,7 @@ export function SettingsPage() {
           <h2>{tr('settings', lang)}</h2>
           <div className="field"><label htmlFor="sl">{tr('language', lang)}</label>
             <select id="sl" value={settings.lang} onChange={(e) => set({ lang: e.target.value as Lang })}>{LANGUAGES.map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}</select>
-            <span className="note">{tr('profileLangNote', lang)}</span></div>
+            <span className="note">{tr('profileLangNote', lang)} {tr('langNote', lang)}</span></div>
           <div className="field"><label>{tr('quality', lang)}</label>
             <div className="seg">{(['low', 'medium', 'high'] as Quality[]).map((q) => <button key={q} className={settings.quality === q ? 'on' : ''} onClick={() => set({ quality: q })}>{tr(`q_${q}`, lang)}</button>)}</div>
             <span className="note">{tr('lowNote', lang)}</span></div>
