@@ -106,6 +106,21 @@ export function DataCenterDashboard({ backend, token, players, lang, biometricCo
                 <div className="big">{r.wellbeing.sessionMinutesLast7d}<span style={{ fontSize: 22, color: '#7fa7a0' }}>{tr('minUnit', lang)}</span></div>
                 <p style={{ fontSize: 13, marginBottom: 0 }}>{r.wellbeing.lateNightSessions ? fmt(tr('lateNight', lang), { n: r.wellbeing.lateNightSessions }) : tr('noLateNight', lang)}</p>
               </div>
+              {r.kindness && (
+                <div className="tile" style={{ gridColumn: 'span 12' }}>
+                  <h4>{tr('kindTitle', lang)}</h4>
+                  <div className="kind-grid">
+                    <div><b>{r.kindness.checks}</b><span>{tr('kindChecks', lang)}</span></div>
+                    <div><b>{r.kindness.softened}</b><span>{tr('kindSoftened', lang)}</span></div>
+                    <div><b style={r.kindness.hurtfulSent ? { color: '#ffb4a8' } : undefined}>{r.kindness.hurtfulSent}</b><span>{tr('kindHurtful', lang)}</span></div>
+                    <div><b>{r.kindness.privateKept} / {r.kindness.privateShared}</b><span>{tr('kindPrivate', lang)}</span></div>
+                    <div><b>{r.kindness.repliesGood} / {r.kindness.replies}</b><span>{tr('kindReplies', lang)}</span></div>
+                    <div><b>{r.kindness.episodes}</b><span>{tr('kindEpisodes', lang)}</span></div>
+                  </div>
+                  {r.kindness.worrySignals > 0 && <p className="kind-worry">💛 {fmt(tr('kindWorry', lang), { n: r.kindness.worrySignals })}</p>}
+                  <p style={{ fontSize: 12.5, color: '#7fa7a0', marginBottom: 0 }}>{tr('kindNote', lang)}</p>
+                </div>
+              )}
               <div className="tile" style={{ gridColumn: 'span 7' }}>
                 <h4>{tr('skills', lang)}</h4>
                 {r.skills.map((s) => (

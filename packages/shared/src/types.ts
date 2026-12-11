@@ -163,4 +163,26 @@ export interface ParentReport {
     clickedBait: number;
   };
   wellbeing: { sessionMinutesLast7d: number; lateNightSessions: number };
+  /** Saathi (kindness and safety checks on the in-game phone). Counts only: no message text is ever kept. */
+  kindness?: KindnessSummary;
+}
+
+export interface KindnessSummary {
+  /** Messages the child asked Saathi to check. */
+  checks: number;
+  /** Hurtful drafts the child changed (kind rewrite or own edit) before sending. */
+  softened: number;
+  /** Hurtful messages sent anyway after a warning. */
+  hurtfulSent: number;
+  /** Personal details removed before sending / sent anyway. */
+  privateKept: number;
+  privateShared: number;
+  /** Story reply tasks (support a friend, calm a fight, correct a rumour, keep details private) done well / attempted. */
+  repliesGood: number;
+  replies: number;
+  /** Episodes made in Story Studio. */
+  episodes: number;
+  /** Times Saathi noticed signs of sadness or worry in what the child wrote (last 14 days). */
+  worrySignals: number;
+  lastWorryTs?: number;
 }

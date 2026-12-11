@@ -3,6 +3,7 @@
 // when real scammers strike: the player has to decide with no teacher in the room.
 // Story hooks that pull the player to a beat live in Chapter.hook, not here.
 import type { Skill } from '../types';
+import type { ComposeGoal } from '../kindness';
 import { PATANG_RAJA, SACH_BOLO, SAMEER } from './saga';
 
 export interface PhoneThreadDef { name: string; subtitle?: string; color?: string; unknown?: boolean }
@@ -62,6 +63,8 @@ export interface PhoneScript {
   text: string;
   skill?: Skill;
   choices?: PhoneChoice[];
+  /** A "write a reply" task: the player types an answer; Saathi checks it and gradeCompose() scores it. */
+  compose?: { goal: ComposeGoal; prompt: string };
 }
 
 const report = (feedback: string): PhoneChoice => ({ id: 'report', label: 'Block & report', good: true, feedback });
@@ -158,7 +161,8 @@ const BASE_SCRIPTS: PhoneScript[] = [
       { id: 'laugh', label: 'React 😂 so you don\'t look odd', good: false, feedback: 'Every 😂 is a vote to keep it spreading. Zoya sees every reaction. Remove it and report the image.' },
       { id: 'zoya', label: 'Message Zoya: "I\'m with you"', good: true, feedback: 'Zoya: "thank you. really." Supporting the person matters. Report the image too, and tell an adult.' },
     ] },
-  { id: 'p_rohan_sorry', thread: 'rohan', after: 's17', text: 'sorry for shouting at the lake. it\'s not you. I just can\'t right now.' },
+  { id: 'p_rohan_sorry', thread: 'rohan', after: 's17', skill: 'wellbeing', text: 'sorry for shouting at the lake. it\'s not you. I just can\'t right now.',
+    compose: { goal: 'support', prompt: 'Rohan is struggling with something he won\'t talk about. Write him a reply that lets him know you\'re there, without pushing.' } },
   { id: 'p_loan', thread: 'loan', after: 's18', night: true, skill: 'fraud',
     text: '⚡ InstaRupee: Pre-approved loan ₹50,000 in 5 MIN! No documents, no CIBIL. Just install app + allow contacts & gallery access. Students welcome! 💸',
     choices: [
@@ -280,7 +284,31 @@ export const KITE_SCRIPTS: PhoneScript[] = [
   { id: 'p_karan_award', thread: 'karan', after: 's34', text: 'Account unfrozen today. College fees paid. Bunty is in custody. I\'m going to talk at Palanpur College next week about mule accounts. Thank you, Prahari. 🙏' },
 ];
 
-export const PHONE_SCRIPTS: PhoneScript[] = [...BASE_SCRIPTS, ...KITE_SCRIPTS];
+// ---------------- Saathi: the kindness and safety helper on the Club phones ----------------
+// Vishal Sir installs it after the Club starts; from then on the player can check any message (🛡) and
+// Saathi reads what the player types before it is sent. Reply tasks use it in the story.
+export const SAATHI_SCRIPTS: PhoneScript[] = [
+  { id: 'k_saathi_intro', thread: 'vishal', after: 's03',
+    text: 'Club update 🛡 I\'ve switched on Saathi on your phone. Tap "Check" under any message and Saathi tells you if it looks like bullying, a rumour, a scam or someone who needs help. When you type a message, Saathi reads it first and warns you if it might hurt someone or shares private details. It\'s a helper, not a boss: you decide. And it never replaces telling a grown-up. - Vishal Sir' },
+  { id: 'k_class_directory', thread: 'class7b', after: 's02', skill: 'privacy',
+    text: 'Monitor Harsh: making a CLASS DIRECTORY 📋✨ everyone reply with full name + phone number + home address + birthday. Ma\'am didn\'t ask, I\'m just making it for fun 😅\nSomeone: done ✅ [shared their address]\nSomeone: me too',
+    compose: { goal: 'private', prompt: 'Reply to the class group. Be friendly, but don\'t share anything private.' } },
+  { id: 'k_studio_intro', thread: 'crew', after: 's05',
+    text: 'Ananya: idea 💡 between big shoots we post short "What would YOU do?" story episodes on the channel. Saathi can draft one in seconds and we choose the ending.\nZoya: and we check every word before posting!! ✏️\nKabir: i will voice the villain\nAnanya: There is no villain, Kabir. There\'s a lesson.\n(Open the Palanpur Diaries app → New episode)' },
+  { id: 'k_zoya_low', thread: 'zoya', after: 's10', night: true, skill: 'cyberbullying',
+    text: 'back on the app today. they\'re still leaving mean comments on my drawings. maybe I should just stop posting. maybe they\'re right 😞',
+    compose: { goal: 'support', prompt: 'Zoya is feeling low because of the comments. Write back to her.' } },
+  { id: 'k_kabir_savage', thread: 'crew', after: 's16', skill: 'cyberbullying',
+    text: 'Kabir: whoever made that meme of Zoya, I\'m going to write something SO savage under their post 😡😡 you\'re good with words, write it for me. make it HURT',
+    compose: { goal: 'calm', prompt: 'Kabir wants a "savage" reply. Write what you\'ll send to the crew instead.' } },
+  { id: 'k_dadaji_van', thread: 'dadaji', after: 's20', skill: 'misinformation',
+    text: 'Beta, Sharma aunty sent that WHITE VAN message in our Senior Citizens group. Everyone is scared and forwarding it 😟 You know these things. What should I write to everyone? Type it, I will copy-paste 🙏',
+    compose: { goal: 'correct', prompt: 'Write a short, polite message Dadaji can send to his group about the van rumour.' } },
+  { id: 'k_kavita_saathi', thread: 'kavita', after: 's14',
+    text: 'One more thing. Vishal Sir showed me your Saathi checker. Good habit: check, then tell. But if a message ever scares you, don\'t wait for any app. Wake your parents. - K.R.' },
+];
+
+export const PHONE_SCRIPTS: PhoneScript[] = [...BASE_SCRIPTS, ...KITE_SCRIPTS, ...SAATHI_SCRIPTS];
 
 /** Story lines from @sach_bolo, Sameer and Patang Raja (see saga.ts) become night phone messages on these threads. */
 export const SAGA_THREADS: Record<string, string> = { [SACH_BOLO]: 'sach_bolo', [SAMEER]: 'sameer', [PATANG_RAJA]: 'patang_bot' };

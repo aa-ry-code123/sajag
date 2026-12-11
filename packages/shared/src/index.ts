@@ -4,6 +4,8 @@ export * from './skills';
 export * from './report';
 export * from './api';
 export * from './password';
+export * from './kindness';
+export * from './saathi';
 export * from './i18n';
 export * from './content/types';
 export * from './content/chapters';

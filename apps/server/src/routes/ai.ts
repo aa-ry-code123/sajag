@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import Anthropic from '@anthropic-ai/sdk';
-import { NPCS, SKILL_META, SKILLS, type Api, type Lang, type Skill } from '@sajag/shared';
+import { NPCS, SKILL_META, SKILLS, saathiCheck, saathiRewrite, saathiStory, type Api, type Lang, type Skill } from '@sajag/shared';
 import { config } from '../config';
 import { parse } from '../http';
 import { assertPlayer, requireSession } from '../auth';
-import { zAsk, zExplain } from '../schemas';
+import { zAsk, zCheck, zExplain, zRewrite, zStory } from '../schemas';
 import { aiLimiter } from '../limits';
 
 const LANG_NAMES: Record<Lang, string> = {
@@ -32,13 +32,13 @@ function systemPrompt(ageBand: string, language: Lang, persona: string) {
   ].join('\n');
 }
 
-async function callClaude(system: string, user: string): Promise<string | null> {
+async function callClaude(system: string, user: string, maxTokens = 1024): Promise<string | null> {
   if (!client) return null;
   try {
     // Server-side refusal fallback: a declined request is re-run on a fallback model in the same call.
     const res = await client.beta.messages.create({
       model: config.aiModel,
-      max_tokens: 1024,
+      max_tokens: maxTokens,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       output_config: { effort: 'low' },
@@ -155,5 +155,28 @@ aiRouter.post('/ask', async (req, res) => {
   await assertPlayer(req.accountId!, body.playerId);
   const text = await callClaude(systemPrompt(body.ageBand, body.language, persona(body.npc)), body.question);
   const out: Api.AskRes = text ? { text, source: 'ai' } : { text: templateAsk(body.question), source: 'template' };
+  res.json(out);
+});
+
+// ---------- Saathi: check, say it kindly, Story Studio (see packages/shared/src/saathi.ts) ----------
+
+aiRouter.post('/check', async (req, res) => {
+  const body: Api.CheckReq = parse(zCheck, req.body);
+  await assertPlayer(req.accountId!, body.playerId);
+  const out: Api.CheckRes = await saathiCheck(body, callClaude);
+  res.json(out);
+});
+
+aiRouter.post('/rewrite', async (req, res) => {
+  const body: Api.RewriteReq = parse(zRewrite, req.body);
+  await assertPlayer(req.accountId!, body.playerId);
+  const out: Api.RewriteRes = await saathiRewrite(body, callClaude);
+  res.json(out);
+});
+
+aiRouter.post('/story', async (req, res) => {
+  const body: Api.StoryReq = parse(zStory, req.body);
+  await assertPlayer(req.accountId!, body.playerId);
+  const out: Api.StoryRes = await saathiStory(body, callClaude);
   res.json(out);
 });

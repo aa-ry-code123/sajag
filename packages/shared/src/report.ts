@@ -3,6 +3,7 @@ import type {
   ChapterProgress,
   ExtensionDevice,
   ExtensionLog,
+  KindnessSummary,
   ParentReport,
   Recommendation,
   Skill,
@@ -54,8 +55,32 @@ const DRILL_ACTION_TEXT: Record<ExtensionLog['action'], string> = {
   checked_hint: 'Checked the warning signs in a practice drill',
 };
 
+/** Saathi event ids (scenarioId): kind:check, kind:softened, kind:hurtful, kind:private_kept, kind:private_shared,
+ *  kind:reply:<script>, story:<topic>, and signal:worry. Signals are not decisions, so they are never scored. */
+export const isSignal = (e: Pick<AssessmentEvent, 'scenarioId'>) => e.scenarioId.startsWith('signal:');
+
+export function kindnessSummary(events: AssessmentEvent[], now = Date.now()): KindnessSummary {
+  const by = (p: string) => events.filter((e) => e.scenarioId.startsWith(p));
+  const worry = by('signal:worry').filter((e) => e.ts >= now - 14 * 86400000);
+  const replies = by('kind:reply:');
+  return {
+    checks: by('kind:check').length,
+    softened: by('kind:softened').length,
+    hurtfulSent: by('kind:hurtful').length,
+    privateKept: by('kind:private_kept').length,
+    privateShared: by('kind:private_shared').length,
+    repliesGood: replies.filter((e) => e.outcome === 'correct').length,
+    replies: replies.length,
+    episodes: by('story:').length,
+    worrySignals: worry.length,
+    lastWorryTs: worry.length ? Math.max(...worry.map((e) => e.ts)) : undefined,
+  };
+}
+
 export function buildReport(input: ReportInput): ParentReport {
   const now = input.now ?? Date.now();
+  const kindness = kindnessSummary(input.events, now);
+  input = { ...input, events: input.events.filter((e) => !isSignal(e)) };
   const skills = scoreSkills(input.events);
   const overall = overallScore(skills);
   const assessedCount = skills.reduce((a, s) => a + s.events, 0);
@@ -109,6 +134,25 @@ export function buildReport(input: ReportInput): ParentReport {
         SKILL_META.wellbeing.parentTip,
     });
   }
+  if (kindness.worrySignals > 0) {
+    recommendations.push({
+      skill: 'wellbeing',
+      priority: 'high',
+      title: 'Check in gently: Saathi noticed some worry',
+      body:
+        `In the last two weeks, something your child wrote in the game sounded sad or worried (${kindness.worrySignals} time${kindness.worrySignals > 1 ? 's' : ''}). ` +
+        'We never keep the words. It may be about the story, or it may be real. Find a calm moment, ask how they are feeling, and listen without judging. ' +
+        'Free help any time: Tele-MANAS 14416, Childline 1098.',
+    });
+  }
+  if (kindness.hurtfulSent >= 2) {
+    recommendations.push({
+      skill: 'cyberbullying',
+      priority: 'medium',
+      title: 'Talk about words that hurt',
+      body: 'Your child sent a hurtful message in the game after Saathi warned them. Ask: how would it feel to receive it? Practise saying "I\'m upset" instead of insults.',
+    });
+  }
   if (strengths.length) {
     recommendations.push({
       skill: strengths[0],
@@ -139,6 +183,7 @@ export function buildReport(input: ReportInput): ParentReport {
       clickedBait: logs.filter((l) => l.action === 'clicked_bait' || l.action === 'entered_fake_form').length,
     },
     wellbeing: { sessionMinutesLast7d, lateNightSessions },
+    kindness,
   };
 }
 

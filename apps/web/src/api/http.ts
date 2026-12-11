@@ -1,5 +1,5 @@
 import { startAuthentication, startRegistration, browserSupportsWebAuthn } from '@simplewebauthn/browser';
-import type { Api, ExtensionDevice, ParentReport, Player, PlayerState } from '@sajag/shared';
+import { noModel, saathiCheck, saathiRewrite, saathiStory, type Api, type ExtensionDevice, type ParentReport, type Player, type PlayerState } from '@sajag/shared';
 import { ApiError, type Backend } from './backend';
 
 async function call<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
@@ -53,4 +53,8 @@ export class HttpBackend implements Backend {
   async deleteDevice(t: string, id: string) { await call('DELETE', `/vault/extension/devices/${id}`, undefined, vh(t)); }
   explain(r: Api.ExplainReq) { return call<Api.ExplainRes>('POST', '/ai/explain', r); }
   ask(r: Api.AskReq) { return call<Api.AskRes>('POST', '/ai/ask', r); }
+  // Saathi falls back to the on-device checker if the server can't be reached, so it always answers.
+  async check(r: Api.CheckReq) { try { return await call<Api.CheckRes>('POST', '/ai/check', r); } catch { return saathiCheck(r, noModel); } }
+  async rewrite(r: Api.RewriteReq) { try { return await call<Api.RewriteRes>('POST', '/ai/rewrite', r); } catch { return saathiRewrite(r, noModel); } }
+  async story(r: Api.StoryReq) { try { return await call<Api.StoryRes>('POST', '/ai/story', r); } catch { return saathiStory(r, noModel); } }
 }

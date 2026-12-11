@@ -10,9 +10,10 @@ import {
 } from './phone/kit';
 import { RideApp, type PhoneRide, type RideQuoteView, type RideReceipt, type RideDest } from './phone/RideApp';
 import { WalletApp, type PhoneWallet } from './phone/WalletApp';
+import { SaathiCheck, SaathiComposer, SaathiTask, StoryStudio, type PhoneSaathi, type PhoneStudio } from './phone/Saathi';
 import type { RideKind } from './phone/kit';
 
-export type { PhoneRide, RideQuoteView, RideReceipt, PhoneWallet, RideKind };
+export type { PhoneRide, RideQuoteView, RideReceipt, PhoneWallet, RideKind, PhoneSaathi, PhoneStudio };
 
 // ---------- Contract (wired by GamePage) ----------
 export interface PhoneAction { id: string; label: string; kind?: 'safe' | 'danger' | 'neutral' }
@@ -23,6 +24,8 @@ export interface PhoneMessage {
   resolved?: string;         // id of the action the player picked; then show it as chosen + feedback
   feedback?: string;         // explanation shown after resolving (good or bad)
   good?: boolean;            // whether the chosen action was the safe one (colour the feedback)
+  compose?: { goal: string; prompt: string };  // a "write a reply" task
+  composed?: { ok: boolean; f: string };       // how the reply task went
 }
 export interface PhoneThread { id: string; name: string; subtitle?: string; color?: string; unknown?: boolean; /* unknown number styling + warning chip */ messages: PhoneMessage[]; unread: number }
 export interface PhonePlace { id: string; name: string; area: 'Home' | 'School' | 'Town'; unlocked: boolean; here?: boolean; target?: boolean;
@@ -72,6 +75,10 @@ export interface PhoneProps {
   channel: PhoneChannel;
   /** Reelz: why the feed is closed right now, if it is. */
   reelzBlock: 'timer' | 'focus' | null;
+  /** Saathi: message checks and the message box (kindness and safety helper). */
+  saathi?: PhoneSaathi;
+  /** Story Studio inside the Palanpur Diaries app. */
+  studio?: PhoneStudio;
   onOpenThread: (threadId: string) => void;            // mark read
   onAct: (threadId: string, messageId: string, actionId: string) => void;
   onWalk: (placeId: string) => void;                   // waypoint for the objective beam
@@ -138,6 +145,9 @@ export function Phone(props: PhoneProps) {
   const [dir, setDir] = useState<'open' | 'close' | 'push' | 'pop'>('open');
   const [rideDest, setRideDest] = useState<string | null>(props.startRideDest ?? null);
   const [banner, setBanner] = useState<{ key: number; thread: PhoneThread } | null>(null);
+  /** Reply task being written (message id) and text to put in the message box (from "Use this reply"). */
+  const [composeFor, setComposeFor] = useState<string | null>(null);
+  const [prefill, setPrefill] = useState<{ text: string; key: number } | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
@@ -221,7 +231,7 @@ export function Phone(props: PhoneProps) {
     if (a === 'case' && props.onOpenCaseBoard) { props.onOpenCaseBoard(); return; }
     setDir(a === 'home' ? 'close' : 'open'); setApp(a); setThreadId(null); setCalleeId(null); if (a !== 'ride') setRideDest(null);
   };
-  const openThread = (id: string) => { setDir(app === 'messages' ? 'push' : 'open'); setApp('messages'); setThreadId(id); onOpenThread(id); };
+  const openThread = (id: string) => { setDir(app === 'messages' ? 'push' : 'open'); setApp('messages'); setThreadId(id); setComposeFor(null); setPrefill(null); onOpenThread(id); };
   const goBack = () => {
     if (locked) { onClose(); return; }
     if (app === 'messages' && threadId) { setDir('pop'); setThreadId(null); }
@@ -231,6 +241,7 @@ export function Phone(props: PhoneProps) {
   };
 
   const clk = clockParts(clock.minutes, lang);
+  const messageMaa = () => props.saathi?.send('maa', t('saMaaText'), 'clean');
 
   // ---------- screens ----------
   const header = (title: string, opts?: { sub?: ReactNode; lead?: ReactNode; right?: ReactNode }) => (
@@ -373,6 +384,13 @@ export function Phone(props: PhoneProps) {
                   <p><SmsText text={m.text} /></p>
                   <time>{stampText(m.at, lang)}</time>
                 </div>
+                {!m.mine && props.saathi && (
+                  <SaathiCheck lang={lang} threadId={th.id} messageId={m.id} text={m.text} known={!th.unknown} saathi={props.saathi}
+                    onUseReply={th.unknown ? undefined : (r) => setPrefill({ text: r, key: Date.now() })} onMaa={messageMaa} onHelp={() => openApp('help')} />
+                )}
+                {m.compose && props.saathi && (
+                  <SaathiTask lang={lang} prompt={m.compose.prompt} done={m.composed} active={composeFor === m.id} onStart={() => setComposeFor(m.id)} />
+                )}
                 {pending && (
                   <div className="ph-actions" role="group" aria-label={t('whatDo')}>
                     <p className="ph-actions-q">{t('whatDo')}</p>
@@ -406,6 +424,16 @@ export function Phone(props: PhoneProps) {
             );
           })}
         </div>
+        {props.saathi && !th.unknown && (() => {
+          // The open reply task: the one the player tapped, else the newest one still waiting in this thread.
+          const waiting = th.messages.filter((m) => m.compose && !m.composed);
+          const tm = waiting.find((m) => m.id === composeFor) ?? null;
+          return (
+            <SaathiComposer lang={lang} threadId={th.id} saathi={props.saathi!} task={tm ? { id: tm.id, prompt: tm.compose!.prompt } : null}
+              prefill={prefill} onSent={() => setComposeFor(null)} onMaa={messageMaa} onHelp={() => openApp('help')} />
+          );
+        })()}
+        {props.saathi && th.unknown && <p className="sa-unknown-tip"><IconWarn />{t('saUnknownTip')}</p>}
       </>
     );
   }
@@ -506,6 +534,7 @@ export function Phone(props: PhoneProps) {
               </li>
             ))}
           </ul>
+          {props.studio && <StoryStudio lang={lang} studio={props.studio} />}
         </div>
       </>
     );

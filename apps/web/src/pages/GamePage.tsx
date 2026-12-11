@@ -12,7 +12,7 @@ import {
   FAMILY, FRIENDS, TEACHERS, channelSubscribers, currentObjective, dueHooks, findActivity, hooksToSchedule, isDone, migrateWorld,
   npcLocations, npcMarkers, npcOffer, npcReplays, openHomeMissions, pendingBeat, type Activity,
 } from '../state/story';
-import { absMinutes, buildThreads, dueScripts, FAMILY_THREADS, inPersonAfter, scriptById, unreadCount, type Clock } from '../state/phone';
+import { absMinutes, buildThreads, dueScripts, FAMILY_THREADS, inPersonAfter, messageFlag, scriptById, unreadCount, type Clock } from '../state/phone';
 import * as WB from '../state/wellbeing';
 import { sfx, unlockAudio } from '../audio/sound';
 import { DialogueBox, type Choice } from '../ui/Dialogue';
@@ -28,7 +28,8 @@ import { AWARD_BEAT, safeCity, warningsHandled } from '../state/safecity';
 import { Journal } from '../ui/Journal';
 import { useSchoolDay } from '../ui/school/SchoolLayer';
 import { FoodSheet, Hint, Loading, MeterChip, Nudge, Recorder, ResultMoment, RideBanner, StandSheet, type RideView } from '../ui/Hud';
-import { Phone, type PhoneApp, type PhoneContact, type PhonePlace } from '../ui/Phone';
+import { Phone, type PhoneApp, type PhoneContact, type PhonePlace, type PhoneSaathi, type PhoneStudio } from '../ui/Phone';
+import * as Saathi from '../state/saathi';
 import type { Reel } from '../ui/reelzFeed';
 import type { EngineCtx } from '../ui/engines/common';
 import { trp } from '@sajag/shared/src/i18nPhone';
@@ -825,7 +826,67 @@ export function GamePage() {
     const pcs = lms.length ? lms.map((l) => ({ id: l.id, name: l.name, filmed: !!ps.world.flags['pc:' + l.id] }))
       : Array.from({ length: POSTCARD_TOTAL }, (_, i) => ({ id: 'lm' + i, name: '?', filmed: false }));
     const ch = channelSubscribers(ps.progress, pcs.filter((p) => p.filmed).length);
-    return { subs: ch.subs, stage: ch.stage, postcards: pcs };
+    return { subs: ch.subs + Saathi.episodeSubsTotal(ps.world.flags), stage: ch.stage, postcards: pcs };
+  };
+
+  // ---------- Saathi: message checks, the message box, reply tasks, Story Studio ----------
+  const gameEvents = (evs: Omit<AssessmentEvent, 'id' | 'playerId' | 'ts' | 'source'>[]) =>
+    postEvents(evs.map((e) => ({ ...e, id: uid(), playerId: player.id, ts: Date.now(), source: 'game' as const })));
+  const nowAbs = () => absMinutes(gameRef.current?.getClock() ?? clock);
+  const saathi: PhoneSaathi = {
+    check: async (_threadId, messageId, text, known) => {
+      const r = await backend.check({ playerId: player.id, text, from: 'them', known, language: lang, ageBand: player.ageBand });
+      if (!psRef.current.world.flags['ck:' + messageId]) {
+        const ev = Saathi.checkEvent(messageId, r.verdict, r.flags.map((f) => f.kind));
+        if (ev) { setFlags({ ['ck:' + messageId]: true }); void gameEvents([ev]); }
+      }
+      return r;
+    },
+    draft: (text) => backend.check({ playerId: player.id, text, from: 'me', known: true, language: lang, ageBand: player.ageBand }),
+    rewrite: (text) => backend.rewrite({ playerId: player.id, text, language: lang, ageBand: player.ageBand }),
+    worry: () => {
+      // A signal for parents, not a decision: no reward, never the words.
+      backend.postEvents(player.id, [{ id: uid(), playerId: player.id, ts: Date.now(), source: 'game', scenarioId: 'signal:worry', skill: 'wellbeing', outcome: 'partial', quality: 0.5, difficulty: 1, detail: 'Saathi noticed worry in something the player wrote' }]).catch(() => {});
+    },
+    send: (threadId, text, how, taskId) => {
+      const at = nowAbs();
+      const patch: Record<string, string | boolean> = { ...messageFlag(uid(), threadId, text, at, true) };
+      const graded = taskId && psRef.current.world.flags['pw:' + taskId] === undefined ? Saathi.gradeTask(taskId, text) : null;
+      if (graded) Object.assign(patch, graded.flag);
+      setFlags(patch);
+      const evs = [...Saathi.sendEvents(how), ...(graded ? [graded.ev] : [])];
+      if (evs.length) void gameEvents(evs);
+      sfx.click();
+      if (graded) { if (graded.ok) sfx.good(); else sfx.bad(); }
+      bumpMeters({ mo: Saathi.moodFor(how, graded?.ok) });
+      const reply = Saathi.replyFor(threadId, text, how, graded && taskId ? { id: taskId, ok: graded.ok } : undefined);
+      if (reply) {
+        setTimeout(() => {
+          // If the phone is open on this chat, the reply arrives already read.
+          const t = buildThreads(psRef.current.world.flags).find((x) => x.id === threadId);
+          const read = t && uiRef.current.kind === 'phone' ? { ['pr:' + threadId]: t.messages.length + 1 } : {};
+          setFlags({ ...messageFlag(uid(), threadId, reply, nowAbs() + 1), ...read });
+          sfx.open();
+        }, 1500 + Math.random() * 1200);
+      }
+    },
+  };
+  const studio: PhoneStudio = {
+    canPost: Saathi.canPostEpisode(ps.world.flags, clock.day),
+    episodes: Saathi.episodes(ps.world.flags).map((e) => ({ id: e.id, title: e.title, good: e.good })),
+    make: (topic, setting) => backend.story({ playerId: player.id, topic, setting, seed: Math.floor(Math.random() * 1e6), language: lang, ageBand: player.ageBand }),
+    post: (story, topic, _source, picked) => {
+      const good = !!story.choice.options[picked]?.good;
+      const at = nowAbs();
+      setFlags({
+        ['ep:' + uid()]: JSON.stringify({ t: story.title.slice(0, 80), k: topic, g: good ? 1 : 0, d: clock.day }),
+        ...messageFlag(uid(), 'crew', Saathi.episodeCrewMessage(story.title.slice(0, 60), good), at + 2),
+      });
+      void gameEvents([Saathi.episodeEvent(topic, good, story.title)]);
+      if (good) sfx.good();
+      bumpMeters({ mo: good ? 4 : 1 });
+      return Saathi.episodeSubs(good);
+    },
   };
   const promptLabel = (f: FocusTarget) => {
     if (f.kind === 'npc') return `${tr('talk', lang)}: ${f.label.replace(/ \(.*\)/, '')}`;
@@ -932,6 +993,7 @@ export function GamePage() {
             held: Number(ps.world.flags['held:' + today] ?? 0),
           }}
           ride={rides.view(ride)} channel={channel()} reelzBlock={reelzBlock()}
+          saathi={saathi} studio={studio}
           wallet={walletView()}
           rideApp={{
             night: clock.minutes >= 21 * 60 || clock.minutes < 5 * 60, quote: rides.quote, recent: rides.recent(), receipt: rides.receipt,

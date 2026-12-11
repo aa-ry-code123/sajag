@@ -3,6 +3,8 @@
 //   pm:<id> = absolute game minute it arrived (day * 1440 + minutes)
 //   pa:<id> = id of the action the player picked
 //   pr:<thread> = how many messages of that thread have been read
+//   pw:<id> = JSON {ok, f} result of a "write a reply" task (f = Saathi's feedback; the player's words are a dm: message)
+//   ck:<id> = the player checked this message with Saathi (so the check is counted once)
 // Beat and side-story hooks are phone messages too (id hook_<itemId>); story.ts decides when they come.
 import { PHONE_SCRIPTS, PHONE_THREADS, SAGA, SAGA_IN_PERSON, SAGA_THREADS, type ChapterProgress, type PhoneScript, type WorldState } from '@sajag/shared';
 import { BEATS, SIDES, contentVersion } from './content';
@@ -63,7 +65,18 @@ export const FAMILY_THREADS = new Set(['maa', 'papa', 'didi', 'dadaji']);
 
 export interface ThreadView {
   id: string; name: string; subtitle?: string; color?: string; unknown?: boolean; unread: number;
-  messages: { id: string; text: string; at: Clock; mine?: boolean; actions?: { id: string; label: string; kind?: 'safe' | 'danger' | 'neutral' }[]; resolved?: string; feedback?: string; good?: boolean }[];
+  messages: {
+    id: string; text: string; at: Clock; mine?: boolean; actions?: { id: string; label: string; kind?: 'safe' | 'danger' | 'neutral' }[]; resolved?: string; feedback?: string; good?: boolean;
+    /** A "write a reply" task and, once done, how it went. */
+    compose?: { goal: string; prompt: string }; composed?: { ok: boolean; f: string };
+  }[];
+}
+
+/** Result of a reply task, from flags. */
+export function composedOf(flags: Flags, id: string): { ok: boolean; f: string } | undefined {
+  const v = flags['pw:' + id];
+  if (typeof v !== 'string') return undefined;
+  try { const d = JSON.parse(v) as { ok?: unknown; f?: unknown }; return { ok: !!d.ok, f: typeof d.f === 'string' ? d.f : '' }; } catch { return undefined; }
 }
 
 // Messages sent by game systems (pocket money from Papa, trip shared with Maa, a teacher's note...):
@@ -100,6 +113,7 @@ export function buildThreads(flags: Flags): ThreadView[] {
       id: s.id, text: s.text, at: fromAbs(flags['pm:' + s.id] as number),
       actions: s.choices?.map((c) => ({ id: c.id, label: c.label, kind: 'neutral' as const })),
       resolved: picked, feedback: choice?.feedback, good: choice?.good,
+      ...(s.compose ? { compose: s.compose, composed: composedOf(flags, s.id) } : {}),
     });
   }
   for (const d of dyn) {
@@ -115,5 +129,6 @@ export function buildThreads(flags: Flags): ThreadView[] {
 }
 
 export const unreadCount = (flags: Flags) => buildThreads(flags).reduce((n, t) => n + t.unread, 0);
-/** Scam messages that still wait for a decision. */
-export const openDecisions = (flags: Flags) => allScripts().filter((s) => s.choices && typeof flags['pm:' + s.id] === 'number' && !flags['pa:' + s.id]).length;
+/** Scam messages and reply tasks that still wait for the player. */
+export const openDecisions = (flags: Flags) => allScripts().filter((s) => typeof flags['pm:' + s.id] === 'number'
+  && ((s.choices && !flags['pa:' + s.id]) || (s.compose && flags['pw:' + s.id] === undefined))).length;

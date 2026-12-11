@@ -18,6 +18,7 @@ import type {
   PlayerState,
   WorldState,
 } from './types';
+import type { KindFlag, KindVerdict, Story, StorySetting, StoryTopic } from './kindness';
 
 export interface ApiError {
   error: string;
@@ -86,6 +87,19 @@ export namespace Api {
   // POST /api/ai/ask   (ask a teacher NPC a free question about online safety)
   export interface AskReq { playerId: string; npc: string; question: string; language: Lang; ageBand: AgeBand }
   export interface AskRes { text: string; source: 'ai' | 'template' }
+
+  // ---- Saathi: kindness and safety (AI with a filter before and after; always answers) ----
+  // Every request is checked by the shared checker first. Personal details are removed before text reaches a
+  // model, crisis messages never reach a model, and everything a model writes is checked again.
+  // POST /api/ai/check   (check a message someone sent, or the player's own draft before sending)
+  export interface CheckReq { playerId: string; text: string; from: 'me' | 'them'; known: boolean; language: Lang; ageBand: AgeBand }
+  export interface CheckRes { verdict: KindVerdict; flags: KindFlag[]; note: string; reply?: string; crisis: boolean; source: 'ai' | 'template' }
+  // POST /api/ai/rewrite (say it kindly)
+  export interface RewriteReq { playerId: string; text: string; language: Lang; ageBand: AgeBand }
+  export interface RewriteRes { text: string; suggestions: string[]; source: 'ai' | 'template' }
+  // POST /api/ai/story   (Story Studio: a short interactive episode for the channel)
+  export interface StoryReq { playerId: string; topic: StoryTopic; setting: StorySetting; seed: number; language: Lang; ageBand: AgeBand }
+  export interface StoryRes { story: Story; source: 'ai' | 'template' }
 
   // GET /api/health -> { ok: true, db: boolean, ai: boolean }
 }

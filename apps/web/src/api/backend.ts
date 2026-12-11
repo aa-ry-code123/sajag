@@ -28,6 +28,10 @@ export interface Backend {
   deleteDevice(vaultToken: string, id: string): Promise<void>;
   explain(r: Api.ExplainReq): Promise<Api.ExplainRes>;
   ask(r: Api.AskReq): Promise<Api.AskRes>;
+  /** Saathi: check a message, say it kindly, make a story episode. Always answer (built-in when offline). */
+  check(r: Api.CheckReq): Promise<Api.CheckRes>;
+  rewrite(r: Api.RewriteReq): Promise<Api.RewriteRes>;
+  story(r: Api.StoryReq): Promise<Api.StoryRes>;
 }
 
 export class ApiError extends Error {

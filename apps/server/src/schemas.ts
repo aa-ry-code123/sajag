@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LANGUAGES, SKILLS } from '@sajag/shared';
+import { LANGUAGES, SKILLS, STORY_SETTINGS, STORY_TOPICS, type StorySetting, type StoryTopic } from '@sajag/shared';
 
 export const zLang = z.enum(LANGUAGES);
 export const zSkill = z.enum(SKILLS);
@@ -132,6 +132,37 @@ export const zAsk = z
     playerId: z.string().max(80),
     npc: z.string().max(40),
     question: z.string().trim().min(1).max(500),
+    language: zLang,
+    ageBand: zAgeBand,
+  })
+  .strict();
+
+export const zCheck = z
+  .object({
+    playerId: z.string().max(80),
+    text: z.string().trim().min(1).max(1000),
+    from: z.enum(['me', 'them']),
+    known: z.boolean(),
+    language: zLang,
+    ageBand: zAgeBand,
+  })
+  .strict();
+
+export const zRewrite = z
+  .object({
+    playerId: z.string().max(80),
+    text: z.string().trim().min(1).max(600),
+    language: zLang,
+    ageBand: zAgeBand,
+  })
+  .strict();
+
+export const zStory = z
+  .object({
+    playerId: z.string().max(80),
+    topic: z.enum(STORY_TOPICS as [StoryTopic, ...StoryTopic[]]),
+    setting: z.enum(STORY_SETTINGS as [StorySetting, ...StorySetting[]]),
+    seed: z.number().int().min(0).max(1e9),
     language: zLang,
     ageBand: zAgeBand,
   })

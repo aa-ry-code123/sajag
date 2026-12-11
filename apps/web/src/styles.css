@@ -893,3 +893,10 @@ html[lang="ta"] .nb-hero h1 { font-size: clamp(34px, 4.4vw, 58px); line-height: 
   .moment-cap { padding: 4px 8px; } .moment-say p { font-size: 13.5px; }
 }
 @media (prefers-reduced-motion: reduce) { .phone-btn.ringing svg, .ld-kite, .ld-kite i, .rec b { animation: none; } }
+
+/* Data Center: Saathi kindness tile */
+.kind-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 6px 0 10px; }
+.kind-grid > div { padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .05); }
+.kind-grid b { display: block; font: 800 26px/1.1 var(--font-head); color: #fff; }
+.kind-grid span { font-size: 13px; color: #a9c9c3; }
+.kind-worry { margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 210, 61, .12); color: #ffe9a8; font-size: 14px; line-height: 1.45; }
