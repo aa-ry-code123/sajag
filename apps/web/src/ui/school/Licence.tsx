@@ -77,11 +77,25 @@ const CBT_CAR: Q[] = [
   { sign: 'noentry', q: 'You need to get to a shop down this road. You…', opts: ['Don\'t enter: find another way round', 'Enter slowly', 'Enter in reverse', 'Enter with hazard lights on'], a: 0 },
   { q: 'Before you drive off from a parking spot, you…', opts: ['Check mirrors, look over your shoulder, indicate', 'Just go', 'Honk and go', 'Only look ahead'], a: 0 },
 ];
+const CBT_PILOT: Q[] = [
+  { q: 'Before every flight, a pilot first…', opts: ['Walks around the plane and checks it', 'Starts the engine at full power', 'Posts a selfie', 'Skips checks if late'], a: 0 },
+  { q: 'Who must wear seatbelts in a small plane?', opts: ['Everyone on board', 'Only the pilot', 'Only during landing', 'Nobody'], a: 0 },
+  { q: 'Before taking off, the pilot tells…', opts: ['The control tower, and waits for permission', 'Nobody', 'Only friends on WhatsApp', 'The passengers to hold on'], a: 0 },
+  { q: 'Dark thunderclouds are ahead on your route. You…', opts: ['Don\'t fly into them: go round or land', 'Fly straight through quickly', 'Climb into the middle', 'Turn the engine off'], a: 0 },
+  { q: 'A plane lifts off when…', opts: ['It is going fast enough for the wings to make lift', 'The pilot honks', 'The engine is loudest', 'It reaches the end of the runway'], a: 0 },
+  { q: 'For a smooth landing, you…', opts: ['Slow down, keep the wings level and descend gently', 'Dive steeply at full speed', 'Land with one wing down', 'Turn sharply just above the runway'], a: 0 },
+  { q: 'You see a flock of birds near the runway. You…', opts: ['Wait, and tell the tower', 'Fly through them', 'Honk', 'Take off faster'], a: 0 },
+  { q: 'Flying low over houses and schools is…', opts: ['Not allowed: keep a safe height over towns', 'Fun and fine', 'Only allowed on Sundays', 'Allowed if you wave'], a: 0 },
+  { q: 'Fuel for the flight should be…', opts: ['Checked before take-off, with extra in reserve', 'Checked after landing', 'Just enough to get there', 'Not your job'], a: 0 },
+  { q: 'Someone online offers a "pilot licence without training" for ₹5,000. It is…', opts: ['A scam: real licences need training and a test', 'A good deal', 'Real if they have a logo', 'Real if a friend shared it'], a: 0 },
+];
 /** Each licence: its questions, yard speed and how wide the vehicle is (cone hits), the card's class line. */
 const CLS = {
   cycle: { cbt: CBT, vmax: 62, accel: 50, width: 8, code: 'CYC', label: 'Bicycle / e-cycle (non-motorised) · Road safety', note: 'Sajag city licence. Valid for e-cycle rentals.', yard: '#f4a62a' },
   scooter: { cbt: CBT_SCOOTER, vmax: 80, accel: 60, width: 9, code: 'SCT', label: 'Gearless scooter (MCWOG) · Helmet compulsory', note: 'Sajag city licence. Real India: 16+ for gearless scooters.', yard: '#11a58a' },
   car: { cbt: CBT_CAR, vmax: 90, accel: 55, width: 14, code: 'LMV', label: 'Light motor vehicle (car) · Seatbelt compulsory', note: 'Sajag city licence. Real India: 18+ for cars.', yard: '#2e5fa8' },
+  /** No yard: the first flight with Captain Mehra is the practical. */
+  pilot: { cbt: CBT_PILOT, vmax: 0, accel: 0, width: 0, code: 'SPL', label: 'Student pilot · Trainer aircraft · Palanpur Airstrip', note: 'Sajag city licence. Real India: student pilot licence from 16, from the DGCA.', yard: '#1d4e89' },
 } as const;
 export type LicClass = keyof typeof CLS;
 
@@ -91,7 +105,7 @@ export function Licence({ lang, playerName, day, cls = 'cycle', onPass, onFail, 
   lang: Lang; playerName: string; day: number; cls?: LicClass; onPass: (licNo: string) => void; onFail: () => void; onClose: () => void;
 }) {
   const C = CLS[cls];
-  const title = cls === 'cycle' ? trS('licCard', lang) : trS(cls === 'scooter' ? 'licCls_scooter' : 'licCls_car', lang);
+  const title = licTitle(cls, lang);
   const [phase, setPhase] = useState<Phase>('intro');
   const token = 17;
   const [serving, setServing] = useState(13);
@@ -108,14 +122,14 @@ export function Licence({ lang, playerName, day, cls = 'cycle', onPass, onFail, 
   const q = C.cbt[qi];
   const nextQ = () => {
     if (qi + 1 < C.cbt.length) { setQi(qi + 1); setPick(null); return; }
-    setPhase(right >= 7 ? 'yard' : 'cbtFail');
+    setPhase(right >= 7 ? (cls === 'pilot' ? 'card' : 'yard') : 'cbtFail');
   };
   return (
     <div className="sc-scrim">
       <section className={'rto rto-' + phase} role="dialog" aria-modal="true" aria-label={trS('rtoTitle', lang)}>
         <header className="rto-head">
-          <span className="rto-emblem" aria-hidden="true">⚖</span>
-          <div><h2>{trS('rtoTitle', lang)}</h2><p>{title} · RTO Palanpur</p></div>
+          <span className="rto-emblem" aria-hidden="true">{cls === 'pilot' ? '✈' : '⚖'}</span>
+          <div><h2>{cls === 'pilot' ? 'Palanpur Flying School' : trS('rtoTitle', lang)}</h2><p>{title} · {cls === 'pilot' ? 'Palanpur Airstrip' : 'RTO Palanpur'}</p></div>
           {(phase === 'intro' || phase === 'card' || phase.endsWith('Fail')) && <button type="button" className="sc-x" onClick={phase === 'card' ? () => onPass(licNo) : phase.endsWith('Fail') ? onFail : onClose} aria-label={trS('close', lang)}>×</button>}
         </header>
 
@@ -163,7 +177,7 @@ export function Licence({ lang, playerName, day, cls = 'cycle', onPass, onFail, 
 
         {phase === 'card' && (
           <div className="rto-body rto-cardwrap">
-            <p className="act-verdict ok"><b>{trS('rtoPassed', lang)}</b> {trS(cls === 'cycle' ? 'licUnlock' : cls === 'scooter' ? 'licUnlock_scooter' : 'licUnlock_car', lang)}</p>
+            <p className="act-verdict ok"><b>{trS('rtoPassed', lang)}</b> {trS(cls === 'cycle' ? 'licUnlock' : cls === 'scooter' ? 'licUnlock_scooter' : cls === 'car' ? 'licUnlock_car' : 'licUnlock_pilot', lang)}</p>
             <LicenceCard name={playerName} licNo={licNo} day={day} lang={lang} cls={cls} />
             <button type="button" className="btn" onClick={() => onPass(licNo)}>{trS('done', lang)}</button>
           </div>
@@ -173,12 +187,15 @@ export function Licence({ lang, playerName, day, cls = 'cycle', onPass, onFail, 
   );
 }
 
+const licTitle = (cls: LicClass, lang: Lang) =>
+  trS(cls === 'cycle' ? 'licCard' : cls === 'scooter' ? 'licCls_scooter' : cls === 'car' ? 'licCls_car' : 'licCls_pilot', lang);
+
 export function LicenceCard({ name, licNo, day, lang, cls = 'cycle' }: { name: string; licNo: string; day: number; lang: Lang; cls?: LicClass }) {
   const issued = new Date(2027, 0, day);
   const fmtD = (d: Date) => `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
   return (
     <div className="lic-card" aria-label={trS('licCard', lang)}>
-      <div className="lic-top"><span>Government of Gujarat · RTO Palanpur</span><b>{cls === 'cycle' ? trS('licCard', lang) : trS(cls === 'scooter' ? 'licCls_scooter' : 'licCls_car', lang)}</b></div>
+      <div className="lic-top"><span>{cls === 'pilot' ? 'Palanpur Flying School' : 'Government of Gujarat · RTO Palanpur'}</span><b>{licTitle(cls, lang)}</b></div>
       <div className="lic-mid">
         <span className="lic-photo" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
         <dl>

@@ -33,6 +33,8 @@ import * as Saathi from '../state/saathi';
 import type { Reel } from '../ui/reelzFeed';
 import type { EngineCtx } from '../ui/engines/common';
 import { trp } from '@sajag/shared/src/i18nPhone';
+import { trS } from '@sajag/shared';
+import { FlightHud } from '../ui/FlightHud';
 import * as Wallet from '../state/wallet';
 import { useRides, type RideEngine } from '../ui/phone/useRides';
 import { JobRunner } from '../ui/jobs/JobRunner';
@@ -202,6 +204,11 @@ export function GamePage() {
     });
     const x = ext(g)!;
     x.onStandInteract = () => { if (uiRef.current.kind === 'play') setUi({ kind: 'stand' }); };
+    g.onFlight = (e) => {
+      const key = ({ takeoff: 'flyTakeoff', landed: 'flyLanded', hard: 'flyHard', low: 'flyLow', far: 'flyFar' } as const)[e];
+      say(trS(key, lang));
+      if (e === 'landed') { sfx.good(); reward(15, 0); } else if (e === 'takeoff') sfx.open();
+    };
     x.onRideEvent = (e) => {
       const name = placeName(e.dest);
       if (e.type === 'arrived') {
@@ -919,6 +926,7 @@ export function GamePage() {
                 </span>
               </button>
               <MeterChip m={meters} lang={lang} />
+              <FlightHud game={gameRef} lang={lang} />
               {school.chip}
             </div>
             <div style={{ flex: 1 }} />

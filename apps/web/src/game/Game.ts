@@ -8,6 +8,7 @@ import type { AABB } from './builders';
 import type { Stand } from './cityTypes';
 import { Crowd, TEACHER_SPOTS } from './crowd';
 import { Traffic, Bicycle, type OwnVehicle } from './vehicles';
+import { Plane, type FlightEvent, type FlightView } from './plane';
 import { Rides, type RideState, type RideEvent, type RideKind, type RideQuote } from './rides';
 import { nightUniform } from './parts';
 import { sfx } from '../audio/sound';
@@ -268,6 +269,8 @@ export class Game {
     this.rides = new Rides(this.traffic, (e) => this.onRideEvent?.(e), this.scene);
     this.bike = new Bicycle();
     this.scene.add(this.bike.root);
+    this.plane = new Plane();
+    this.scene.add(this.plane.root);
     this.resetCity();
 
     // Low-energy vignette: a quad in front of the camera.
@@ -383,6 +386,34 @@ export class Game {
   /** Which vehicle the player's ride is: the family bicycle ('normal', alias 'bicycle') or a rental (e-cycle, scooter, car). */
   setBikeKind(kind: OwnVehicle | 'bicycle') { this.bike.setKind(kind === 'bicycle' ? 'normal' : kind); }
   get bikeKind(): OwnVehicle { return this.bike.kind; }
+  // ---------- flying (the trainer plane at the airstrip) ----------
+  private plane!: Plane;
+  private flying = false;
+  /** Take-off, landings and the safety nets, for messages and rewards. */
+  onFlight?: (e: FlightEvent) => void;
+  get flight(): FlightView | null { return this.flying ? this.plane.view : null; }
+  /** Climb into the plane (the player must be standing next to it). */
+  boardPlane() {
+    if (this.flying || this.bikeOn || this.rides.locked) return false;
+    if (Math.hypot(this.plane.x - this.pos.x, this.plane.z - this.pos.z) > 6) return false;
+    this.flying = true;
+    this.player.root.visible = false;
+    this.pos.set(this.plane.x, 0, this.plane.z); this.yaw = this.plane.yaw;
+    this.vel.set(0, 0, 0); this.camHold = false; this.focus = null;
+    return true;
+  }
+  /** Get out once stopped on the ground; the ground crew takes the plane back to its spot. */
+  leavePlane() {
+    if (!this.flying || !this.plane.canExit) return false;
+    this.flying = false;
+    const f = this.freeSpot(this.plane.x + Math.cos(this.plane.yaw) * 3, this.plane.z - Math.sin(this.plane.yaw) * 3);
+    this.pos.set(f.x, 0, f.z);
+    this.player.root.visible = true; this.player.pose = 'stand';
+    this.player.root.position.set(f.x, 0, f.z);
+    this.plane.park();
+    this.focus = null;
+    return true;
+  }
   /** Where the family bicycle waits while the player uses a rental. */
   private familyBike: { x: number; z: number; yaw: number } | null = null;
   /**
@@ -450,10 +481,11 @@ export class Game {
     if (!b) { this.keys.clear(); this.joy = { x: 0, y: 0 }; }
   }
   setJoystick(x: number, y: number) { this.joy = { x, y }; }
-  jump() { if (this.grounded && this.inputEnabled && !this.bikeOn && !this.rides.locked) this.vel.y = 4.6; }
+  jump() { if (this.grounded && this.inputEnabled && !this.bikeOn && !this.flying && !this.rides.locked) this.vel.y = 4.6; }
   interact() {
     if (!this.inputEnabled || this.rides.locked) return;
     const f = this.focus;
+    if (this.flying) { this.leavePlane(); return; }
     if (this.bikeOn && (!f || f.id === 'bike')) { this.dismountBike(); return; }
     if (!f) return;
     if (f.id === 'bike') { this.mountBike(); return; }
@@ -472,6 +504,7 @@ export class Game {
   /** Instant move (dev tests, sleep). Not how players travel: they walk, cycle or take an auto. */
   teleport(x: number, z: number, yaw?: number) {
     this.rides.abort();
+    if (this.flying) { this.flying = false; this.plane.park(); this.player.root.visible = true; }
     if (this.bike.kind !== 'normal') this.endRental();
     if (this.bikeOn) { this.setBikeMounted(false); const b = this.world.bikeSpot; this.bike.place(b.x, b.z, b.yaw); }
     this.player.pose = 'stand';
@@ -796,6 +829,7 @@ export class Game {
     }
     const tired = this.energy < 0.3;
 
+    if (this.flying) { this.updateFlight(dt, useJoy); return; }
     if (this.bikeOn) { this.updateBike(dt, fwdIn, turnIn, useJoy, joyLen, stickYaw, tired); return; }
 
     const sprint = !tired && (this.keys.has('shift') || joyLen > 0.95);
@@ -851,8 +885,8 @@ export class Game {
     }
     if (this.pos.y < 1.2) { this.crowd.pushPlayer(this.pos, r); this.traffic.pushOut(this.pos, r, this.rides.auto); }
     this.collide(this.pos, wallR, this.world.kit.colliders);
-    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -300, 300);
-    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -300, 300);
+    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -340, 340);
+    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -340, 340);
     // Data Center: children cannot walk in unless a guardian unlocked it this session.
     if (this.inLockedDc(this.pos.x, this.pos.z)) {
       const b = this.dcBox!;
@@ -915,6 +949,22 @@ export class Game {
     this.player.root.rotation.set(0, this.yaw, 0);
     this.player.root.rotateZ(lean);
     this.vel.set(fx * this.bikeSpeed, 0, fz * this.bikeSpeed);
+  }
+
+  /** Flying: W/S throttle, A/D turn, ↑/Space climb, ↓/Shift descend (touch: stick turns and climbs, throttle opens). */
+  private updateFlight(dt: number, useJoy: boolean) {
+    const k = this.keys, on = this.inputEnabled;
+    let throttle = on ? (k.has('w') ? 1 : 0) - (k.has('s') ? 1 : 0) : 0;
+    let turn = on ? (k.has('a') ? 1 : 0) - (k.has('d') ? 1 : 0) : 0;
+    let climb = on ? ((k.has('arrowup') || k.has(' ')) ? 1 : 0) - ((k.has('arrowdown') || k.has('shift')) ? 1 : 0) : 0;
+    if (useJoy) { throttle = 1; turn = -this.joy.x; climb = this.joy.y > 0.3 ? 1 : this.joy.y < -0.3 ? -1 : 0; }
+    const ev = this.plane.update(dt, { throttle, turn, climb });
+    if (ev) this.onFlight?.(ev);
+    this.pos.set(this.plane.x, this.plane.y, this.plane.z);
+    this.yaw = this.plane.yaw;
+    this.vel.set(0, 0, 0);
+    this.moving = this.plane.speed > 0.5;
+    if (this.moving) this.camHold = false;
   }
 
   /** True when the bicycle (wall radius) can roll from (x, z) along heading a for len metres (only `near` colliders). */
@@ -1002,6 +1052,7 @@ export class Game {
     let best: FocusTarget | null = null;
     let bestD = Infinity;
     if (this.rides.locked) best = null;
+    else if (this.flying) best = this.plane.canExit ? { id: 'plane', kind: 'object', label: 'Get out of the plane' } : null;
     else if (this.bikeOn) best = { id: 'bike', kind: 'object', label: { normal: 'Get off bicycle', ecycle: 'Get off e-cycle', scooter: 'Get off scooter', car: 'Get out of car' }[this.bike.kind] };
     else {
       const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
@@ -1022,7 +1073,9 @@ export class Game {
           if (score < bestD) { bestD = score; best = { id: o.id, kind: 'object', label: o.label }; }
         }
       }
-      // the bicycle, the auto that came for you, autos waiting at stands
+      // the plane, the bicycle, the auto that came for you, autos waiting at stands
+      const dp = Math.hypot(this.plane.x - this.pos.x, this.plane.z - this.pos.z) - 2;
+      if (dp < 3 && dp < bestD) { bestD = dp; best = { id: 'plane', kind: 'object', label: 'Board the plane' }; }
       const db = Math.hypot(this.bike.x - this.pos.x, this.bike.z - this.pos.z);
       if (db < 1.9 && !this.indoors && db + 0.1 < bestD) { bestD = db + 0.1; best = { id: 'bike', kind: 'object', label: 'Ride bicycle' }; }
       const ra = this.rides.auto;
@@ -1057,7 +1110,7 @@ export class Game {
     let indoors = false;
     for (const r of this.world.roofs) {
       const f = r.userData.footprint as AABB;
-      const inside = this.pos.x > f.minX - 0.3 && this.pos.x < f.maxX + 0.3 && this.pos.z > f.minZ - 0.3 && this.pos.z < f.maxZ + 0.3;
+      const inside = this.pos.y < 8 && this.pos.x > f.minX - 0.3 && this.pos.x < f.maxX + 0.3 && this.pos.z > f.minZ - 0.3 && this.pos.z < f.maxZ + 0.3;
       let box = r.userData.bounds as THREE.Box3 | undefined;
       if (!box) { const v = r.visible; r.visible = true; box = r.userData.bounds = new THREE.Box3().setFromObject(r).expandByScalar(0.2); r.visible = v; }
       r.visible = !inside && !segmentHitsBox3D(this.camera.position, target, box);
@@ -1082,7 +1135,7 @@ export class Game {
       this.camHold = false;
     } else {
       fx = this.pos.x; fy = this.pos.y + 1.45; fz = this.pos.z; followYaw = this.yaw;
-      wantDist = this.bikeOn && RIDE_SPEC[this.bike.kind].cam ? Math.max(this.camDist, RIDE_SPEC[this.bike.kind].cam!) : this.camDist; wantPitch = this.camPitch;
+      wantDist = this.flying ? Math.max(this.camDist, 14) : this.bikeOn && RIDE_SPEC[this.bike.kind].cam ? Math.max(this.camDist, RIDE_SPEC[this.bike.kind].cam!) : this.camDist; wantPitch = this.camPitch;
       // stick: a softer follow, so pushing sideways curves the path; keys: quick swing behind
       k = this.joyActive ? 2.4 : this.bikeOn ? 3.5 : 5;
       if (this.moving || (this.bikeOn && Math.abs(this.bikeSpeed) > 0.5)) this.camHold = false;

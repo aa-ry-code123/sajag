@@ -16,6 +16,7 @@ import { buildPlaces } from './city/places';
 import { buildStreets } from './city/streets';
 import { buildFill } from './city/fill';
 import { buildCivic } from './city/civic';
+import { buildAirport } from './city/airport';
 import { WorldKit, tileTexture, woodTexture, noiseTexture, canvasTexture, type AABB } from './builders';
 
 export type Zone = 'home' | 'school' | 'datacenter' | 'town';
@@ -1046,7 +1047,7 @@ export function buildWorld(quality: 'low' | 'medium' | 'high', opts: { captureMo
   );
   const stats: Record<string, number> = {};
   let t0 = cells.tris();
-  for (const [name, fn] of [['landmarks', buildLandmarks], ['places', buildPlaces], ['civic', buildCivic], ['streets', buildStreets], ['fill', buildFill]] as const) { fn(ctx); const t = cells.tris(); stats[name] = t - t0; t0 = t; }
+  for (const [name, fn] of [['landmarks', buildLandmarks], ['places', buildPlaces], ['civic', buildCivic], ['airport', buildAirport], ['streets', buildStreets], ['fill', buildFill]] as const) { fn(ctx); const t = cells.tris(); stats[name] = t - t0; t0 = t; }
   // nudge walkway points and crowd spots off anything solid (walls inside footpaths, posts, benches)
   {
     const solidAt = (x: number, z: number, r: number) => k.colliders.some((q) => (q.maxY ?? 9) > 0.3 && x + r > q.minX && x - r < q.maxX && z + r > q.minZ && z - r < q.maxZ);

@@ -900,3 +900,9 @@ html[lang="ta"] .nb-hero h1 { font-size: clamp(34px, 4.4vw, 58px); line-height: 
 .kind-grid b { display: block; font: 800 26px/1.1 var(--font-head); color: #fff; }
 .kind-grid span { font-size: 13px; color: #a9c9c3; }
 .kind-worry { margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 210, 61, .12); color: #ffe9a8; font-size: 14px; line-height: 1.45; }
+
+/* Flight readout */
+.flight-hud { display: flex; gap: 6px; margin-top: 6px; }
+.flight-hud span { padding: 5px 10px; border-radius: 10px; background: rgba(20, 30, 70, .82); color: #fff; min-width: 70px; }
+.flight-hud small { display: block; font-size: 11px; opacity: .75; }
+.flight-hud b { font: 800 16px/1.1 var(--font-head); font-variant-numeric: tabular-nums; }

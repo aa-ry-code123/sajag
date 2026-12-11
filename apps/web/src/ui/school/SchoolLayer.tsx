@@ -32,6 +32,7 @@ interface GameLike {
   advanceClock(minutes: number): void;
   setBikeKind?: (k: string) => void;
   rentVehicle?: (k: RentKind) => boolean;
+  boardPlane?: () => boolean;
   endRental?: () => void;
   setClassRoom?: (room: string | null) => void;
 }
@@ -61,7 +62,7 @@ type Screen =
   | { k: 'class'; subject: Subject; seed: number; slot?: Slot; note?: string }
   | { k: 'bag'; day: number }
   | { k: 'exam'; exam: ExamInfo; minutes: number; hints: number; notes: string[] }
-  | { k: 'lic'; cls: LicClass }
+  | { k: 'lic'; cls: LicClass | 'pilot' }
   | { k: 'rent' }
   | { k: 'stand' }
   | { k: 'det' };
@@ -395,6 +396,15 @@ export function useSchoolDay(d: SchoolDeps) {
       case 'timetable': open({ k: 'tt' }); return true;
       case 'school_bag': case 'study_table': open({ k: 'bag', day: packingDay(day, m) }); return true;
       case 'rto_counter': case 'rto_course': case 'rto_desk': openLicence(); return true;
+      case 'flight_school':
+        if (f.lic_pilot) D.say(trS('pilotHave', D.lang));
+        else if (licenceBlockedToday({ ...f, lic_cycle: true }, day)) D.say(trS('rtoComeTomorrow', D.lang));
+        else open({ k: 'lic', cls: 'pilot' });
+        return true;
+      case 'plane':
+        if (!f.lic_pilot) { D.say(trS('pilotNeed', D.lang)); return true; }
+        if ((D.game as GameLike).boardPlane?.()) D.say(trS('flyHow', D.lang));
+        return true;
       case 'fridge': if (isSchoolDay(day) && m >= 360 && m < 9 * 60 && !f['sc:brk:' + day]) { eatBreakfast(); return true; } return false;
       case 'bed':
         if ((m >= 19 * 60 || m < 3 * 60) && isSchoolDay(nextSchoolDay(day)) && !bagFor(f, packingDay(day, m)) && !f['sc:bedask:' + day]) {
@@ -493,7 +503,7 @@ export function useSchoolDay(d: SchoolDeps) {
       case 'lic': overlay = (
         <Licence lang={lang} playerName={d.playerName} day={day}
           cls={screen.cls}
-          onPass={(no) => { const c = screen.cls; patch((w) => withFlags({ ...w, xp: w.xp + 40 }, licFlags(c, no, day))); d.say(trS(c === 'cycle' ? 'licUnlock' : c === 'scooter' ? 'licUnlock_scooter' : 'licUnlock_car', lang)); d.sfx?.good?.(); close(); }}
+          onPass={(no) => { const c = screen.cls; patch((w) => withFlags({ ...w, xp: w.xp + 40 }, c === 'pilot' ? { lic_pilot: true, 'sc:licNo:pilot': no, 'sc:licDay:pilot': day } : licFlags(c, no, day))); d.say(trS(c === 'cycle' ? 'licUnlock' : c === 'scooter' ? 'licUnlock_scooter' : c === 'car' ? 'licUnlock_car' : 'licUnlock_pilot', lang)); d.sfx?.good?.(); close(); }}
           onFail={() => { patch((w) => withFlags(w, { 'sc:licFail': day })); d.say(trS('rtoComeTomorrow', lang)); close(); }}
           onClose={close} />
       ); break;

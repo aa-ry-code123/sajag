@@ -289,7 +289,21 @@ export const NPCS: Npc[] = [
     zone: 'town', location: 'rto',
     look: { skin: SKIN.b, hair: HAIR.grey, hairStyle: 'short', top: '#e8eef5', bottom: '#2d3a4a', height: 1.0 },
     personality: 'Precise, cheerful and obsessed with road safety. Can tell you the rule for anything on wheels. His daughter watches Palanpur Diaries, which he mentions often. Hates agents and touts who promise "licence without test". Explains how the vehicle registry and e-challans really work.',
-    idle: ['Helmet first, then the bicycle. Always.', 'Twelve years: cycle. Sixteen: gearless scooter. Eighteen: car.', 'E-challans only on the official Parivahan site. Never from an SMS link.', 'No licence without a test. Anyone who says otherwise is selling air.'],
+    idle: ['Helmet first, then the bicycle. Always.', 'In Sajag city, pass the test and you can drive. Cycle, then scooter, then car.', 'E-challans only on the official Parivahan site. Never from an SMS link.', 'No licence without a test. Anyone who says otherwise is selling air.'],
+  },
+  {
+    id: 'captain_mehra', name: 'Captain Mehra', role: 'Flying instructor at Palanpur Flying School',
+    zone: 'town', location: 'flight_school',
+    look: { skin: SKIN.c, hair: HAIR.grey, hairStyle: 'short', top: '#f4f6fb', bottom: '#1f2c55', height: 1.02 },
+    personality: 'A retired Air Force pilot who now teaches beginners. Calm, funny and strict about checklists. Believes anyone can learn to fly if they respect the rules. Warns about fake "licence without training" offers online.',
+    idle: ['Checklist first, sky second. Always.', 'Every good landing starts with a slow approach.', 'Anyone offering a pilot licence without training is selling air. Literally.', 'Look outside, not only at the instruments.'],
+  },
+  {
+    id: 'pilot_anjali', name: 'Anjali (pilot)', role: 'Pilot who flies the medical supply plane from Palanpur Airstrip',
+    zone: 'town', location: 'hangar',
+    look: { skin: SKIN.b, hair: HAIR.black, hairStyle: 'bun', top: '#11a58a', bottom: '#2d3a4a' },
+    personality: 'Cheerful pilot who flies medicines to villages. Loves the view of the Aravalli hills. Encourages girls and boys alike to learn flying.',
+    idle: ['From up there, Palanpur looks like a map you can touch.', 'I fly medicines to three villages every week.', 'Wind from the north today: we take off towards it.', 'Flying is ninety percent planning.'],
   },
   {
     id: 'karan', name: 'Karan', role: 'College student (B.Com) who was used as a money mule',

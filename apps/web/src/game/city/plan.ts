@@ -22,6 +22,7 @@ export const ROADS: Road[] = [
   { id: 'D', a: [-130, -130], b: [-130, 165], w: 7, name: 'Heera Bazaar Road', busy: 0.7 },
   { id: 'E', a: [170, -130], b: [170, 165], w: 7, name: 'Ambaji Road' },
   { id: 'F', a: [-130, -130], b: [170, -130], w: 7, name: 'Maidan Road' },
+  { id: 'AP', a: [170, 14], b: [262, 14], w: 7, name: 'Airport Road' },
   { id: 'G', a: [-130, 165], b: [170, 165], w: 7, name: 'Bagh Road' },
   { id: 'H', a: [-52, 14], b: [-52, 165], w: 7, name: 'Vidyalaya Road' },
   { id: 'K', a: [50, 82], b: [170, 82], w: 7, name: 'Civil Lines' },

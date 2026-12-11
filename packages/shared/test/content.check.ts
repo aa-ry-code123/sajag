@@ -24,6 +24,7 @@ const LOCATIONS = new Set([
   'police', 'post_office', 'market', 'bank', 'mobile_shop', 'bus_stand', 'kirti_stambh', 'mithi_vav', 'old_city_gate',
   'old_bazaar', 'heera_bazaar', 'papa_workshop', 'chaman_bagh', 'palace', 'mall', 'game_zone', 'hospital', 'temple',
   'newspaper', 'food_street', 'auto_stand', 'zoya_home', 'kabir_home', 'ground', 'rto', 'exam_hall',
+  'airstrip', 'flight_school', 'hangar',
 ]);
 
 const NPC_IDS = new Set(NPCS.map((n) => n.id));
