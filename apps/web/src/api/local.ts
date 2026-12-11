@@ -14,6 +14,10 @@ interface DB {
   world: Record<string, WorldState>;
   sessions: Record<string, { start: number; end: number }[]>;
   current?: string;
+  /** Device-only players already copied to an online account. */
+  moved?: string[];
+  /** Device player id -> its online copy (set as soon as the copy is created). */
+  movedTo?: Record<string, string>;
 }
 
 const KEY = 'sajag.local.v1';
@@ -221,4 +225,37 @@ const FAQ: [RegExp, string][] = [
 function faq(q: string) {
   for (const [re, a] of FAQ) if (re.test(q)) return a;
   return 'Great question! I can help with online safety: passwords, scams, privacy, bullying, fake news, AI and healthy screen habits. Try asking about one of those, and always talk to a trusted adult about anything worrying.';
+}
+
+// ---------- moving a device-only save to the online account ----------
+
+export interface DeviceSave { player: Player; progress: ChapterProgress[]; events: AssessmentEvent[]; world?: WorldState }
+
+/** Children saved only in this browser (created while the server could not be reached) and not moved online yet. */
+export function deviceSaves(): DeviceSave[] {
+  const db = load();
+  const moved = new Set(db.moved ?? []);
+  return db.players.filter((p) => !moved.has(p.id)).map((p) => ({ player: p, progress: db.progress[p.id] ?? [], events: db.events[p.id] ?? [], world: db.world[p.id] }));
+}
+
+/** Copies device-only children into the signed-in online account, then marks them moved (kept, never deleted). */
+export async function moveOnline(online: Backend, saves: DeviceSave[]): Promise<Player[]> {
+  const out: Player[] = [];
+  for (const s of saves) {
+    const { name, avatar, ageBand, language } = s.player;
+    // Remember the online copy as soon as it exists, so a retry after a network error never makes a duplicate.
+    let db = load();
+    const known = db.movedTo?.[s.player.id];
+    const id = known ?? (await online.createPlayer({ name, avatar, ageBand, language })).id;
+    if (!known) { db.movedTo = { ...(db.movedTo ?? {}), [s.player.id]: id }; save(); }
+    for (const pr of s.progress) await online.saveProgress(id, pr);
+    if (s.world) await online.saveWorld(id, s.world);
+    const ev = s.events.map((e) => ({ ...e, playerId: id }));
+    for (let i = 0; i < ev.length; i += 500) await online.postEvents(id, ev.slice(i, i + 500));
+    db = load();
+    db.moved = [...(db.moved ?? []), s.player.id];
+    save();
+    out.push({ ...s.player, id, accountId: '' });
+  }
+  return out;
 }

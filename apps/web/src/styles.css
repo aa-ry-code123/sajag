@@ -959,3 +959,7 @@ html[data-device='phone'] .hud-top { gap: 6px; }
   html[data-device='phone'] .rotate-hint span { font-size: 26px; }
   html[data-device='phone'] .rotate-hint p { margin: 0; flex: 1; }
 }
+
+/* Device-only save that can be moved to the online account */
+.move-card { max-width: 520px; margin: 0 auto 18px; text-align: left; }
+.move-card p { margin: 6px 0 10px; }

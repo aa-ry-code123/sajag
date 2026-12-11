@@ -3,11 +3,14 @@ import { tr } from '@sajag/shared';
 import { store, useStore, useLang } from '../state/store';
 import { Logo } from '../components/Logo';
 import { LangSelect } from './Landing';
+import { HttpBackend } from '../api/http';
+import { serverReachable } from '../api';
 
 export function Auth() {
   const lang = useLang();
   const mode = useStore((s) => s.authMode);
-  const backend = useStore((s) => s.backend)!;
+  const backend0 = useStore((s) => s.backend)!;
+  const notSynced = useStore((s) => s.notSynced);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -24,6 +27,9 @@ export function Auth() {
     if (reg && !consent) { setErr(tr('consentRequired', lang)); return; }
     setBusy(true);
     try {
+      // The server was slow when the app opened: check again, so the account is made online (usable on every device).
+      let backend = backend0;
+      if (notSynced && await serverReachable(6000)) { backend = new HttpBackend(); store.set({ backend, notSynced: false }); }
       const me = reg
         ? await backend.register({ email, password, guardianName: name, consent: true })
         : await backend.login({ email, password });
@@ -69,7 +75,7 @@ export function Auth() {
         <div className="row" style={{ justifyContent: 'center' }}>
           <button type="button" className="link" onClick={() => store.set({ route: 'landing' })}>{tr('back', lang)}</button>
         </div>
-        {backend.mode === 'local' && <p className="note" style={{ textAlign: 'center' }}>{tr('offlineMode', lang)}</p>}
+        {backend0.mode === 'local' && <p className="note" style={{ textAlign: 'center' }}>{tr(notSynced ? 'offlineWarn' : 'offlineMode', lang)}</p>}
       </form>
     </div>
   );

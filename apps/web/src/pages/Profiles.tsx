@@ -4,6 +4,7 @@ import { LANGUAGES, LANGUAGE_NAMES, fmt, tr, type AgeBand, type AvatarConfig, ty
 import { store, useStore, useLang } from '../state/store';
 import { unlockAudio, sfx } from '../audio/sound';
 import { LangSelect } from './Landing';
+import { deviceSaves, moveOnline } from '../api/local';
 
 const SKINS = ['#f1c9a5', '#d9a47a', '#c98c5f', '#a86e47', '#7a4b30'];
 const HAIRS = ['#1b1512', '#3b2416', '#6b3e22', '#b07a3c'];
@@ -30,9 +31,20 @@ export function Profiles() {
   const players = useStore((s) => s.players);
   const account = useStore((s) => s.account);
   const backend = useStore((s) => s.backend)!;
-  const [creating, setCreating] = useState(players.length === 0);
+  const [saves, setSaves] = useState(() => (backend.mode === 'server' ? deviceSaves() : []));
+  const [creating, setCreating] = useState(players.length === 0 && saves.length === 0);
   const [loadingId, setLoadingId] = useState('');
   const [err, setErr] = useState('');
+  const [moving, setMoving] = useState(false);
+  const move = async () => {
+    setMoving(true); setErr('');
+    try {
+      await moveOnline(backend, saves);
+      const me = await backend.me();
+      if (me) store.set({ players: me.players });
+      setSaves([]);
+    } catch (e) { setErr((e as Error).message); } finally { setMoving(false); }
+  };
 
   const pick = async (p: Player) => {
     unlockAudio(); sfx.open();
@@ -52,6 +64,13 @@ export function Profiles() {
       <div className="profiles">
         <h2>{tr('whoIsPlaying', lang)}</h2>
         {err && <div className="error">{err}</div>}
+        {saves.length > 0 && (
+          <div className="card move-card" role="status">
+            <b>{tr('moveTitle', lang)}</b>
+            <p>{fmt(tr('moveBody', lang), { names: saves.map((x) => x.player.name).join(', ') })}</p>
+            <button type="button" className="btn small" disabled={moving} onClick={move}>{moving ? '…' : tr('moveBtn', lang)}</button>
+          </div>
+        )}
         <div className="profile-grid">
           {players.map((p) => (
             <button key={p.id} className="profile" onClick={() => pick(p)} disabled={!!loadingId}>
@@ -66,6 +85,7 @@ export function Profiles() {
           </button>
         </div>
         <p className="note" style={{ color: '#a9cbc6' }}>{fmt(tr('familyAccount', lang), { name: account?.guardianName ?? '', email: account?.email ?? '' })}</p>
+        {backend.mode === 'server' && <p className="note" style={{ color: '#a9cbc6' }}>{fmt(tr('anyDevice', lang), { email: account?.email ?? '' })}</p>}
       </div>
     </div>
   );
