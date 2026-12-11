@@ -7,7 +7,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { fmt, trS, type Lang, type WorldState } from '@sajag/shared';
 import {
   BELL, EXAMS, FIRST_MARKED_DAY, LUNCH, SUBJECTS, addRemark, attendance, bagFor, bagKg, BAG_LIMIT_KG, canAfford, classResult, dateLabel, dayEnd,
-  daySlots, examById, examMarks, examRoom, familyMessage, fine, hasLicence, hhmm, isSchoolDay, licenceBlockedToday, marked, missingItems,
+  daySlots, examById, examMarks, examRoom, familyMessage, fine, hasLic, hasLicence, hhmm, isSchoolDay, licenceBlockedToday, licFlags, marked, missingItems,
+  currentRental, nextLicence, RENTALS, type LicClass, type RentKind,
   nextSchoolDay, nextSlot, packingDay, pay, reportCard, roomAt, slotAt, studyLevel, withFlags,
   type ExamInfo, type ItemId, type Loc, type Slot, type Subject,
 } from '../../state/school';
@@ -16,6 +17,7 @@ import { ClassRun } from './ClassRun';
 import { BagPack } from './BagPack';
 import { ExamPaper } from './ExamPaper';
 import { Licence } from './Licence';
+import { RentSheet } from './RentSheet';
 import { Detention, StandOutside } from './Moments';
 import { itemName, slotName, subjName, useEscape } from './common';
 import './school.css';
@@ -29,6 +31,8 @@ interface GameLike {
   setClock(day: number, minutes: number): void;
   advanceClock(minutes: number): void;
   setBikeKind?: (k: string) => void;
+  rentVehicle?: (k: RentKind) => boolean;
+  endRental?: () => void;
   setClassRoom?: (room: string | null) => void;
 }
 export interface SchoolDeps {
@@ -57,7 +61,8 @@ type Screen =
   | { k: 'class'; subject: Subject; seed: number; slot?: Slot; note?: string }
   | { k: 'bag'; day: number }
   | { k: 'exam'; exam: ExamInfo; minutes: number; hints: number; notes: string[] }
-  | { k: 'lic' }
+  | { k: 'lic'; cls: LicClass }
+  | { k: 'rent' }
   | { k: 'stand' }
   | { k: 'det' };
 
@@ -232,12 +237,15 @@ export function useSchoolDay(d: SchoolDeps) {
       patch((w) => withFlags(w, { ['sc:bagrem:' + day]: true }), false);
       D.nudge('maa', trS('bagRemind', D.lang));
     }
-    // E-cycle rental runs out.
-    const ec = num(f['sc:ecyc'], 0);
-    if (ec && stamp >= ec) {
-      patch((w) => withFlags(w, { 'sc:ecyc': null }));
-      g.setBikeKind?.('bicycle');
-      D.say(trS('ecycleOver', D.lang));
+    // Rentals: a warning 5 minutes before, then the vehicle goes back to the stand.
+    const rent = currentRental(f);
+    if (rent && stamp >= rent.until) {
+      patch((w) => withFlags(w, { 'sc:rent': null, 'sc:ecyc': null, 'sc:rentWarn': null }));
+      if (g.endRental) g.endRental(); else g.setBikeKind?.('bicycle');
+      D.say(trS('rentOver', D.lang));
+    } else if (rent && stamp >= rent.until - 5 && f['sc:rentWarn'] !== rent.until) {
+      patch((w) => withFlags(w, { 'sc:rentWarn': rent.until }), false);
+      D.say(trS('rentEnding', D.lang));
     }
   }, [clock.day, clock.minutes, d.uiKind, g]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -330,22 +338,40 @@ export function useSchoolDay(d: SchoolDeps) {
     D.sfx?.good?.();
     close();
   }
+  /** The RTO tests licences in order: cycle, then scooter, then car. No age limit in Sajag city. */
   function openLicence() {
     const D = depsRef.current;
     const f = flagsNow();
-    if (hasLicence(f)) { D.say(`${trS('licCard', D.lang)}: ${String(f['sc:licNo'] ?? '')}. ${trS('licUnlock', D.lang)}`); return; }
+    const cls = nextLicence(f);
+    if (!cls) { D.say(trS('licAll', D.lang)); return; }
     if (licenceBlockedToday(f, clockRef.current.day)) { D.say(trS('rtoComeTomorrow', D.lang)); return; }
-    open({ k: 'lic' });
+    open({ k: 'lic', cls });
   }
-  function rentEcycle() {
+  /** At a vehicle stand: the first time without a licence, say where to get one; otherwise show what can be rented. */
+  function openRent() {
+    const D = depsRef.current;
+    if (!hasLicence(flagsNow())) { D.say(trS('ecycleNeedLic', D.lang)); return; }
+    open({ k: 'rent' });
+  }
+  /** Pay, and the vehicle appears next to the player, who gets straight on. */
+  function rent(k: RentKind) {
     const D = depsRef.current;
     const w = D.getWorld();
-    if (!hasLicence(w.flags)) { D.say(trS('ecycleNeedLic', D.lang)); return; }
-    if (!canAfford(w, 10)) { D.say(trS('notEnoughMoney', D.lang)); return; }
-    const until = now() + 30;
-    patch((x) => withFlags(pay(x, 10, 'rental'), { 'sc:ecyc': until }));
-    (D.game as GameLike).setBikeKind?.('ecycle');
-    D.say(fmt(trS('ecycleOn', D.lang), { time: hhmm(until % 1440) }));
+    const opt = RENTALS.find((r) => r.k === k)!;
+    if (!hasLic(w.flags, opt.lic)) return;
+    if (!canAfford(w, opt.price)) { D.say(trS('notEnoughMoney', D.lang)); return; }
+    const gg = D.game as GameLike;
+    const until = now() + opt.minutes;
+    close();
+    if (gg.rentVehicle ? !gg.rentVehicle(k) : (gg.setBikeKind?.(k), false)) return;
+    patch((x) => withFlags(pay(x, opt.price, 'rental'), { 'sc:rent': JSON.stringify({ k, u: until }), 'sc:ecyc': null, 'sc:rentWarn': null }));
+    D.say(fmt(trS('rentOn', D.lang), { v: trS(`rent_${k}`, D.lang), time: hhmm(until % 1440), tip: trS(`tip_${k}`, D.lang) }));
+  }
+  function returnRental() {
+    const D = depsRef.current;
+    patch((w) => withFlags(w, { 'sc:rent': null, 'sc:ecyc': null, 'sc:rentWarn': null }));
+    (D.game as GameLike).endRental?.();
+    close();
   }
   function eatBreakfast() {
     const D = depsRef.current;
@@ -379,7 +405,7 @@ export function useSchoolDay(d: SchoolDeps) {
         }
         return false;
     }
-    if (/^(ecycle|rent_|stand_ecycle)/.test(t.id)) { rentEcycle(); return true; }
+    if (/^(ecycle|rent_|stand_ecycle)/.test(t.id)) { openRent(); return true; }
     return false;
   }
 
@@ -448,7 +474,7 @@ export function useSchoolDay(d: SchoolDeps) {
 
   // ---------- screens ----------
   const escRef = useRef<() => void>(() => {});
-  escRef.current = screen && (screen.k === 'tt' || screen.k === 'bag' || screen.k === 'lic') ? close : () => {};
+  escRef.current = screen && (screen.k === 'tt' || screen.k === 'bag' || screen.k === 'lic' || screen.k === 'rent') ? close : () => {};
   const escape = useMemo(() => () => escRef.current(), []);
   useEscape(screen ? escape : null);
   let overlay: ReactNode = null;
@@ -466,10 +492,12 @@ export function useSchoolDay(d: SchoolDeps) {
       case 'exam': overlay = <ExamPaper exam={screen.exam} lang={lang} playerName={d.playerName} minutes={screen.minutes} hints={screen.hints} notes={screen.notes} onMarked={(mk) => saveExam(screen.exam, mk)} onFinish={(mk) => finishExam(screen.exam, mk)} />; break;
       case 'lic': overlay = (
         <Licence lang={lang} playerName={d.playerName} day={day}
-          onPass={(no) => { patch((w) => withFlags({ ...w, xp: w.xp + 40 }, { lic_cycle: true, 'sc:licNo': no, 'sc:licDay': day })); d.say(trS('licUnlock', lang)); d.sfx?.good?.(); close(); }}
+          cls={screen.cls}
+          onPass={(no) => { const c = screen.cls; patch((w) => withFlags({ ...w, xp: w.xp + 40 }, licFlags(c, no, day))); d.say(trS(c === 'cycle' ? 'licUnlock' : c === 'scooter' ? 'licUnlock_scooter' : 'licUnlock_car', lang)); d.sfx?.good?.(); close(); }}
           onFail={() => { patch((w) => withFlags(w, { 'sc:licFail': day })); d.say(trS('rtoComeTomorrow', lang)); close(); }}
           onClose={close} />
       ); break;
+      case 'rent': overlay = <RentSheet lang={lang} flags={flags} active={currentRental(flags)} onRent={rent} onReturn={returnRental} onClose={close} />; break;
       case 'stand': overlay = <StandOutside lang={lang} onDone={() => { patch((w) => withFlags(w, { ['sc:out:' + day]: true })); if (m < 520) (g as GameLike).advanceClock(520 - m); close(); }} />; break;
       case 'det': overlay = <Detention lang={lang} onDone={() => { patch((w) => withFlags(w, { ['sc:det:' + day]: 'done' })); (g as GameLike).advanceClock(30); d.bump({ en: -4 }); d.say(trS('detDone', lang)); close(); }} />; break;
     }
@@ -491,13 +519,13 @@ export function useSchoolDay(d: SchoolDeps) {
     },
     cls: (subject: Subject) => open({ k: 'class', subject, seed: clockRef.current.day * 7 + 1 }),
     exam: (id: string) => { const e = examById(id); if (e) startExam(e); },
-    licence: () => open({ k: 'lic' }),
+    licence: (cls?: LicClass) => open({ k: 'lic', cls: cls ?? nextLicence(flagsNow()) ?? 'cycle' }),
     bag: (day?: number) => open({ k: 'bag', day: day ?? packingDay(clockRef.current.day, clockRef.current.minutes) }),
     timetable: () => open({ k: 'tt' }),
     stand: () => open({ k: 'stand' }),
     detention: () => open({ k: 'det' }),
     revise: () => revise(),
-    rent: () => rentEcycle(),
+    rent: (k?: RentKind) => (k ? rent(k) : openRent()),
     schoolInteract: (id: string, kind: 'npc' | 'object' = 'object') => interact({ id, kind }),
   };
 

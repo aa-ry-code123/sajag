@@ -891,7 +891,7 @@ export function GamePage() {
   const promptLabel = (f: FocusTarget) => {
     if (f.kind === 'npc') return `${tr('talk', lang)}: ${f.label.replace(/ \(.*\)/, '')}`;
     if (f.id.startsWith('postcard_')) return ps.world.flags['pc:' + f.id.slice(9)] ? `✓ ${f.label}` : `🎥 ${tr('filmPostcard', lang)}`;
-    if (f.id === 'bike') return `🚲 ${f.label || tr('rideBike', lang)}`;
+    if (f.id === 'bike') return `${({ scooter: '🛵', car: '🚗' } as Record<string, string>)[gameRef.current?.bikeKind ?? ''] ?? '🚲'} ${f.label || tr('rideBike', lang)}`;
     if (f.id.startsWith('stand')) return `🛺 ${f.label || tr('bookAuto', lang)}`;
     if (f.id.startsWith('food_')) return `☕ ${f.label}`;
     if (f.id.startsWith('job_') && Wallet.isJobId(f.id.slice(4))) return `💼 ${fmt(trp('jobPrompt', lang), { title: trp(`job_${f.id.slice(4)}_title` as 'job_kirana_title', lang) })}`;

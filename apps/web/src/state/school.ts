@@ -202,9 +202,33 @@ export const pay = (w: WorldState, n: number, reason: string) => W.spend(w, n, r
 /** A message from a family member into the phone. */
 export const familyMessage = (w: WorldState, id: string, thread: string, text: string, at: number) => pushMessage(w, id, thread, text, at);
 
-// ---------- licence ----------
-export const hasLicence = (f: Flags) => !!f.lic_cycle;
-export const licenceBlockedToday = (f: Flags, day: number) => !hasLicence(f) && num(f['sc:licFail'], -9) === day;
+// ---------- licences and rentals ----------
+// Sajag city has no age limit: anyone who passes the RTO test may drive. Licences come in order:
+// cycle (e-cycles), then scooter, then car. Flags: lic_cycle / lic_scooter / lic_car, sc:licNo[:class], sc:licFail.
+export type LicClass = 'cycle' | 'scooter' | 'car';
+export const LIC_CLASSES: LicClass[] = ['cycle', 'scooter', 'car'];
+export const hasLic = (f: Flags, c: LicClass) => !!f['lic_' + c];
+export const hasLicence = (f: Flags) => hasLic(f, 'cycle');
+/** The next licence the RTO will test for (null = all done). */
+export const nextLicence = (f: Flags): LicClass | null => LIC_CLASSES.find((c) => !hasLic(f, c)) ?? null;
+export const licenceBlockedToday = (f: Flags, day: number) => nextLicence(f) !== null && num(f['sc:licFail'], -9) === day;
+export const licFlags = (c: LicClass, no: string, day: number): Flags =>
+  c === 'cycle' ? { lic_cycle: true, 'sc:licNo': no, 'sc:licDay': day } : { ['lic_' + c]: true, ['sc:licNo:' + c]: no, ['sc:licDay:' + c]: day };
+
+export type RentKind = 'ecycle' | 'scooter' | 'car';
+/** What the vehicle stands rent out: price in rupees for a block of game minutes. */
+export const RENTALS: { k: RentKind; lic: LicClass; price: number; minutes: number }[] = [
+  { k: 'ecycle', lic: 'cycle', price: 10, minutes: 30 },
+  { k: 'scooter', lic: 'scooter', price: 30, minutes: 45 },
+  { k: 'car', lic: 'car', price: 60, minutes: 60 },
+];
+/** The rental in use: sc:rent = JSON {k, u: until (absolute minute)}; old saves used sc:ecyc = until. */
+export function currentRental(f: Flags): { k: RentKind; until: number } | null {
+  const r = f['sc:rent'];
+  if (typeof r === 'string') { try { const d = JSON.parse(r); if (d && typeof d.u === 'number') return { k: d.k, until: d.u }; } catch { /* ignore */ } }
+  const old = num(f['sc:ecyc'], 0);
+  return old ? { k: 'ecycle', until: old } : null;
+}
 
 // ---------- report card ----------
 export interface ReportCard {

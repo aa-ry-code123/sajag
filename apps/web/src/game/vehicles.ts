@@ -830,7 +830,9 @@ function pushFromBox(p: THREE.Vector3, r: number, x: number, z: number, yaw: num
   return true;
 }
 
-// ---------------- The player's bicycle ----------------
+// ---------------- The player's own ride: bicycle, rental e-cycle, scooter or car ----------------
+/** What the player is riding: the family bicycle, or a vehicle rented at an e-cycle / vehicle stand. */
+export type OwnVehicle = 'normal' | 'ecycle' | 'scooter' | 'car';
 export class Bicycle {
   readonly root = new THREE.Group();
   private wheels: THREE.Mesh[] = [];
@@ -838,7 +840,9 @@ export class Bicycle {
   x = 0; z = 0; yaw = 0;
   /** Frames: the family's red bicycle and the teal rental e-cycle (battery box, hub motor, display). */
   private frames: Record<'normal' | 'ecycle', THREE.Mesh>;
-  kind: 'normal' | 'ecycle' = 'normal';
+  /** Scooter and car bodies (wheels included; they don't need a spinning crank). */
+  private motors: Record<'scooter' | 'car', THREE.Mesh>;
+  kind: OwnVehicle = 'normal';
   constructor() {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 });
     const frameMesh = (eco: boolean) => {
@@ -899,17 +903,74 @@ export class Bicycle {
     this.crank = new THREE.Mesh(cr.build(), mat);
     this.crank.position.set(0, 0.33, 0);
     this.root.add(this.crank);
+    this.motors = { scooter: this.motorMesh(scooterBody(), mat), car: this.motorMesh(smallCarBody(), mat) };
   }
-  setKind(kind: 'normal' | 'ecycle') {
+  private motorMesh(g: THREE.BufferGeometry, mat: THREE.Material) {
+    const m = new THREE.Mesh(g, mat);
+    m.castShadow = true; m.visible = false;
+    this.root.add(m);
+    return m;
+  }
+  setKind(kind: OwnVehicle) {
     this.kind = kind;
+    const cycle = kind === 'normal' || kind === 'ecycle';
     this.frames.normal.visible = kind === 'normal'; this.frames.ecycle.visible = kind === 'ecycle';
+    for (const w of this.wheels) w.visible = cycle;
+    this.crank.visible = cycle;
+    this.motors.scooter.visible = kind === 'scooter'; this.motors.car.visible = kind === 'car';
   }
   place(x: number, z: number, yaw: number) { this.x = x; this.z = z; this.yaw = yaw; this.root.position.set(x, 0, z); this.root.rotation.set(0, yaw, 0); }
   /** Lean into turns, spin wheels with distance travelled. */
   animate(dist: number, lean: number, crankPhase: number) {
+    if (this.kind === 'car') lean = 0;
     for (const w of this.wheels) w.rotation.x += dist / 0.33;
     this.crank.rotation.x = crankPhase;
     this.root.rotation.set(0, this.yaw, 0);
     this.root.rotateZ(lean);
   }
+}
+
+/** The rental scooter (no rider: the player sits on it). Teal and cream, like the e-cycles at the stands. */
+function scooterBody() {
+  const b = new PartBuilder();
+  b.box(0.36, 0.36, 0.95, FIXED, '#11a58a', [0, 0.52, -0.25]);
+  b.box(0.42, 0.72, 0.1, FIXED, '#11a58a', [0, 0.7, 0.42], [-0.2, 0, 0]);
+  b.box(0.4, 0.06, 0.12, FIXED, '#f2efe6', [0, 0.95, 0.4], [-0.2, 0, 0]);
+  b.box(0.34, 0.05, 0.5, FIXED, '#2a2a2a', [0, 0.32, 0.12]);
+  b.box(0.3, 0.1, 0.72, FIXED, '#222', [0, 0.75, -0.4]);
+  b.box(0.3, 0.03, 0.18, FIXED, '#555', [0, 0.69, -0.86]);
+  b.cyl(0.02, 0.02, 0.6, 6, FIXED, '#222', [0, 1.07, 0.5], [0, 0, PI / 2]);
+  for (const sx of [-1, 1]) b.box(0.06, 0.08, 0.02, FIXED, '#9fd3ff', [sx * 0.24, 1.18, 0.5]);
+  b.sphere(0.07, 8, 6, FIXED, '#fff6d0', [0, 1.0, 0.55]);
+  b.box(0.12, 0.06, 0.03, FIXED, '#ff2a1a', [0, 0.62, -0.74]);
+  b.box(0.22, 0.07, 0.01, FIXED, '#f4d03f', [0, 0.5, -0.74]);
+  wheel(b, 0, 0.22, 0.6, 0.22, 0.1);
+  wheel(b, 0, 0.22, -0.55, 0.22, 0.1);
+  return b.build();
+}
+
+/** The rental hatchback. The player sits inside (the driver is drawn on the right, as in India). */
+function smallCarBody() {
+  const b = new PartBuilder();
+  b.box(1.6, 0.54, 3.5, FIXED, '#f2f2f0', [0, 0.58, 0]);
+  b.box(1.42, 0.52, 1.9, FIXED, '#11a58a', [0, 1.1, -0.25]);
+  b.box(1.44, 0.34, 1.6, FIXED, '#26323c', [0, 1.1, -0.25]);
+  b.box(1.32, 0.46, 0.05, FIXED, '#2c3a46', [0, 1.08, 0.73], [-0.55, 0, 0]);
+  b.box(1.32, 0.42, 0.05, FIXED, '#2c3a46', [0, 1.08, -1.22], [0.5, 0, 0]);
+  b.box(1.64, 0.16, 0.12, FIXED, '#8d949c', [0, 0.38, 1.76]);
+  b.box(1.64, 0.16, 0.12, FIXED, '#8d949c', [0, 0.38, -1.76]);
+  b.box(1.62, 0.06, 0.5, FIXED, '#11a58a', [0, 0.86, 1.4]);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) wheel(b, sx * 0.74, 0.3, sz * 1.12, 0.3, 0.2);
+  for (const sx of [-1, 1]) {
+    b.box(0.3, 0.12, 0.04, FIXED, '#fff6d0', [sx * 0.52, 0.68, 1.76]);
+    b.box(0.28, 0.12, 0.04, FIXED, '#ff2a1a', [sx * 0.58, 0.7, -1.76]);
+    b.box(0.04, 0.1, 0.16, FIXED, '#26323c', [sx * 0.84, 1.02, 0.55]);
+  }
+  b.box(0.5, 0.1, 0.02, FIXED, '#f4d03f', [0, 0.46, 1.83]);
+  b.box(0.5, 0.1, 0.02, FIXED, '#f4d03f', [0, 0.46, -1.83]);
+  // a big L plate on the back window: learners welcome in Sajag city
+  b.box(0.22, 0.22, 0.02, FIXED, '#fff', [0.35, 1.12, -1.27], [0.5, 0, 0]);
+  b.box(0.04, 0.15, 0.025, FIXED, '#d32f2f', [0.31, 1.13, -1.28], [0.5, 0, 0]);
+  b.box(0.09, 0.04, 0.025, FIXED, '#d32f2f', [0.34, 1.07, -1.25], [0.5, 0, 0]);
+  return b.build();
 }

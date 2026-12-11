@@ -7,7 +7,7 @@ import { buildWorld, type BuiltWorld, type Zone } from './world';
 import type { AABB } from './builders';
 import type { Stand } from './cityTypes';
 import { Crowd, TEACHER_SPOTS } from './crowd';
-import { Traffic, Bicycle } from './vehicles';
+import { Traffic, Bicycle, type OwnVehicle } from './vehicles';
 import { Rides, type RideState, type RideEvent, type RideKind, type RideQuote } from './rides';
 import { nightUniform } from './parts';
 import { sfx } from '../audio/sound';
@@ -46,6 +46,13 @@ const BIKE_WALL_RADIUS = 0.3;
 const WALK = 3.4, RUN = 6.2, TURN_RATE = 2.7;
 /** Bicycle: about 2.2x walking. */
 const BIKE_MAX = WALK * 2.2;
+/** How each of the player's own vehicles drives: top speed, pull-away, collision size, where the rider sits. */
+const RIDE_SPEC: Record<OwnVehicle, { vmax: number; acc: number; r: number; wall: number; seatBack: number; seatY: number; lean: number; mount: number; hideRider?: boolean; cam?: number }> = {
+  normal: { vmax: BIKE_MAX, acc: 2.6, r: BIKE_RADIUS, wall: BIKE_WALL_RADIUS, seatBack: 0.24, seatY: 0.97, lean: 0.045, mount: 3 },
+  ecycle: { vmax: BIKE_MAX * 1.5, acc: 3.4, r: BIKE_RADIUS, wall: BIKE_WALL_RADIUS, seatBack: 0.24, seatY: 0.97, lean: 0.045, mount: 3 },
+  scooter: { vmax: 13, acc: 4.2, r: 0.5, wall: 0.36, seatBack: 0.42, seatY: 0.84, lean: 0.03, mount: 3 },
+  car: { vmax: 15, acc: 3.8, r: 1.0, wall: 0.9, seatBack: 0, seatY: 0.6, lean: 0, mount: 3.6, hideRider: true, cam: 7.5 },
+};
 /** Default camera pitch and distance (behind the player's back). */
 const CAM_PITCH = 0.36, CAM_DIST = 6.2;
 const angDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -373,9 +380,37 @@ export class Game {
     this.spreadNpcs();
   }
 
-  /** Which bicycle the player rides: the family's own ('normal', alias 'bicycle') or a rental e-cycle (~1.5x faster). */
-  setBikeKind(kind: 'normal' | 'bicycle' | 'ecycle') { this.bike.setKind(kind === 'ecycle' ? 'ecycle' : 'normal'); }
-  get bikeKind(): 'normal' | 'ecycle' { return this.bike.kind; }
+  /** Which vehicle the player's ride is: the family bicycle ('normal', alias 'bicycle') or a rental (e-cycle, scooter, car). */
+  setBikeKind(kind: OwnVehicle | 'bicycle') { this.bike.setKind(kind === 'bicycle' ? 'normal' : kind); }
+  get bikeKind(): OwnVehicle { return this.bike.kind; }
+  /** Where the family bicycle waits while the player uses a rental. */
+  private familyBike: { x: number; z: number; yaw: number } | null = null;
+  /**
+   * Rent a vehicle at a stand: it appears right next to the player, who gets straight on. The family bicycle stays
+   * where it was (or, if the player arrived on it, parked here at the stand).
+   */
+  rentVehicle(kind: Exclude<OwnVehicle, 'normal'>) {
+    if (this.rides.locked || this.indoors) return false;
+    if (this.bike.kind === 'normal') {
+      if (this.bikeOn) this.setBikeMounted(false);
+      this.familyBike = { x: this.bike.x, z: this.bike.z, yaw: this.bike.yaw };
+    } else if (this.bikeOn) this.setBikeMounted(false);
+    this.bike.setKind(kind);
+    const ahead = RIDE_SPEC[kind].r + 1.2;
+    const p = this.freeSpot(this.pos.x + Math.sin(this.yaw) * ahead, this.pos.z + Math.cos(this.yaw) * ahead);
+    this.bike.place(p.x, p.z, this.yaw);
+    this.setBikeMounted(true);
+    return true;
+  }
+  /** The rental goes back: the player gets off where they are, and the family bicycle is theirs again. */
+  endRental() {
+    if (this.bike.kind === 'normal') return;
+    if (this.bikeOn) this.setBikeMounted(false);
+    this.bike.setKind('normal');
+    const b = this.familyBike ?? this.world.bikeSpot;
+    this.bike.place(b.x, b.z, b.yaw);
+    this.familyBike = null;
+  }
 
   /** The room 7 B is in this period (null = its own classroom): the crowd fills it with seated students. */
   setClassRoom(room: string | null) { this.crowd.setClassRoom(room); }
@@ -437,6 +472,7 @@ export class Game {
   /** Instant move (dev tests, sleep). Not how players travel: they walk, cycle or take an auto. */
   teleport(x: number, z: number, yaw?: number) {
     this.rides.abort();
+    if (this.bike.kind !== 'normal') this.endRental();
     if (this.bikeOn) { this.setBikeMounted(false); const b = this.world.bikeSpot; this.bike.place(b.x, b.z, b.yaw); }
     this.player.pose = 'stand';
     const p = this.freeSpot(x, z);
@@ -526,7 +562,7 @@ export class Game {
   /** Get on the bicycle (the player must be next to it, outdoors). */
   mountBike() {
     if (this.bikeOn || this.rides.locked || this.indoors) return false;
-    if (Math.hypot(this.bike.x - this.pos.x, this.bike.z - this.pos.z) > 3) return false;
+    if (Math.hypot(this.bike.x - this.pos.x, this.bike.z - this.pos.z) > RIDE_SPEC[this.bike.kind].mount) return false;
     this.setBikeMounted(true);
     return true;
   }
@@ -543,13 +579,18 @@ export class Game {
       this.yaw = this.bike.yaw;
       this.bikeSpeed = 0; this.bikeYawRate = 0;
       this.player.pose = 'bike';
+      this.player.root.visible = !RIDE_SPEC[this.bike.kind].hideRider;
+      this.helmet.visible = this.bike.kind === 'scooter' || this.bike.kind === 'ecycle';
       this.vel.set(0, 0, 0);
     } else {
       this.bikeOn = false;
       this.bike.place(this.pos.x, this.pos.z, this.yaw);
       this.bike.animate(0, 0, this.crank);
-      // step off to the left of the bike
-      const f = this.freeSpot(this.pos.x + Math.cos(this.yaw) * 0.7, this.pos.z - Math.sin(this.yaw) * 0.7);
+      // step off to the left (out of the driver's door for the car)
+      const side = this.bike.kind === 'car' ? 1.4 : 0.7;
+      const f = this.freeSpot(this.pos.x + Math.cos(this.yaw) * side, this.pos.z - Math.sin(this.yaw) * side);
+      this.player.root.visible = true;
+      this.helmet.visible = false;
       this.pos.set(f.x, 0, f.z);
       this.player.pose = 'stand';
       this.player.root.rotation.set(0, this.yaw, 0);
@@ -731,7 +772,7 @@ export class Game {
       this.player.root.visible = true;
       // just stepped out: keep the camera where it was (behind the auto, looking along the road) until the player moves
       this.camHold = true;
-    } else if (!this.player.root.visible) this.player.root.visible = true;   // a ride was cancelled mid-way
+    } else if (!this.player.root.visible && !(this.bikeOn && RIDE_SPEC[this.bike.kind].hideRider)) this.player.root.visible = true;   // a ride was cancelled mid-way
 
     // Input: keyboard (W/S along the facing, A/D turn) or the touch stick (direction relative to the camera).
     let fwdIn = 0, turnIn = 0;
@@ -821,10 +862,11 @@ export class Game {
     }
   }
 
-  /** Cycling: ~2.2x walking speed, turning with inertia, pedalling, the bike under the player. */
+  /** Riding: bicycle ~2.2x walking speed (e-cycle, scooter and car faster), turning with inertia, the vehicle under the player. */
   private updateBike(dt: number, fwdIn: number, turnIn: number, useJoy: boolean, joyLen: number, stickYaw: number, tired: boolean) {
-    const eco = this.bike.kind === 'ecycle';
-    const vmax = BIKE_MAX * (eco ? 1.5 : 1) * (tired && !eco ? 0.8 : 1);
+    const spec = RIDE_SPEC[this.bike.kind];
+    const pedal = this.bike.kind === 'normal';
+    const vmax = spec.vmax * (tired && pedal ? 0.8 : 1);
     let throttle = 0, steer = 0;
     if (useJoy) {
       const d = angDiff(stickYaw, this.yaw);
@@ -835,7 +877,7 @@ export class Game {
       steer = turnIn;
     }
     const want = throttle * vmax;
-    const acc = (want > this.bikeSpeed && this.bikeSpeed >= 0) ? (eco ? 3.4 : 2.6) : 6;
+    const acc = (want > this.bikeSpeed && this.bikeSpeed >= 0) ? spec.acc : 6;
     this.bikeSpeed += THREE.MathUtils.clamp(want - this.bikeSpeed, -acc * dt, acc * dt);
     if (Math.abs(this.bikeSpeed) < 0.02 && !throttle) this.bikeSpeed = 0;
     // turning: rate builds up and dies down (inertia); tighter when slow, but you can't spin on the spot
@@ -850,7 +892,7 @@ export class Game {
     const ox = this.pos.x, oz = this.pos.z;
     this.pos.x += fx * this.bikeSpeed * dt; this.pos.z += fz * this.bikeSpeed * dt;
     this.pos.y = 0;
-    this.solve(BIKE_RADIUS, BIKE_WALL_RADIUS);
+    this.solve(spec.r, spec.wall);
     // bumped into something: keep only the speed that still carries the bike forward (sliding along a wall
     // keeps rolling; riding straight into it stops)
     const moved = Math.hypot(this.pos.x - ox, this.pos.z - oz), expect = Math.abs(this.bikeSpeed) * dt;
@@ -861,15 +903,15 @@ export class Game {
     }
     const dist = moved * Math.sign(this.bikeSpeed || 1);
     this.crank += dist / 0.33 * 0.45;
-    const lean = THREE.MathUtils.clamp(-this.bikeYawRate * Math.abs(this.bikeSpeed) * 0.045, -0.3, 0.3);
+    const lean = THREE.MathUtils.clamp(-this.bikeYawRate * Math.abs(this.bikeSpeed) * spec.lean, -0.3, 0.3);
     this.bike.place(this.pos.x, this.pos.z, this.yaw);
     this.bike.animate(dist, lean, this.crank);
     // rider on the saddle (hips over the seat, 0.22 m behind the bike's centre)
     const h = this.player.look.height ?? 1;
     this.player.pose = 'bike';
-    this.player.pedal = Math.abs(this.bikeSpeed) / 0.33 * 0.45;
+    this.player.pedal = this.bike.kind === 'normal' || this.bike.kind === 'ecycle' ? Math.abs(this.bikeSpeed) / 0.33 * 0.45 : 0;
     this.player.speed = 0;
-    this.player.root.position.set(this.pos.x - fx * 0.24, 0.97 - 0.9 * h, this.pos.z - fz * 0.24);
+    this.player.root.position.set(this.pos.x - fx * spec.seatBack, spec.seatY - 0.9 * h, this.pos.z - fz * spec.seatBack);
     this.player.root.rotation.set(0, this.yaw, 0);
     this.player.root.rotateZ(lean);
     this.vel.set(fx * this.bikeSpeed, 0, fz * this.bikeSpeed);
@@ -960,7 +1002,7 @@ export class Game {
     let best: FocusTarget | null = null;
     let bestD = Infinity;
     if (this.rides.locked) best = null;
-    else if (this.bikeOn) best = { id: 'bike', kind: 'object', label: 'Get off bicycle' };
+    else if (this.bikeOn) best = { id: 'bike', kind: 'object', label: { normal: 'Get off bicycle', ecycle: 'Get off e-cycle', scooter: 'Get off scooter', car: 'Get out of car' }[this.bike.kind] };
     else {
       const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
       for (const n of this.npcs) {
@@ -1040,7 +1082,7 @@ export class Game {
       this.camHold = false;
     } else {
       fx = this.pos.x; fy = this.pos.y + 1.45; fz = this.pos.z; followYaw = this.yaw;
-      wantDist = this.camDist; wantPitch = this.camPitch;
+      wantDist = this.bikeOn && RIDE_SPEC[this.bike.kind].cam ? Math.max(this.camDist, RIDE_SPEC[this.bike.kind].cam!) : this.camDist; wantPitch = this.camPitch;
       // stick: a softer follow, so pushing sideways curves the path; keys: quick swing behind
       k = this.joyActive ? 2.4 : this.bikeOn ? 3.5 : 5;
       if (this.moving || (this.bikeOn && Math.abs(this.bikeSpeed) > 0.5)) this.camHold = false;

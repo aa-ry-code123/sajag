@@ -515,3 +515,19 @@
 
 /* Journal gains a fourth tab (Report card); keep tabs from squashing into each other on phones. */
 .jr-tabs button { flex: none; }
+
+/* ---------- vehicle stand (rentals) ---------- */
+.rent { width: min(420px, 100%); border-radius: 18px; background: #fbf6e6; color: #1d2433; box-shadow: 0 20px 50px rgba(0, 0, 0, .35); padding: 0 0 16px; }
+.rent-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 4px; }
+.rent-head h2 { margin: 0; font-size: 22px; }
+.rent-intro { margin: 0; padding: 0 16px 10px; color: #5b616b; font-size: 14.5px; }
+.rent-list { list-style: none; margin: 0; padding: 0 12px; display: grid; gap: 8px; }
+.rent-opt { width: 100%; display: flex; gap: 12px; align-items: center; padding: 12px; border: 0; border-radius: 14px; background: #fff; cursor: pointer; text-align: left;
+  box-shadow: inset 0 0 0 2px #e6dfd2, 0 3px 0 #e6dfd2; color: inherit; font: inherit; }
+.rent-opt:hover:not(:disabled) { box-shadow: inset 0 0 0 2px #11a58a, 0 3px 0 #e6dfd2; }
+.rent-opt:disabled { cursor: default; }
+.rent-opt.locked { opacity: .6; }
+.rent-ic { font-size: 30px; width: 44px; text-align: center; }
+.rent-main b { display: block; font-size: 17px; }
+.rent-main small { color: #5b616b; font-size: 13.5px; }
+.rent .btn.block { display: block; width: calc(100% - 24px); margin: 12px 12px 0; }

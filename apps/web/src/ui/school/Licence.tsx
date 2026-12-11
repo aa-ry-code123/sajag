@@ -39,7 +39,8 @@ export const SIGNS: Record<string, ReactNode> = {
 };
 const Sign = ({ id, size = 92 }: { id: string; size?: number }) => <svg viewBox="0 0 100 100" width={size} height={size} role="img" aria-label="road sign">{SIGNS[id]}</svg>;
 
-const CBT: { sign?: string; q: string; opts: string[]; a: number }[] = [
+type Q = { sign?: string; q: string; opts: string[]; a: number };
+const CBT: Q[] = [
   { sign: 'stop', q: 'What must you do at this sign?', opts: ['Slow down a little', 'Stop completely, look, then go', 'Ring the bell and go', 'Speed up to cross quickly'], a: 1 },
   { sign: 'giveway', q: 'This sign means…', opts: ['Give way to traffic on the main road', 'No entry', 'Road works', 'Parking'], a: 0 },
   { sign: 'noentry', q: 'This sign means…', opts: ['One way, go ahead', 'No entry', 'Hospital', 'Bus stop'], a: 1 },
@@ -52,27 +53,61 @@ const CBT: { sign?: string; q: string; opts: string[]; a: number }[] = [
   { q: 'Riding after dark, your cycle must have…', opts: ['A front white light and a red rear reflector', 'Only a bell', 'A loud horn', 'Nothing extra'], a: 0 },
 ];
 
+const CBT_SCOOTER: Q[] = [
+  { q: 'Before you start a scooter ride, you must…', opts: ['Wear a helmet with the strap buckled', 'Put the helmet on the mirror', 'Wear sunglasses', 'Only wear a helmet on highways'], a: 0 },
+  { q: 'Your friend sits behind you (pillion). They must…', opts: ['Also wear a helmet', 'Hold the phone for you', 'Sit sideways', 'Nothing, only the rider needs a helmet'], a: 0 },
+  { sign: 'speed30', q: 'You see this sign. Your speed must be…', opts: ['No more than 30 km/h', 'At least 30 km/h', 'Exactly 30 km/h', 'It is the road number'], a: 0 },
+  { sign: 'school', q: 'Near this sign you should…', opts: ['Slow down and watch for children', 'Honk to warn children', 'Speed past quickly', 'Stop the engine'], a: 0 },
+  { q: 'Before turning or changing lanes, you should…', opts: ['Check the mirror and switch on the indicator', 'Turn quickly', 'Look at your phone map', 'Honk three times'], a: 0 },
+  { q: 'Your phone rings while riding. You…', opts: ['Let it ring, or stop safely at the side to answer', 'Hold it between helmet and shoulder', 'Answer on speaker while riding', 'Text back at the signal'], a: 0 },
+  { sign: 'pedestrian', q: 'People are waiting at this crossing. You…', opts: ['Stop and let them cross', 'Honk so they wait', 'Go round them', 'Speed up before they start'], a: 0 },
+  { q: 'At a red traffic light you…', opts: ['Stop behind the white line', 'Go if nothing is coming', 'Squeeze to the front through the zebra crossing', 'Use the footpath'], a: 0 },
+  { q: 'Riding in the rain, you should…', opts: ['Go slower and brake gently, early', 'Brake hard and late', 'Ride in puddles', 'Ride with no hands'], a: 0 },
+  { sign: 'nohorn', q: 'In this zone (near a hospital or school) you…', opts: ['Do not use the horn', 'Honk only once', 'Honk at people walking', 'Honk louder'], a: 0 },
+];
+const CBT_CAR: Q[] = [
+  { q: 'Who in a car must wear a seatbelt?', opts: ['Everyone: driver and every passenger', 'Only the driver', 'Only on highways', 'Only adults'], a: 0 },
+  { q: 'Small children in a car should sit…', opts: ['In the back seat, belted in or in a child seat', 'On the driver\'s lap', 'In the front without a belt', 'In the boot'], a: 0 },
+  { q: 'An ambulance with lights and siren comes behind you. You…', opts: ['Move to the left and let it pass', 'Race it', 'Stop in the middle of the road', 'Ignore it'], a: 0 },
+  { q: 'In India, you overtake another vehicle from its…', opts: ['Right side, when the road ahead is clear', 'Left side', 'Footpath', 'Either side, quickly'], a: 0 },
+  { sign: 'stop', q: 'At this sign you…', opts: ['Stop fully, look both ways, then go', 'Slow down a little', 'Honk and go', 'Flash your lights and go'], a: 0 },
+  { sign: 'giveway', q: 'At this sign you…', opts: ['Let traffic on the main road go first', 'Have the right of way', 'Must park', 'Turn around'], a: 0 },
+  { q: 'You feel very sleepy while driving. You…', opts: ['Stop somewhere safe and rest', 'Turn the music up', 'Drive faster to get home', 'Open the window and keep going'], a: 0 },
+  { q: 'Keeping a safe distance from the vehicle ahead means…', opts: ['Leaving a gap so you can stop in time', 'Staying very close so no one cuts in', 'Honking to make it go faster', 'Flashing your lights'], a: 0 },
+  { sign: 'noentry', q: 'You need to get to a shop down this road. You…', opts: ['Don\'t enter: find another way round', 'Enter slowly', 'Enter in reverse', 'Enter with hazard lights on'], a: 0 },
+  { q: 'Before you drive off from a parking spot, you…', opts: ['Check mirrors, look over your shoulder, indicate', 'Just go', 'Honk and go', 'Only look ahead'], a: 0 },
+];
+/** Each licence: its questions, yard speed and how wide the vehicle is (cone hits), the card's class line. */
+const CLS = {
+  cycle: { cbt: CBT, vmax: 62, accel: 50, width: 8, code: 'CYC', label: 'Bicycle / e-cycle (non-motorised) · Road safety', note: 'Sajag city licence. Valid for e-cycle rentals.', yard: '#f4a62a' },
+  scooter: { cbt: CBT_SCOOTER, vmax: 80, accel: 60, width: 9, code: 'SCT', label: 'Gearless scooter (MCWOG) · Helmet compulsory', note: 'Sajag city licence. Real India: 16+ for gearless scooters.', yard: '#11a58a' },
+  car: { cbt: CBT_CAR, vmax: 90, accel: 55, width: 14, code: 'LMV', label: 'Light motor vehicle (car) · Seatbelt compulsory', note: 'Sajag city licence. Real India: 18+ for cars.', yard: '#2e5fa8' },
+} as const;
+export type LicClass = keyof typeof CLS;
+
 type Phase = 'intro' | 'wait' | 'cbt' | 'cbtFail' | 'yard' | 'yardFail' | 'card';
 
-export function Licence({ lang, playerName, day, onPass, onFail, onClose }: {
-  lang: Lang; playerName: string; day: number; onPass: (licNo: string) => void; onFail: () => void; onClose: () => void;
+export function Licence({ lang, playerName, day, cls = 'cycle', onPass, onFail, onClose }: {
+  lang: Lang; playerName: string; day: number; cls?: LicClass; onPass: (licNo: string) => void; onFail: () => void; onClose: () => void;
 }) {
+  const C = CLS[cls];
+  const title = cls === 'cycle' ? trS('licCard', lang) : trS(cls === 'scooter' ? 'licCls_scooter' : 'licCls_car', lang);
   const [phase, setPhase] = useState<Phase>('intro');
   const token = 17;
   const [serving, setServing] = useState(13);
   const [qi, setQi] = useState(0);
   const [right, setRight] = useState(0);
   const [pick, setPick] = useState<number | null>(null);
-  const licNo = `GJ-08/CYC/${String(100 + ((playerName.length * 37 + day * 11) % 900))}`;
+  const licNo = `GJ-08/${C.code}/${String(100 + ((playerName.length * 37 + day * 11 + C.code.length * 101) % 900))}`;
   useEffect(() => {
     if (phase !== 'wait') return;
     if (serving >= token) { const t = setTimeout(() => setPhase('cbt'), 1200); return () => clearTimeout(t); }
     const t = setTimeout(() => setServing((s) => s + 1), 900);
     return () => clearTimeout(t);
   }, [phase, serving]);
-  const q = CBT[qi];
+  const q = C.cbt[qi];
   const nextQ = () => {
-    if (qi + 1 < CBT.length) { setQi(qi + 1); setPick(null); return; }
+    if (qi + 1 < C.cbt.length) { setQi(qi + 1); setPick(null); return; }
     setPhase(right >= 7 ? 'yard' : 'cbtFail');
   };
   return (
@@ -80,7 +115,7 @@ export function Licence({ lang, playerName, day, onPass, onFail, onClose }: {
       <section className={'rto rto-' + phase} role="dialog" aria-modal="true" aria-label={trS('rtoTitle', lang)}>
         <header className="rto-head">
           <span className="rto-emblem" aria-hidden="true">⚖</span>
-          <div><h2>{trS('rtoTitle', lang)}</h2><p>Regional Transport Office, Banaskantha</p></div>
+          <div><h2>{trS('rtoTitle', lang)}</h2><p>{title} · RTO Palanpur</p></div>
           {(phase === 'intro' || phase === 'card' || phase.endsWith('Fail')) && <button type="button" className="sc-x" onClick={phase === 'card' ? () => onPass(licNo) : phase.endsWith('Fail') ? onFail : onClose} aria-label={trS('close', lang)}>×</button>}
         </header>
 
@@ -101,7 +136,7 @@ export function Licence({ lang, playerName, day, onPass, onFail, onClose }: {
 
         {phase === 'cbt' && (
           <div className="rto-body cbt">
-            <div className="cbt-bar"><span>{trS('rtoCbt', lang)}</span><span>Q {qi + 1} / {CBT.length}</span></div>
+            <div className="cbt-bar"><span>{trS('rtoCbt', lang)}</span><span>Q {qi + 1} / {C.cbt.length}</span></div>
             <div className="cbt-q">
               {q.sign && <Sign id={q.sign} />}
               <p>{q.q}</p>
@@ -120,7 +155,7 @@ export function Licence({ lang, playerName, day, onPass, onFail, onClose }: {
           <div className="rto-body"><p className="rto-big">{right} / 10</p><p>{trS('rtoFailed', lang)}</p><button type="button" className="btn" onClick={onFail}>{trS('close', lang)}</button></div>
         )}
 
-        {phase === 'yard' && <Yard lang={lang} onResult={(ok) => setPhase(ok ? 'card' : 'yardFail')} />}
+        {phase === 'yard' && <Yard lang={lang} cls={cls} onResult={(ok) => setPhase(ok ? 'card' : 'yardFail')} />}
 
         {phase === 'yardFail' && (
           <div className="rto-body"><p>{trS('rtoFailed', lang)}</p><button type="button" className="btn" onClick={onFail}>{trS('close', lang)}</button></div>
@@ -128,8 +163,8 @@ export function Licence({ lang, playerName, day, onPass, onFail, onClose }: {
 
         {phase === 'card' && (
           <div className="rto-body rto-cardwrap">
-            <p className="act-verdict ok"><b>{trS('rtoPassed', lang)}</b> {trS('licUnlock', lang)}</p>
-            <LicenceCard name={playerName} licNo={licNo} day={day} lang={lang} />
+            <p className="act-verdict ok"><b>{trS('rtoPassed', lang)}</b> {trS(cls === 'cycle' ? 'licUnlock' : cls === 'scooter' ? 'licUnlock_scooter' : 'licUnlock_car', lang)}</p>
+            <LicenceCard name={playerName} licNo={licNo} day={day} lang={lang} cls={cls} />
             <button type="button" className="btn" onClick={() => onPass(licNo)}>{trS('done', lang)}</button>
           </div>
         )}
@@ -138,22 +173,22 @@ export function Licence({ lang, playerName, day, onPass, onFail, onClose }: {
   );
 }
 
-export function LicenceCard({ name, licNo, day, lang }: { name: string; licNo: string; day: number; lang: Lang }) {
+export function LicenceCard({ name, licNo, day, lang, cls = 'cycle' }: { name: string; licNo: string; day: number; lang: Lang; cls?: LicClass }) {
   const issued = new Date(2027, 0, day);
   const fmtD = (d: Date) => `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
   return (
     <div className="lic-card" aria-label={trS('licCard', lang)}>
-      <div className="lic-top"><span>Government of Gujarat · RTO Palanpur</span><b>{trS('licCard', lang)}</b></div>
+      <div className="lic-top"><span>Government of Gujarat · RTO Palanpur</span><b>{cls === 'cycle' ? trS('licCard', lang) : trS(cls === 'scooter' ? 'licCls_scooter' : 'licCls_car', lang)}</b></div>
       <div className="lic-mid">
         <span className="lic-photo" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
         <dl>
           <dt>Name</dt><dd>{name}</dd>
           <dt>No.</dt><dd>{licNo}</dd>
-          <dt>Class</dt><dd>Bicycle / e-cycle (non-motorised) · Road safety</dd>
+          <dt>Class</dt><dd>{CLS[cls].label}</dd>
           <dt>Issued</dt><dd>{fmtD(issued)}</dd>
         </dl>
       </div>
-      <p className="lic-note">Not valid for motor vehicles. Gearless scooter: 16+.</p>
+      <p className="lic-note">{CLS[cls].note}</p>
       <span className="lic-holo" aria-hidden="true" />
     </div>
   );
@@ -163,7 +198,8 @@ export function LicenceCard({ name, licNo, day, lang }: { name: string; licNo: s
 const CONES = [{ d: 80, x: 36 }, { d: 130, x: 64 }, { d: 180, x: 44 }, { d: 330, x: 62 }, { d: 365, x: 38 }];
 const STOP_D = 245, TURN = [395, 455] as const, END = 560;
 
-function Yard({ lang, onResult }: { lang: Lang; onResult: (ok: boolean) => void }) {
+function Yard({ lang, cls, onResult }: { lang: Lang; cls: LicClass; onResult: (ok: boolean) => void }) {
+  const C = CLS[cls];
   const st = useRef({ d: 0, x: 50, v: 0, steer: 0, brake: false, hits: new Set<number>(), stopped: false, ran: false, signalled: false, done: false });
   const [, setTick] = useState(0);
   const [started, setStarted] = useState(false);
@@ -191,13 +227,13 @@ function Yard({ lang, onResult }: { lang: Lang; onResult: (ok: boolean) => void 
       const dt = Math.min(0.05, (t - last) / 1000); last = t;
       const s = st.current;
       if (!s.done) {
-        s.v = s.brake ? Math.max(0, s.v - 170 * dt) : Math.min(62, s.v + 50 * dt);
+        s.v = s.brake ? Math.max(0, s.v - 170 * dt) : Math.min(C.vmax, s.v + C.accel * dt);
         s.x = Math.max(22, Math.min(78, s.x + s.steer * 55 * dt));
         const prev = s.d;
         s.d += s.v * dt;
         if (s.v === 0 && STOP_D - s.d >= -1 && STOP_D - s.d <= 30) s.stopped = true;
         if (prev < STOP_D && s.d >= STOP_D && !s.stopped) s.ran = true;
-        CONES.forEach((c, i) => { if (Math.abs(c.d - s.d) < 5 && Math.abs(c.x - s.x) < 8) s.hits.add(i); });
+        CONES.forEach((c, i) => { if (Math.abs(c.d - s.d) < 5 && Math.abs(c.x - s.x) < C.width) s.hits.add(i); });
         if (s.d >= END) s.done = true;
       }
       setTick((n) => n + 1);
@@ -227,9 +263,14 @@ function Yard({ lang, onResult }: { lang: Lang; onResult: (ok: boolean) => void 
           {Y(END) > -10 && <g>{Array.from({ length: 8 }, (_, i) => <rect key={i} x={18 + i * 8} y={Y(END)} width="8" height="4" fill={i % 2 ? '#111' : '#fff'} />)}</g>}
           {CONES.map((c, i) => Y(c.d) > -10 && Y(c.d) < 170 && <g key={i} transform={`translate(${c.x} ${Y(c.d)})`}><path d="M-3.5 3 L0 -5 L3.5 3Z" fill={s.hits.has(i) ? '#999' : '#ff7a1a'} /><rect x="-4.5" y="2.5" width="9" height="1.6" fill="#ff7a1a" /></g>)}
           <g transform={`translate(${s.x} 128)`}>
-            <rect x="-1.4" y="-9" width="2.8" height="18" rx="1.2" fill="#263238" />
-            <rect x="-5" y="-6" width="10" height="1.6" rx=".8" fill="#263238" />
-            <circle cx="0" cy="0" r="3.4" fill="#f4a62a" />
+            {cls === 'car' ? (
+              <><rect x="-5.5" y="-9.5" width="11" height="19" rx="3" fill={C.yard} /><rect x="-4.3" y="-5.5" width="8.6" height="4" rx="1" fill="#26323c" /><rect x="-4.3" y="3.5" width="8.6" height="3" rx="1" fill="#26323c" /></>
+            ) : (
+              <><rect x="-1.4" y="-9" width="2.8" height="18" rx="1.2" fill="#263238" />
+                <rect x="-5" y="-6" width="10" height="1.6" rx=".8" fill="#263238" />
+                {cls === 'scooter' && <rect x="-2.4" y="-3" width="4.8" height="9" rx="2" fill={C.yard} />}
+                <circle cx="0" cy="0" r="3.4" fill={cls === 'scooter' ? '#263238' : '#f4a62a'} /></>
+            )}
             {s.signalled && s.d < TURN[1] + 20 && <path d="M-3 -1 L-10 -3" stroke="#f4a62a" strokeWidth="1.8" strokeLinecap="round" />}
           </g>
         </svg>
