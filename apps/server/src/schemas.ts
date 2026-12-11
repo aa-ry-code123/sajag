@@ -18,7 +18,7 @@ export const zAvatar = z
 export const zRegister = z
   .object({
     email: z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254)),
-    password: z.string().min(10, 'Password must be at least 10 characters').max(200),
+    password: z.string().min(8, 'Password must be at least 8 characters').max(200),
     guardianName: z.string().trim().min(1).max(80),
     consent: z.literal(true),
   })
