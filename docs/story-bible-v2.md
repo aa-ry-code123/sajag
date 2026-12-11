@@ -34,6 +34,31 @@ The story happens over **1–14 January**, from the New Year to **Uttarayan** (M
 - **Values the game teaches are for everyone:** honesty, kindness, checking before forwarding, respecting each other's faith. **No religion is ever mocked, ranked or argued about.** Scammers who misuse faith (fake darshan passes, fake donation QRs, divisive rumours) are shown as people misusing it, and temple and mosque elders stand together against them.
 - **One chapter tackles a divisive rumour head-on:** a doctored video claims trouble on the Ambaji walk route. The kids check it, and the Lakshman Tekri pujari and the Jama Masjid imam record a message together. The lesson: rumours that divide are the most dangerous forwards of all.
 
+## Two schools: Shri Ram Vidyalaya vs Vidyamandir
+
+- **Shri Ram Vidyalaya** is the player's school (already in the game world: the sign, the lab, the notice board). Class 7 B.
+- **Vidyamandir** is the rival. In real life the Vidyamandir Trust was founded in Palanpur in 1948, has its main campus at Taley Bagh near Meera Gate, and runs schools across many campuses. In the game it's the big, polished school across town that wins *everything*.
+- **The rivalry is friendly and fair.** Vidyamandir students are never villains, scammers or bullies. They're the team you want to beat, then the team you need. Both real schools are always shown with respect.
+- **Rival face: Dhruv**, Vidyamandir's kabaddi captain and Olympiad topper. Cocky one-liners at first ("Shri Ram? Cute."). He gets scammed too (Act 2), the player helps instead of gloating (a choice that comes back), and in Act 3 the two schools warn the city together.
+- **@kanafoosi tries to turn the schools against each other** with fake memes and a fake "cheating" video. Not falling for it is part of the mystery.
+
+## Sports and Olympiads
+
+The **Banas Cup** runs through the story: Shri Ram vs Vidyamandir, with a points board on the school notice board and the Journal.
+
+| Event | How it plays (short, 1–2 minutes) | Cyber twist |
+|---|---|---|
+| **Kabaddi** | Raid: hold the button while chanting "kabaddi-kabaddi", tag and get back before the breath bar runs out | A fake "team selection" link asks for parents' OTP |
+| **Kho-kho** | Chase on the school ground with the existing player movement | Team photo with name tags and school badge |
+| **100 m sprint / relay** | Timed tap race | A "free sports shoes" giveaway QR |
+| **Cricket (gully, 1 over)** | Swipe-timed batting | Fantasy-cricket "sure win" betting app |
+| **Kite battle (Uttarayan)** | Steer your kite, cut strings, no glass-coated *manja* | Finale: the fake laptop giveaway goes live |
+| **Cyber & Science Olympiad** | Fast quiz rounds: 5 questions, 10 seconds each, cyber safety, maths, science and Banaskantha GK | The fake circular in s07 says the Olympiad moved |
+
+**Generative AI in sports and Olympiads:** Saathi makes *fresh* practice questions every time (checked by the same safety filter, with a fixed question bank as fallback offline), gives one-line coaching after a match, and turns the match into a 3-panel comic in Story Studio. Scores stay deterministic: AI never decides who wins.
+
+**Where it lands in the outline:** s02 the Banas Cup is announced · s07 the fake circular nearly makes the team miss the Olympiad · s09 @kanafoosi posts a fake meme mocking Vidyamandir "from Shri Ram kids" · s10 the kabaddi semi-final, and Dhruv's game account gets stolen too · s16 the fake "cheating" video of Dhruv · s25 the Olympiad final (a tie) · s33 kite battle: both schools on the same terraces warning the city · s34 a joint award.
+
 ## The cast (new people, in the game's existing character slots)
 
 The code keeps internal ids (left column) so nothing breaks. Players only ever see the new names, faces and personalities.
@@ -130,9 +155,22 @@ q01 the auto driver paid with a picture · q02 Gupta Uncle's "lucky draw" scoote
 3. **One AI moment**: Saathi, GURU, Story Studio or a deepfake.
 4. The lesson is never said as a lesson. A character learns it the hard way, or the player does.
 5. End on a **hook**. Short lines. Gujarati flavour ("kem cho", "chalo", "beta"), never a parody.
-6. No violence, no romance, no real brands or real people. Adults help when told.
+6. No violence, no romance, no real brands or real people. Adults help when told. Real places and institutions (Shri Ram Vidyalaya, Vidyamandir, temples, the dairy) are only ever shown with respect.
+
+## Short text (Gen Z and Gen Alpha don't read walls)
+
+- **One speech bubble = one thought, max ~90 characters.** Two lines on a phone, no more.
+- **Max 3 bubbles before the player does something** (tap, choose, walk, play).
+- **Choices: 2–6 words.** "Check it first" beats "I think we should verify the source before forwarding."
+- **Summary and objective: one line each** (about 15 words). Takeaways: **max 3, max 8 words each.**
+- **Diary entry: 3 short lines**, like a story post. Emoji allowed, not every line.
+- **Show, don't tell:** a screenshot, a sticker, a sound or a 5-second mini-game instead of a paragraph.
+- Long explanations go behind a "Why?" button (Saathi answers in one line, more only if asked).
+- `content.check` warns when a line breaks these limits.
 
 ## Sources for the Palanpur and Banaskantha facts
+
+- Vidyamandir Trust, Palanpur: 70-years booklet on palanpuronline.com; GJEPC Solitaire article on its 70th anniversary.
 
 - Palanpur, History of Palanpur, Mithi Vav, Palanpur State, Jessore Sloth Bear Sanctuary, Ambaji and Ambaji Fair (Wikipedia).
 - Banaskantha district administration: banaskantha.nic.in (Banas Dairy, Ambaji, Bhadarvi Poonam, Jessore, Balaram).

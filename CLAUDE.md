@@ -83,4 +83,6 @@ Read `README.md` first. The short version for working on this repo:
 - **Saathi (AI safety):** every model call goes through `packages/shared/src/saathi.ts`: the checker in `kindness.ts` runs before (personal details removed, crisis messages never sent to a model) and after (output filter). A model may only make a verdict *more* careful. Keep it that way, and add a test in `kindness.test.ts` or `apps/server/test/saathi.test.ts` for any change.
 - **Children's privacy:** never store what a child types; events carry labels and counts only. Never send the child's name to a model.
 - **Languages:** UI strings live in `packages/shared/src/i18n*.ts` and need all six languages (en, hi, bn, mr, te, ta).
+- **Short text:** players are 8–16. One bubble = one thought (about 90 characters), at most 3 bubbles before the player acts, choices of 2–6 words, at most 3 takeaways of 8 words. See `docs/story-bible-v2.md`.
+- **Real places and schools** (Palanpur, Shri Ram Vidyalaya, Vidyamandir, temples) are shown with respect; the rival school is never the villain.
 - **Secrets:** never commit `.env` files or API keys.
