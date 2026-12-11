@@ -79,6 +79,8 @@ export interface PhoneProps {
   saathi?: PhoneSaathi;
   /** Story Studio inside the Palanpur Diaries app. */
   studio?: PhoneStudio;
+  /** Lock screen hides who wrote and what (chapter 1's "Hide content until unlocked"): shows "1 new message". */
+  hidePreviews?: boolean;
   onOpenThread: (threadId: string) => void;            // mark read
   onAct: (threadId: string, messageId: string, actionId: string) => void;
   onWalk: (placeId: string) => void;                   // waypoint for the objective beam
@@ -86,7 +88,7 @@ export interface PhoneProps {
   onRideFast: (on: boolean) => void;
   onCancelRide: () => void;
   onSwipe: (reel: Reel) => void;
-  onWellbeing: (patch: Partial<{ focus: boolean; bedtime: boolean; summary: boolean; timer: number }>) => void;
+  onWellbeing: (patch: Partial<{ focus: boolean; bedtime: boolean; summary: boolean; timer: number; hide: boolean }>) => void;
   onClose: () => void;
 }
 
@@ -273,9 +275,20 @@ export function Phone(props: PhoneProps) {
     );
   };
 
-  function notifCards(max: number, onTap: (id: string) => void) {
+  function notifCards(max: number, onTap: (id: string) => void, hide = false) {
     return sortedThreads.filter((x) => x.unread > 0).slice(0, max).map((x) => {
       const last = x.messages[x.messages.length - 1];
+      if (hide) {
+        return (
+          <button key={x.id} type="button" className="ph-notif" onClick={() => onTap(x.id)}>
+            <span className="ph-notif-icon"><IconMessages /></span>
+            <span className="ph-notif-body">
+              <span className="ph-notif-top"><b>{t('appMessages')}</b><time>{timeText(last.at.minutes, lang)}</time></span>
+              <span className="ph-notif-text">{x.unread > 1 ? t('newMany', { n: x.unread }) : t('newOne')}</span>
+            </span>
+          </button>
+        );
+      }
       return (
         <button key={x.id} type="button" className={`ph-notif${x.unknown ? ' unknown' : ''}`} onClick={() => onTap(x.id)}>
           <span className="ph-notif-icon"><IconMessages /></span>
@@ -299,7 +312,7 @@ export function Phone(props: PhoneProps) {
           <p className="ph-lock-time">{clk.hm}<small>{clk.ap}</small></p>
         </div>
         <div className="ph-lock-notifs">
-          {totalUnread > 0 ? notifCards(3, (id) => { lastUnlock = nowAbs; setLocked(false); openThread(id); }) : <p className="ph-lock-none">{t('lockNone')}</p>}
+          {totalUnread > 0 ? notifCards(3, (id) => { lastUnlock = nowAbs; setLocked(false); openThread(id); }, !!props.hidePreviews) : <p className="ph-lock-none">{t('lockNone')}</p>}
         </div>
         <button type="button" className="ph-unlock" onClick={unlock}
           onPointerDown={(e) => { (e.currentTarget as HTMLElement).dataset.y = String(e.clientY); }}
@@ -566,6 +579,10 @@ export function Phone(props: PhoneProps) {
             {sw(w.focus, t('wbFocus'), t('wbFocusD'), 'focus')}
             {sw(w.bedtime, t('wbBed'), t('wbBedD'), 'bedtime')}
             {sw(w.summary, t('wbSum'), t('wbSumD'), 'summary')}
+            <li className="ph-wb-row">
+              <span><b>{t('wbHide')}</b><small>{t('wbHideD')}</small></span>
+              <button type="button" role="switch" aria-checked={!!props.hidePreviews} aria-label={t('wbHide')} className={`ph-switch${props.hidePreviews ? ' on' : ''}`} onClick={() => props.onWellbeing({ hide: !props.hidePreviews })}><i /></button>
+            </li>
             <li className="ph-wb-row col">
               <span><b>{t('wbTimer')}</b></span>
               <div className="ph-seg" role="radiogroup" aria-label={t('wbTimer')}>

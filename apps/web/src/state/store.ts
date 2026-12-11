@@ -9,6 +9,8 @@ export interface Settings { quality: Quality; music: boolean; sound: boolean; la
 
 export interface AppState {
   backend: Backend | null;
+  /** The server could not be reached, so progress is only saved on this device (show the banner). */
+  notSynced: boolean;
   account: Account | null;
   players: Player[];
   route: Route;
@@ -26,7 +28,7 @@ function loadSettings(): Settings {
 }
 
 let state: AppState = {
-  backend: null, account: null, players: [], route: 'landing', authMode: 'register', player: null, playerState: null, settings: loadSettings(),
+  backend: null, notSynced: false, account: null, players: [], route: 'landing', authMode: 'register', player: null, playerState: null, settings: loadSettings(),
 };
 const subs = new Set<() => void>();
 

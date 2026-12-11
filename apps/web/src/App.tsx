@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { connectBackend } from './api';
+import { tr } from '@sajag/shared';
+import { connectBackend, serverReachable } from './api';
 import { store, useStore, startHistory } from './state/store';
 import { Landing } from './pages/Landing';
 import { ExtensionPage } from './pages/ExtensionPage';
@@ -17,9 +18,9 @@ export function App() {
 
   useEffect(() => {
     (async () => {
-      const backend = await connectBackend();
+      const { backend, fellBack } = await connectBackend();
       const me = await backend.me().catch(() => null);
-      store.set({ backend, account: me?.account ?? null, players: me?.players ?? [] });
+      store.set({ backend, notSynced: fellBack, account: me?.account ?? null, players: me?.players ?? [] });
       startHistory();
       setBooting(false);
     })();
@@ -28,6 +29,10 @@ export function App() {
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   if (booting) return <div className="loading">SAJAG<div className="bar"><i /></div></div>;
+  return <>{page(route)}<NotSyncedBanner /></>;
+}
+
+function page(route: string) {
   switch (route) {
     case 'auth': return <Auth />;
     case 'profiles': return <Profiles />;
@@ -36,6 +41,27 @@ export function App() {
     case 'extension': return <ExtensionPage />;
     default: return <Landing />;
   }
+}
+
+/** Shown on every screen when the server could not be reached and progress is saved on this device only. */
+function NotSyncedBanner() {
+  const notSynced = useStore((s) => s.notSynced);
+  const lang = useStore((s) => s.player?.language ?? s.settings.lang);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!notSynced) return null;
+  const retry = async () => {
+    setBusy(true); setFailed(false);
+    // Reachable now: reload so the app starts on the server (sign in there to sync from now on).
+    if (await serverReachable()) { window.location.reload(); return; }
+    setBusy(false); setFailed(true);
+  };
+  return (
+    <div className="sync-banner" role="alert">
+      <span>⚠️ <b>{tr('notSynced', lang)}</b> {failed && <small>{tr('stillOffline', lang)}</small>}</span>
+      <button type="button" className="btn small" disabled={busy} onClick={retry}>{busy ? '…' : tr('retrySync', lang)}</button>
+    </div>
+  );
 }
 
 /** Go to the play flow: login if needed, then the profile picker. */

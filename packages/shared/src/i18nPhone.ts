@@ -439,6 +439,9 @@ export const PHONE_STRINGS = {
   stTomorrow: { en: 'One episode a day. Come back tomorrow!', hi: 'दिन में एक एपिसोड। कल फिर आना!', bn: 'দিনে একটা পর্ব। কাল আবার এসো!', mr: 'दिवसाला एक भाग. उद्या पुन्हा या!', te: 'రోజుకు ఒక ఎపిసోడ్. రేపు మళ్లీ రా!', ta: 'நாளுக்கு ஒரு எபிசோட். நாளை மீண்டும் வா!' },
   stEpisodes: { en: 'Episodes', hi: 'एपिसोड', bn: 'পর্ব', mr: 'भाग', te: 'ఎపిసోడ్లు', ta: 'எபிசோட்கள்' },
   stAgain: { en: 'Try a different one', hi: 'कोई और बनाओ', bn: 'অন্য একটা বানাও', mr: 'दुसरा बनवा', te: 'వేరొకటి ప్రయత్నించు', ta: 'வேறொன்றை முயல்' },
+
+  wbHide: { en: 'Hide message content on lock screen', hi: 'लॉक स्क्रीन पर मैसेज छिपाओ', bn: 'লক স্ক্রিনে মেসেজ লুকাও', mr: 'लॉक स्क्रीनवर मेसेज लपवा', te: 'లాక్ స్క్రీన్‌పై మెసేజ్ దాచు', ta: 'பூட்டுத் திரையில் மெசேஜை மறை' },
+  wbHideD: { en: 'Shows "1 new message" until you unlock', hi: 'अनलॉक तक "1 नया मैसेज" दिखेगा', bn: 'আনলক না করা পর্যন্ত "১টি নতুন মেসেজ" দেখাবে', mr: 'अनलॉक करेपर्यंत "1 नवीन मेसेज" दिसेल', te: 'అన్‌లాక్ చేసే వరకు "1 కొత్త మెసేజ్" చూపిస్తుంది', ta: 'திறக்கும் வரை "1 புதிய மெசேஜ்" காட்டும்' },
 } satisfies Record<string, Record<'en' | 'hi' | 'bn' | 'mr' | 'te' | 'ta', string>>;
 
 export type PhoneStrKey = keyof typeof PHONE_STRINGS;

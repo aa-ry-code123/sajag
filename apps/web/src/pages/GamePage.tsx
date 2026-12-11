@@ -459,12 +459,13 @@ export function GamePage() {
       setNudge({ key: Date.now(), npc: 'didi', text: tr('nudgeDidi', lang) });
     }
   }
-  function setWellbeing(p: Partial<{ focus: boolean; bedtime: boolean; summary: boolean; timer: number }>) {
+  function setWellbeing(p: Partial<{ focus: boolean; bedtime: boolean; summary: boolean; timer: number; hide: boolean }>) {
     const patch: Record<string, boolean | number | null> = {};
     if (p.focus !== undefined) patch.dw_focus = p.focus || null;
     if (p.bedtime !== undefined) patch.dw_bed = p.bedtime || null;
     if (p.summary !== undefined) patch.dw_sum = p.summary || null;
     if (p.timer !== undefined) patch.dw_timer = p.timer || null;
+    if (p.hide !== undefined) patch.ph_hide = p.hide;
     sfx.click();
     setFlags(patch);
   }
@@ -650,6 +651,9 @@ export function GamePage() {
 
   async function finishActivity(a: Activity, r: RunResult) {
     const gained = await postEvents(r.events);
+    // Chapter 1's phone setup: the lock-screen preview choice is the phone's real setting from now on.
+    const pv = r.events.find((e) => /:preview$/.test(e.scenarioId));
+    if (pv) setFlags({ ph_hide: pv.outcome === 'correct' });
     const prev = psRef.current.progress.find((p) => p.chapterId === a.item.id);
     const { score, stars, passed } = chapterResult(r.events);
     const np: ChapterProgress = {
@@ -1001,7 +1005,7 @@ export function GamePage() {
             held: Number(ps.world.flags['held:' + today] ?? 0),
           }}
           ride={rides.view(ride)} channel={channel()} reelzBlock={reelzBlock()}
-          saathi={saathi} studio={studio}
+          saathi={saathi} studio={studio} hidePreviews={!!ps.world.flags.ph_hide}
           wallet={walletView()}
           rideApp={{
             night: clock.minutes >= 21 * 60 || clock.minutes < 5 * 60, quote: rides.quote, recent: rides.recent(), receipt: rides.receipt,
