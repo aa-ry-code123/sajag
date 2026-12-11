@@ -919,3 +919,43 @@ html[lang="ta"] .nb-hero h1 { font-size: clamp(34px, 4.4vw, 58px); line-height: 
 /* language switcher note (story text is English for now) */
 .lang-wrap { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .lang-note { max-width: 240px; font-size: 11.5px; line-height: 1.3; opacity: .85; text-align: right; }
+
+/* a friend walking with the player */
+.companion-chip { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; padding: 4px 6px 4px 12px; border-radius: 12px; background: rgba(20, 30, 70, .82); color: #fff; font-size: 13.5px; }
+.companion-chip .btn { color: #d8efe9; }
+
+/* ================= Native feel per device (html[data-device] is set in main.tsx) ================= */
+/* Touch devices: no text selection, long-press menus, tap flashes, pinch / double-tap zoom or pull-to-refresh in the game */
+html[data-device='phone'], html[data-device='tablet'] { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+html[data-device='phone'] body, html[data-device='tablet'] body { overscroll-behavior: none; }
+html[data-device='phone'] .hud, html[data-device='tablet'] .hud, html[data-device='phone'] canvas, html[data-device='tablet'] canvas {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html[data-device='phone'] canvas, html[data-device='tablet'] canvas { touch-action: none; }
+html[data-device='phone'] button, html[data-device='tablet'] button { touch-action: manipulation; }
+.touch-btns button:active { transform: scale(.94); filter: brightness(1.15); }
+
+/* Tablet: roomy controls */
+html[data-device='tablet'] .joystick { width: 150px; height: 150px; }
+html[data-device='tablet'] .joystick i { width: 64px; height: 64px; left: 41px; top: 41px; }
+html[data-device='tablet'] .touch-btns button { width: 74px; height: 74px; font-size: 16px; }
+html[data-device='tablet'] .touch-btns button.main { width: 96px; height: 96px; font-size: 19px; }
+
+/* Phone: compact HUD, thumb-sized controls, the in-game phone fills the real screen */
+html[data-device='phone'] .touch-btns { gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: 230px; }
+html[data-device='phone'] .touch-btns button { width: 58px; height: 58px; font-size: 13.5px; }
+html[data-device='phone'] .touch-btns button.main { width: 78px; height: 78px; font-size: 17px; }
+html[data-device='phone'] .objective .txt { font-size: 13px; }
+html[data-device='phone'] .hud-top { gap: 6px; }
+@media (max-height: 480px) {
+  html[data-device='phone'] .ph { height: 100dvh; width: auto; max-width: 100vw; aspect-ratio: 9 / 18; border-radius: 0; }
+  html[data-device='phone'] .ph-scrim { padding: 0; }
+}
+
+/* "Turn your phone sideways": only in portrait */
+.rotate-hint { display: none; }
+@media (orientation: portrait) {
+  html[data-device='phone'] .rotate-hint { display: flex; position: fixed; inset: auto 12px max(12px, env(safe-area-inset-bottom)) 12px; z-index: 60; gap: 10px; align-items: center;
+    padding: 10px 12px; border-radius: 14px; background: rgba(20, 30, 70, .9); color: #fff; font-size: 14px; }
+  html[data-device='phone'] .rotate-hint span { font-size: 26px; }
+  html[data-device='phone'] .rotate-hint p { margin: 0; flex: 1; }
+}

@@ -18,6 +18,7 @@ import { BagPack } from './BagPack';
 import { ExamPaper } from './ExamPaper';
 import { Licence } from './Licence';
 import { RentSheet } from './RentSheet';
+import { deviceKind } from '../../state/device';
 import { Detention, StandOutside } from './Moments';
 import { itemName, slotName, subjName, useEscape } from './common';
 import './school.css';
@@ -403,7 +404,7 @@ export function useSchoolDay(d: SchoolDeps) {
         return true;
       case 'plane':
         if (!f.lic_pilot) { D.say(trS('pilotNeed', D.lang)); return true; }
-        if ((D.game as GameLike).boardPlane?.()) D.say(trS('flyHow', D.lang));
+        if ((D.game as GameLike).boardPlane?.()) D.say(trS(deviceKind() === 'desktop' ? 'flyHow' : 'flyHowTouch', D.lang));
         return true;
       case 'fridge': if (isSchoolDay(day) && m >= 360 && m < 9 * 60 && !f['sc:brk:' + day]) { eatBreakfast(); return true; } return false;
       case 'bed':

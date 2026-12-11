@@ -386,6 +386,42 @@ export class Game {
   /** Which vehicle the player's ride is: the family bicycle ('normal', alias 'bicycle') or a rental (e-cycle, scooter, car). */
   setBikeKind(kind: OwnVehicle | 'bicycle') { this.bike.setKind(kind === 'bicycle' ? 'normal' : kind); }
   get bikeKind(): OwnVehicle { return this.bike.kind; }
+  // ---------- a friend who walks with the player ----------
+  private companionId: string | null = null;
+  private companion: Humanoid | null = null;
+  /** A friend (one of the cast) follows the player around town; null sends them home. */
+  setCompanion(id: string | null) {
+    if (this.companion) { this.scene.remove(this.companion.root); this.companion = null; }
+    this.companionId = null;
+    const n = id ? NPCS.find((x) => x.id === id) : null;
+    if (!n) return;
+    this.companionId = n.id;
+    this.companion = new Humanoid({ ...n.look, extras: NPC_EXTRAS[n.id] });
+    const f = this.freeSpot(this.pos.x - Math.sin(this.yaw) * 1.6, this.pos.z - Math.cos(this.yaw) * 1.6);
+    this.companion.root.position.set(f.x, 0, f.z);
+    this.scene.add(this.companion.root);
+  }
+  get companionWith() { return this.companionId; }
+  /** Touch buttons hold a key while pressed (run, brake, climb, dive). */
+  holdKey(key: 'shift' | 's' | ' ' | 'arrowdown', on: boolean) { if (on) this.keys.add(key); else this.keys.delete(key); }
+  /** What the player is doing, so touch controls can change with it. */
+  get mode(): 'walk' | 'ride' | 'fly' { return this.flying ? 'fly' : this.bikeOn ? 'ride' : 'walk'; }
+  private updateCompanion(dt: number) {
+    const c = this.companion; if (!c) return;
+    const away = this.bikeOn || this.flying || this.rides.locked;
+    c.root.visible = !away;
+    const p = c.root.position;
+    // a spot just behind and beside the player
+    const tx = this.pos.x - Math.sin(this.yaw) * 1.5 + Math.cos(this.yaw) * 0.7, tz = this.pos.z - Math.cos(this.yaw) * 1.5 - Math.sin(this.yaw) * 0.7;
+    const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+    if (away || d > 22) { if (!away) { const f = this.freeSpot(tx, tz); p.set(f.x, 0, f.z); } c.speed = 0; c.update(dt, this.t); return; }
+    const sp = d > 0.4 ? Math.min(d * 2.2, 6) : 0;
+    if (sp) { p.x += (dx / d) * sp * dt; p.z += (dz / d) * sp * dt; c.root.rotation.y = Math.atan2(dx, dz); }
+    else c.root.rotation.y += (Math.atan2(Math.sin(this.yaw - c.root.rotation.y), Math.cos(this.yaw - c.root.rotation.y))) * Math.min(1, dt * 3);
+    c.speed = sp;
+    c.update(dt, this.t);
+  }
+
   // ---------- flying (the trainer plane at the airstrip) ----------
   private plane!: Plane;
   private flying = false;
@@ -805,7 +841,7 @@ export class Game {
       this.player.root.visible = true;
       // just stepped out: keep the camera where it was (behind the auto, looking along the road) until the player moves
       this.camHold = true;
-    } else if (!this.player.root.visible && !(this.bikeOn && RIDE_SPEC[this.bike.kind].hideRider)) this.player.root.visible = true;   // a ride was cancelled mid-way
+    } else if (!this.player.root.visible && !this.flying && !(this.bikeOn && RIDE_SPEC[this.bike.kind].hideRider)) this.player.root.visible = true;   // a ride was cancelled mid-way
 
     // Input: keyboard (W/S along the facing, A/D turn) or the touch stick (direction relative to the camera).
     let fwdIn = 0, turnIn = 0;
@@ -957,7 +993,7 @@ export class Game {
     let throttle = on ? (k.has('w') ? 1 : 0) - (k.has('s') ? 1 : 0) : 0;
     let turn = on ? (k.has('a') ? 1 : 0) - (k.has('d') ? 1 : 0) : 0;
     let climb = on ? ((k.has('arrowup') || k.has(' ')) ? 1 : 0) - ((k.has('arrowdown') || k.has('shift')) ? 1 : 0) : 0;
-    if (useJoy) { throttle = 1; turn = -this.joy.x; climb = this.joy.y > 0.3 ? 1 : this.joy.y < -0.3 ? -1 : 0; }
+    if (useJoy) { throttle = k.has('s') ? -1 : 1; turn = -this.joy.x; climb = climb || (this.joy.y > 0.3 ? 1 : this.joy.y < -0.3 ? -1 : 0); }
     const ev = this.plane.update(dt, { throttle, turn, climb });
     if (ev) this.onFlight?.(ev);
     this.pos.set(this.plane.x, this.plane.y, this.plane.z);
@@ -1001,6 +1037,7 @@ export class Game {
     const cam = this.camera.position;
     for (const n of this.npcs) {
       const a = n.actor;
+      if (n.id === this.companionId) { a.root.visible = false; continue; }   // walking with the player instead
       const p = a.root.position;
       const distPlayer = p.distanceTo(this.pos);
       // distance culling: far-away people cost ~6 draw calls each; marked (quest) people stay visible further out
@@ -1057,7 +1094,7 @@ export class Game {
     else {
       const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
       for (const n of this.npcs) {
-        if (n.ambient) continue;
+        if (n.ambient || n.id === this.companionId) continue;
         const d = n.actor.root.position.distanceTo(this.pos);
         if (d < 2.4) {
           const dir = new THREE.Vector3().subVectors(n.actor.root.position, this.pos).normalize();
@@ -1072,6 +1109,11 @@ export class Game {
           const score = d + 0.3;
           if (score < bestD) { bestD = score; best = { id: o.id, kind: 'object', label: o.label }; }
         }
+      }
+      // someone in the crowd to say hello to (only when nothing else is in reach)
+      if (!best) {
+        const pp = this.crowd.nearestPerson(this.pos.x, this.pos.z, 1.7);
+        if (pp) { bestD = pp.d + 0.5; best = { id: pp.kid ? 'crowd:kid' : 'crowd:adult', kind: 'object', label: 'Say hello' }; }
       }
       // the plane, the bicycle, the auto that came for you, autos waiting at stands
       const dp = Math.hypot(this.plane.x - this.pos.x, this.plane.z - this.pos.z) - 2;
@@ -1318,6 +1360,7 @@ export class Game {
     this.updatePlayer(dt);
     this.player.update(dt, this.t);
     this.updateNpcs(dt);
+    this.updateCompanion(dt);
     this.crowd.update(dt, {
       player: this.pos, day: this.gameDay, minutes: this.gameMinutes, camera: this.camera,
       namedNear: (x, z, r) => this.npcs.some((n) => !n.ambient && (n.home.x - x) ** 2 + (n.home.z - z) ** 2 < r * r),

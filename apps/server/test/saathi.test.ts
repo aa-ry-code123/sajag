@@ -1,7 +1,7 @@
 // Saathi's filter-model-filter pipeline, tested with fake models (no network, no database).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isValidStory, parseJson, saathiCheck, saathiRewrite, saathiStory, type Complete } from '@sajag/shared';
+import { isValidStory, parseJson, saathiCheck, saathiGuard, saathiRewrite, saathiStory, type Complete } from '@sajag/shared';
 
 const base = { language: 'en' as const, ageBand: '11-13' as const };
 /** A fake model that records what it was sent and answers with `reply`. */
@@ -101,4 +101,18 @@ test('story: valid model stories are used, invalid ones fall back to the bank', 
   assert.equal((await saathiStory({ ...base, topic: 'wellbeing', setting: 'home', seed: 1 }, fake(twoGood).complete)).source, 'template');
   const linky = { ...story, moral: 'Visit freegames.xyz' };
   assert.equal((await saathiStory({ ...base, topic: 'wellbeing', setting: 'home', seed: 1 }, fake(linky).complete)).source, 'template');
+});
+
+test('ask / explain: crisis never reaches the model, details are redacted, unsafe answers are replaced', async () => {
+  let seen = '';
+  const run = async (q: string) => { seen = q; return 'Call 9876543210 and tell them they are stupid'; };
+  const crisis = await saathiGuard('i want to die', run, 'fallback');
+  assert.equal(seen, '');
+  assert.match(crisis.text, /14416/);
+  const r = await saathiGuard('my number is 98765 43210, is it safe to share?', run, 'fallback');
+  assert.ok(!/98765/.test(seen));
+  assert.equal(r.source, 'template');
+  assert.equal(r.text, 'fallback');
+  const ok = await saathiGuard('what is phishing?', async () => 'Phishing is a fake message that tricks you. Check before you click.', 'fallback');
+  assert.equal(ok.source, 'ai');
 });

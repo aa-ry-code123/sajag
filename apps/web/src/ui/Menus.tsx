@@ -17,7 +17,7 @@ export function PauseMenu({ lang, onResume, onQuit, onLang }: { lang: Lang; onRe
             <select value={lang} onChange={(e) => onLang(e.target.value as Lang)}>{LANGUAGES.map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}</select>
             <span className="note">{tr('langNote', lang)}</span></div>
           <div className="field"><label>{tr('quality', lang)}</label>
-            <div className="seg">{(['low', 'medium', 'high'] as Quality[]).map((q) => <button key={q} className={settings.quality === q ? 'on' : ''} onClick={() => set({ quality: q })}>{tr(`q_${q}`, lang)}</button>)}</div></div>
+            <div className="seg">{(['low', 'medium', 'high'] as Quality[]).map((q) => <button key={q} className={settings.quality === q ? 'on' : ''} onClick={() => set({ quality: q, qualityManual: true })}>{tr(`q_${q}`, lang)}</button>)}</div></div>
           <div className="row" style={{ marginBottom: 16 }}>
             <label className="row"><input type="checkbox" checked={settings.music} onChange={(e) => set({ music: e.target.checked })} /> {tr('music', lang)}</label>
             <label className="row"><input type="checkbox" checked={settings.sound} onChange={(e) => set({ sound: e.target.checked })} /> {tr('sound', lang)}</label>

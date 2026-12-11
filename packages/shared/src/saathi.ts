@@ -53,6 +53,21 @@ const safeLine = (s: unknown, max: number) => {
   return isSafeOutput(t) ? t : '';
 };
 
+// ---------- any free-text answer (Ask a character, Explain this) ----------
+
+/**
+ * Guards a free-text model call: a crisis in the child's words gets the fixed answer with helplines (no model),
+ * personal details are removed before the model sees the text, and the model's answer must pass the output
+ * filter, otherwise `fallback` (the built-in answer) is used.
+ */
+export async function saathiGuard(input: string, run: (safeInput: string) => Promise<string | null>, fallback: string): Promise<{ text: string; source: 'ai' | 'template' }> {
+  const r = checkText(input, 'me');
+  if (hasCrisis(r)) return { text: explain(r, 'me'), source: 'template' };
+  const out = (await run(redactPersonal(input)))?.trim();
+  if (out && out.length <= 1500 && isSafeOutput(out) && !/\[(phone|email|code|link|password)\]/.test(out)) return { text: out, source: 'ai' };
+  return { text: fallback, source: 'template' };
+}
+
 // ---------- check a message ----------
 
 export async function saathiCheck(req: Omit<Api.CheckReq, 'playerId'>, complete: Complete): Promise<Api.CheckRes> {

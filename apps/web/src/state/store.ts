@@ -5,7 +5,7 @@ import type { Quality } from '../game/Game';
 
 export type Route = 'landing' | 'auth' | 'profiles' | 'settings' | 'game' | 'extension';
 
-export interface Settings { quality: Quality; music: boolean; sound: boolean; lang: Lang }
+export interface Settings { quality: Quality; music: boolean; sound: boolean; lang: Lang; /** The player chose the graphics themselves (else: suit the device). */ qualityManual?: boolean }
 
 export interface AppState {
   backend: Backend | null;
@@ -20,11 +20,16 @@ export interface AppState {
   settings: Settings;
 }
 
+import { defaultQuality } from './device';
+
 const SETTINGS_KEY = 'sajag.settings';
 function loadSettings(): Settings {
-  const isMobile = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-  const def: Settings = { quality: isMobile ? 'low' : 'high', music: true, sound: true, lang: 'en' };
-  try { return { ...def, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return def; }
+  // Graphics suit the device (phone low, tablet medium, laptop/PC high) until the player picks their own.
+  const def: Settings = { quality: defaultQuality(), music: true, sound: true, lang: 'en' };
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') as Partial<Settings>;
+    return { ...def, ...saved, quality: saved.qualityManual && saved.quality ? saved.quality : def.quality };
+  } catch { return def; }
 }
 
 let state: AppState = {

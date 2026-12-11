@@ -1,7 +1,7 @@
 // Offline backend: same contract as the server, stored in this browser only.
 // Used when no Sajag server is reachable (e.g. the standalone demo build). Passwords are hashed with PBKDF2.
 import {
-  buildReport, uid, SKILL_META, noModel, saathiCheck, saathiRewrite, saathiStory,
+  buildReport, uid, SKILL_META, noModel, saathiCheck, saathiGuard, saathiRewrite, saathiStory,
   type Account, type Api, type AssessmentEvent, type ChapterProgress, type Player, type PlayerState, type WorldState,
 } from '@sajag/shared';
 import { ApiError, type Backend } from './backend';
@@ -197,7 +197,7 @@ export class LocalBackend implements Backend {
         : `You chose "${r.choice}". ${m ? `Remember: ${m.short.toLowerCase()}. ` : ''}Pause, look for warning signs like urgency, secrecy or requests for codes, and ask a trusted adult.`,
     };
   }
-  async ask(r: Api.AskReq): Promise<Api.AskRes> { return { source: 'template', text: faq(r.question) }; }
+  async ask(r: Api.AskReq): Promise<Api.AskRes> { return saathiGuard(r.question, async () => null, faq(r.question)); }
   // Saathi offline: the same pipeline as the server, with no model, so the built-in checker answers.
   async check(r: Api.CheckReq) { this.own(r.playerId); return saathiCheck(r, noModel); }
   async rewrite(r: Api.RewriteReq) { this.own(r.playerId); return saathiRewrite(r, noModel); }
@@ -205,6 +205,7 @@ export class LocalBackend implements Backend {
 }
 
 const FAQ: [RegExp, string][] = [
+  [/(my )?(number|address|phone no|school name|birthday|location)|share (my|it)/i, 'Keep your phone number, address, school, birthday and location private, even in class groups. Friends can ask you at school. If someone online keeps asking, tell a trusted adult.'],
   [/otp|code|pin/i, 'An OTP or PIN is like the key to your locker. Never share it with anyone: not callers, not friends, not even someone saying they are from the bank. Real banks never ask for it.'],
   [/password|passphrase/i, 'Use a long passphrase of 3-4 random words, like "mango-rocket-sitar-42". Use a different one for every account and turn on 2-step verification.'],
   [/bull|troll|mean|tease/i, 'If someone is being mean online: Stop (don\'t reply in anger), Save (take screenshots), Block, and Tell a trusted adult. You will never be in trouble for telling.'],

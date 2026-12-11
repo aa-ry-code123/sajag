@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import Anthropic from '@anthropic-ai/sdk';
-import { NPCS, SKILL_META, SKILLS, saathiCheck, saathiRewrite, saathiStory, type Api, type Lang, type Skill } from '@sajag/shared';
+import { NPCS, SKILL_META, SKILLS, saathiCheck, saathiGuard, saathiRewrite, saathiStory, type Api, type Lang, type Skill } from '@sajag/shared';
 import { config } from '../config';
 import { parse } from '../http';
 import { assertPlayer, requireSession } from '../auth';
@@ -90,6 +90,7 @@ const EXPLAIN_WRONG: Record<Skill, string> = {
 };
 
 const FAQ: { keys: string[]; answer: string }[] = [
+  { keys: ['my number', 'phone number', 'address', 'share my', 'birthday', 'location'], answer: 'Keep your phone number, address, school, birthday and location private, even in class groups. Friends can ask you at school. If someone online keeps asking, tell a trusted adult.' },
   { keys: ['otp', 'one time', 'pin', 'upi'], answer: 'Never share an OTP or UPI PIN with anyone, not even someone saying they are from the bank. You only enter your PIN to send money, never to receive it.' },
   { keys: ['password', 'passphrase'], answer: 'Use a long passphrase of three or four random words, like "mango-kite-river-blue". Use a different one for each account and never share it.' },
   { keys: ['phish', 'email', 'link', 'sms', 'message'], answer: 'Before clicking, ask: Did I expect this? Is it rushing me? Does the sender address look right? When in doubt, open the official app or website yourself instead.' },
@@ -128,7 +129,8 @@ aiRouter.post('/explain', async (req, res) => {
   const body: Api.ExplainReq = parse(zExplain, req.body);
   await assertPlayer(req.accountId!, body.playerId);
   const meta = SKILL_META[body.skill as Skill];
-  const text = await callClaude(
+  // Only game text goes in here (no child's words), so the guard's job is the output filter.
+  const out: Api.ExplainRes = await saathiGuard('', () => callClaude(
     systemPrompt('11-13', body.language, 'Vishal Sir, the friendly computer teacher'),
     [
       `Topic: ${meta ? meta.name.en : body.skill}.`,
@@ -137,10 +139,7 @@ aiRouter.post('/explain', async (req, res) => {
       `This choice was ${body.correct ? 'the safe one' : 'not safe'}.`,
       `In two or three sentences, explain why${body.correct ? ' it was a good choice' : ' it was risky and what to do instead'}.`,
     ].join('\n'),
-  );
-  const out: Api.ExplainRes = text
-    ? { text, source: 'ai' }
-    : { text: templateExplain(body.skill, body.correct), source: 'template' };
+  ), templateExplain(body.skill, body.correct));
   res.json(out);
 });
 
@@ -153,8 +152,8 @@ function persona(npcId: string) {
 aiRouter.post('/ask', async (req, res) => {
   const body: Api.AskReq = parse(zAsk, req.body);
   await assertPlayer(req.accountId!, body.playerId);
-  const text = await callClaude(systemPrompt(body.ageBand, body.language, persona(body.npc)), body.question);
-  const out: Api.AskRes = text ? { text, source: 'ai' } : { text: templateAsk(body.question), source: 'template' };
+  // Saathi guards the free question too: crisis gate, redaction before the model, output filter after.
+  const out: Api.AskRes = await saathiGuard(body.question, (q) => callClaude(systemPrompt(body.ageBand, body.language, persona(body.npc)), q), templateAsk(body.question));
   res.json(out);
 });
 

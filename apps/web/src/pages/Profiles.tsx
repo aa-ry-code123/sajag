@@ -1,3 +1,4 @@
+import { goNative } from '../state/device';
 import { useState } from 'react';
 import { LANGUAGES, LANGUAGE_NAMES, fmt, tr, type AgeBand, type AvatarConfig, type Lang, type Player } from '@sajag/shared';
 import { store, useStore, useLang } from '../state/store';
@@ -35,6 +36,7 @@ export function Profiles() {
 
   const pick = async (p: Player) => {
     unlockAudio(); sfx.open();
+    void goNative();   // phones and tablets: full screen, landscape (needs this tap)
     setLoadingId(p.id);
     try {
       const st = await backend.state(p.id);

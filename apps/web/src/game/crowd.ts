@@ -263,7 +263,7 @@ export class Crowd {
   private teachers: Agent[] = [];
 
   constructor(scene: THREE.Scene, quality: 'low' | 'medium' | 'high') {
-    this.cap = quality === 'high' ? 60 : quality === 'medium' ? 45 : 30;
+    this.cap = quality === 'high' ? 90 : quality === 'medium' ? 68 : 45;   // busier streets
     this.radius = quality === 'high' ? 70 : quality === 'medium' ? 58 : 45;
     const shadow = quality === 'high';
     const mat = slotMaterial(0.75);
@@ -370,6 +370,16 @@ export class Crowd {
 
   get count() { return this.agents.length; }
   get visible() { return this.selected.length; }
+  /** The nearest person on their feet (walking or standing in a group) within r metres, for a quick hello. */
+  nearestPerson(x: number, z: number, r: number): { kid: boolean; d: number } | null {
+    let best: Agent | null = null, bd = r;
+    for (const a of this.selected) {
+      if (a.sit || !a.present || (a.kind !== 'walker' && a.kind !== 'group')) continue;
+      const d = Math.hypot(a.x - x, a.z - z);
+      if (d < bd) { bd = d; best = a; }
+    }
+    return best ? { kid: !!best.look.kid, d: bd } : null;
+  }
   /** Positions of people the player can't walk through (standing, visible). */
   get solids() { return this.selected.filter((a) => !a.sit); }
 

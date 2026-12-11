@@ -30,6 +30,8 @@ import { useSchoolDay } from '../ui/school/SchoolLayer';
 import { FoodSheet, Hint, Loading, MeterChip, Nudge, Recorder, ResultMoment, RideBanner, StandSheet, type RideView } from '../ui/Hud';
 import { Phone, type PhoneApp, type PhoneContact, type PhonePlace, type PhoneSaathi, type PhoneStudio } from '../ui/Phone';
 import * as Saathi from '../state/saathi';
+import * as Town from '../state/town';
+import { buzz, deviceKind, lowerQuality } from '../state/device';
 import type { Reel } from '../ui/reelzFeed';
 import type { EngineCtx } from '../ui/engines/common';
 import { trp } from '@sajag/shared/src/i18nPhone';
@@ -146,6 +148,44 @@ export function GamePage() {
   const panelOpen = !['play', 'dialogue', 'record', 'result'].includes(ui.kind);
 
   const say = (text: string) => setToast({ key: Date.now(), text });
+  // ---------- feel native on each device ----------
+  const deviceKindNow = useMemo(() => deviceKind(), []);
+  const [rotateOk, setRotateOk] = useState(false);
+  const [moveMode, setMoveMode] = useState<'walk' | 'ride' | 'fly'>('walk');
+  useEffect(() => { const id = window.setInterval(() => { const m = gameRef.current?.mode; if (m) setMoveMode(m); }, 300); return () => window.clearInterval(id); }, []);
+  /** Touch button that holds a key while pressed. */
+  const hold = (k: 'shift' | 's' | ' ' | 'arrowdown') => ({
+    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); gameRef.current?.holdKey(k, true); },
+    onPointerUp: () => gameRef.current?.holdKey(k, false), onPointerLeave: () => gameRef.current?.holdKey(k, false), onPointerCancel: () => gameRef.current?.holdKey(k, false),
+  });
+  // Smoothness watchdog: if the frame rate stays low, step the graphics down (unless the player chose them).
+  useEffect(() => {
+    let frames = 0, slow = 0, raf = 0, last = performance.now();
+    const tick = () => {
+      frames++;
+      const now = performance.now();
+      if (now - last >= 2000) {
+        const fps = (frames * 1000) / (now - last); frames = 0; last = now;
+        const st = store.get().settings;
+        slow = fps < 24 && document.visibilityState === 'visible' && uiRef.current.kind === 'play' ? slow + 1 : 0;
+        const lower = lowerQuality(st.quality);
+        if (slow >= 4 && lower && !st.qualityManual) { slow = 0; store.set({ settings: { ...st, quality: lower } }); say(tr('graphicsLowered', lang)); }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /** A friend walking with the player (Zoya, Kabir, Ananya or Rohan). */
+  const [companion, setCompanionState] = useState<string | null>(null);
+  const setCompanion = (id: string | null) => { setCompanionState(id); gameRef.current?.setCompanion(id); };
+  const companionName = companion ? (NPCS.find((n) => n.id === companion)?.name ?? companion) : '';
+  const companionRef = useRef<string | null>(null); companionRef.current = companion;
+  useEffect(() => {
+    if (!companion) return;
+    const id = window.setInterval(() => { if (uiRef.current.kind === 'play') say(`${companionName}: ${Town.friendLine(companion)}`); }, 75000);
+    return () => window.clearInterval(id);
+  }, [companion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- persistence helpers ----------
   /** Changes the world; `persist` also saves it (meters are always folded into the saved flags). */
@@ -547,6 +587,7 @@ export function GamePage() {
       case 'zone': {
         const key = ZONE_NAME[e.zone];
         if (key) setZoneToast({ key: Date.now(), text: tr(key, lang) });
+        if (companionRef.current) setTimeout(() => say(`${NPCS.find((n) => n.id === companionRef.current)?.name ?? ''}: ${Town.friendLine(companionRef.current!, e.zone)}`), 1800);
         if (e.zone !== 'datacenter' && dcToken) {
           const p = gameRef.current?.getPose();
           if (p && !(p.x < -44 && p.x > -62 && p.z > -12 && p.z < 4)) { lockDc(false); }
@@ -586,7 +627,11 @@ export function GamePage() {
     const choices: Choice[] = [];
     if (id === 'raju') choices.push({ label: `☕ ${tr('foodTitle', lang)}`, action: () => { gameRef.current?.faceNpc(id, false); setUi({ kind: 'food', vendor: npc?.name }); } });
     for (const r of npcReplays(id, progress).slice(-1)) choices.push({ label: tr('playAgain', lang), action: () => startActivity(r) });
-    if (TEACHERS.has(id)) choices.push({ label: tr('ask', lang), action: () => { gameRef.current?.faceNpc(id, false); setUi({ kind: 'ask', npc: id }); } });
+    // Everyone in town can be asked a question in the child's own words (AI through the Saathi guard; built-in answers offline).
+    if (FRIENDS.has(id)) choices.push(companion === id
+      ? { label: `🏠 ${tr('sendHome', lang)}`, action: () => { setCompanion(null); closeToPlay(id); } }
+      : { label: `👫 ${tr('walkWithMe', lang)}`, action: () => { setCompanion(id); say(`${npc?.name ?? id}: ${Town.friendLine(id)}`); closeToPlay(id); } });
+    if (npc) choices.push({ label: TEACHERS.has(id) ? tr('ask', lang) : `💬 ${tr('ask', lang)}`, action: () => { gameRef.current?.faceNpc(id, false); setUi({ kind: 'ask', npc: id }); } });
     gameRef.current?.wave(id);
     if (choices.length) choices.push({ label: tr('bye', lang), kind: 'ghost', action: () => closeToPlay(id) });
     openDialogue(lines, choices.length ? choices : undefined, () => setUi({ kind: 'play' }), id);
@@ -640,6 +685,7 @@ export function GamePage() {
       case 'charging_kiosk': sayObj('Free phone charging kiosk', 'FREE CHARGING! Loose USB cables of unknown origin. A USB cable carries data as well as power. Your own charger or power bank is safer.'); break;
       case 'station_wifi': sayObj('Free Wi-Fi sign', '"Free_Station_WiFi, login with your email password." No real Wi-Fi needs your email password. Mobile data is safer.'); break;
       case 'library_shelf': setUi({ kind: 'log' }); break;
+      case 'crowd:kid': case 'crowd:adult': say(`💬 ${Town.crowdLine(oid === 'crowd:kid', clock.minutes, psRef.current.progress)}`); break;
       default: say(objectLabel(oid, t.label, lang));
     }
   }
@@ -775,6 +821,8 @@ export function GamePage() {
     return c;
   }
   const unread = useMemo(() => unreadCount(ps.world.flags), [ps.world.flags]);
+  const prevUnread = useRef(unread);
+  useEffect(() => { if (unread > prevUnread.current) buzz(30); prevUnread.current = unread; }, [unread]);
   /** The phone's Gullak: balance, next pocket money, ledger, and the licence card once earned (flag lic_cycle). */
   function walletView() {
     const w = ps.world, pd = Wallet.nextPocketDay(w, clock.day);
@@ -931,6 +979,12 @@ export function GamePage() {
               </button>
               <MeterChip m={meters} lang={lang} />
               <FlightHud game={gameRef} lang={lang} />
+              {companion && (
+                <div className="companion-chip">
+                  <span>👫 {fmt(tr('withYou', lang), { name: companionName })}</span>
+                  <button type="button" className="btn small ghost" onClick={() => setCompanion(null)}>{tr('sendHome', lang)}</button>
+                </div>
+              )}
               {school.chip}
             </div>
             <div style={{ flex: 1 }} />
@@ -965,11 +1019,27 @@ export function GamePage() {
           {ui.kind === 'play' && isTouch && !(ride && ride.phase === 'riding') && (
             <>
               <Joystick onMove={(x, y) => gameRef.current?.setJoystick(x, y)} />
-              <div className="touch-btns">
-                <button onClick={() => gameRef.current?.jump()}>{tr('jump', lang)}</button>
-                <button className="main" onClick={() => gameRef.current?.interact()}>{tr('use', lang)}</button>
+              {/* buttons change with what you're doing: walking, on a vehicle, flying */}
+              <div className="touch-btns" data-mode={moveMode}>
+                {moveMode === 'walk' && <>
+                  <button {...hold('shift')}>{tr('run', lang)}</button>
+                  <button onClick={() => gameRef.current?.jump()}>{tr('jump', lang)}</button>
+                </>}
+                {moveMode === 'ride' && <button {...hold('s')}>{tr('brake', lang)}</button>}
+                {moveMode === 'fly' && <>
+                  <button {...hold('s')}>{tr('slow', lang)}</button>
+                  <button {...hold('arrowdown')}>▼</button>
+                  <button {...hold(' ')}>▲</button>
+                </>}
+                <button className="main" onClick={() => { buzz(); gameRef.current?.interact(); }}>{tr('use', lang)}</button>
               </div>
             </>
+          )}
+          {isTouch && deviceKindNow === 'phone' && !rotateOk && (
+            <div className="rotate-hint" role="note">
+              <span aria-hidden="true">📱↻</span><p>{tr('rotateHint', lang)}</p>
+              <button type="button" className="btn small" onClick={() => setRotateOk(true)}>{tr('ok', lang)}</button>
+            </div>
           )}
         </div>
       )}
