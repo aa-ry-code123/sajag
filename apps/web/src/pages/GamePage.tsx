@@ -35,7 +35,7 @@ import { buzz, deviceKind, lowerQuality } from '../state/device';
 import type { Reel } from '../ui/reelzFeed';
 import type { EngineCtx } from '../ui/engines/common';
 import { trp } from '@sajag/shared/src/i18nPhone';
-import { trS } from '@sajag/shared';
+import { trS, choiceFlag, linesFor } from '@sajag/shared';
 import { FlightHud } from '../ui/FlightHud';
 import * as Wallet from '../state/wallet';
 import { useRides, type RideEngine } from '../ui/phone/useRides';
@@ -600,15 +600,24 @@ export function GamePage() {
 
   const openDialogue = (lines: DialogueLine[], choices?: Choice[], onDone?: () => void, npc?: string) => {
     if (npc) gameRef.current?.faceNpc(npc, true);
-    setUi({ kind: 'dialogue', lines, choices, onDone: () => { if (npc) gameRef.current?.faceNpc(npc, false); onDone?.(); } });
+    setUi({ kind: 'dialogue', lines: linesFor(lines, psRef.current.world.flags), choices, onDone: () => { if (npc) gameRef.current?.faceNpc(npc, false); onDone?.(); } });
   };
   const closeToPlay = (npc?: string) => { if (npc) gameRef.current?.faceNpc(npc, false); setUi({ kind: 'play' }); };
 
   /** Talking to the host of a beat: the intro flows straight into the moment on the device. */
   function beginActivity(a: Activity) {
     const npc = a.item.npc;
-    if (!a.item.intro.length) { startActivity(a); return; }
-    openDialogue(a.item.intro, undefined, () => startActivity(a), npc);
+    const recalls = a.kind === 'chapter' ? (a.item.recalls ?? []).filter((c) => psRef.current.world.flags[choiceFlag(c)]) : [];
+    const go = (pre: DialogueLine[]) => {
+      const lines = [...pre, ...a.item.intro];
+      if (!lines.length) { startActivity(a); return; }
+      openDialogue(lines, undefined, () => startActivity(a), npc);
+    };
+    if (!recalls.length) { go([]); return; }
+    // Saathi retells what you chose earlier (AI when there is a key, a built-in line otherwise; never waits long).
+    const late = new Promise<null>((ok) => setTimeout(() => ok(null), 3000));
+    Promise.race([backend.recap({ playerId: player.id, beat: a.item.id, choices: recalls, language: lang, ageBand: player.ageBand }).catch(() => null), late])
+      .then((r) => go(r?.line ? [{ speaker: 'Saathi', text: r.line }] : []));
   }
 
   function idleTalk(id: string) {
@@ -716,6 +725,8 @@ export function GamePage() {
     setProgress((p) => [...p.filter((x) => x.chapterId !== np.chapterId), np]);
     bumpMeters({ mo: passed ? (stars >= 3 ? 8 : 5) : -6 });
     if (a.kind === 'home' && a.item.failFlag) setFlag(a.item.failFlag, passed ? null : true);
+    // The story remembers what you chose the first time through a beat.
+    if (prev?.status !== 'completed' && r.choices?.length) setFlags(Object.fromEntries(r.choices.map((c) => [choiceFlag(c), true])));
     const npc = a.item.npc;
     const firstClear = passed && prev?.status !== 'completed';
     const outro = a.item.outro;

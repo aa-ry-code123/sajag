@@ -334,6 +334,32 @@ else if (beatIndex.get(All.AWARD_BEAT) !== CHAPTERS.length - 1) err('AWARD_BEAT'
 
 // ---- Summary ----
 const total = Object.values(counts).reduce((a, b) => a + b, 0);
+// ---------- choices the story remembers, and licences with a story reason ----------
+{
+  const known = new Set(Object.keys(All.CHOICES));
+  const setIds = new Set<string>(), used = new Set<string>();
+  const LIC = new Set(['lic_cycle', 'lic_scooter', 'lic_car', 'lic_pilot']);
+  const lineFlag = (where: string, f?: string) => {
+    if (!f) return;
+    if (f.startsWith('ch:')) { if (!known.has(f.slice(3))) err(where, `line reacts to unknown choice "${f}"`); else used.add(f.slice(3)); }
+    else if (!LIC.has(f)) err(where, `line condition "${f}" is not a choice or licence flag`);
+  };
+  for (const c of [...CHAPTERS, ...SIDE_MISSIONS] as (Chapter | HomeMission)[]) {
+    for (const l of [...c.intro, ...c.outro]) { lineFlag(c.id, l.if); lineFlag(c.id, l.unless); }
+    for (const st of c.stages) {
+      const opts = st.engine === 'chat' ? Object.values(st.nodes).flatMap((n) => n.options ?? []) : st.engine === 'dilemma' ? st.steps.flatMap((x) => x.options) : [];
+      for (const o of opts as { sets?: string }[]) if (o.sets) { if (!known.has(o.sets)) err(c.id, `option sets unknown choice "${o.sets}"`); setIds.add(o.sets); }
+    }
+    const ch = c as Chapter;
+    for (const r of ch.recalls ?? []) { if (!known.has(r)) err(c.id, `recalls unknown choice "${r}"`); used.add(r); }
+  }
+  for (const id of known) {
+    if (!setIds.has(id)) err('CHOICES', `"${id}" is never set by any option`);
+    if (!used.has(id)) warn('CHOICES', `"${id}" is set but nothing in the story reacts to it`);
+  }
+  for (const cls of ['cycle', 'scooter', 'car', 'pilot']) if (!CHAPTERS.some((c) => c.needs?.lic === cls)) err('LICENCES', `no story beat needs the ${cls} licence`);
+}
+
 console.log('SAJAG content check');
 console.log(`  NPCs: ${NPCS.length}`);
 console.log(`  Beats: ${CHAPTERS.length} (act 1: ${CHAPTERS.filter((c) => c.act === 1).length}, act 2: ${CHAPTERS.filter((c) => c.act === 2).length}, act 3: ${CHAPTERS.filter((c) => c.act === 3).length})`);

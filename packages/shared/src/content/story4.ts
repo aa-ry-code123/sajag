@@ -272,10 +272,11 @@ export const S32: Chapter = {
   title: t('Plates Don\'t Lie', 'नंबर प्लेट झूठ नहीं बोलती', 'নম্বর প্লেট মিথ্যে বলে না', 'नंबर प्लेट खोटं बोलत नाही', 'నంబర్ ప్లేట్ అబద్ధం చెప్పదు', 'எண் பலகை பொய் சொல்லாது'),
   summary: 'At the RTO office on Civil Lines, Inspector Parmar shows the crew how vehicles, licences and e-challans really work, and how scammers fake them. Then he runs GJ 08 KP 0711 through the national registry.',
   objective: 'Go to the RTO office on Civil Lines. Inspector Parmar can check the silver car\'s number plate.',
+  needs: { lic: 'car', why: 'Inspector Parmar checks plates with people who know cars. Pass your car test at the RTO first.' },
   hook: { thread: 'kavita', text: 'Inspector Parmar at the RTO office on Civil Lines has the vehicle registry. He can check GJ 08 KP 0711 in the national vehicle registry. He knows you\'re coming; he\'s a fan of your channel. Take the Case Board photos. Go with an adult or in daylight. - K.R.' },
   intro: [
     { speaker: 'parmar', text: 'Palanpur Diaries! My daughter watches you. Come, come. Licence questions first, or the plate? ...Plate. I can see it in your faces.' },
-    { speaker: 'parmar', text: 'But one minute of road safety, because I am the RTO and it\'s the law: you are twelve. Bicycle, yes, with a helmet. A gearless scooter only at sixteen. A car at eighteen. Okay?' },
+    { speaker: 'parmar', text: 'You passed the car test this morning, so you know: every vehicle has ONE number. Two cars, one plate? Something is wrong.', if: 'lic_car' },
     { speaker: 'kabir', text: 'Sir, my cousin says you can get a licence "without test" for ₹2,500 on WhatsApp.' },
     { speaker: 'parmar', text: 'Your cousin is about to lose ₹2,500. Look at what lands on people\'s phones every day. Then we check your plate.' },
   ],

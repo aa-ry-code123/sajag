@@ -1,7 +1,7 @@
 // Offline backend: same contract as the server, stored in this browser only.
 // Used when no Sajag server is reachable (e.g. the standalone demo build). Passwords are hashed with PBKDF2.
 import {
-  buildReport, uid, SKILL_META, noModel, saathiCheck, saathiGuard, saathiRewrite, saathiStory,
+  buildReport, uid, SKILL_META, noModel, saathiCheck, saathiGuard, saathiRewrite, saathiRecap, saathiStory,
   type Account, type Api, type AssessmentEvent, type ChapterProgress, type Player, type PlayerState, type WorldState,
 } from '@sajag/shared';
 import { ApiError, type Backend } from './backend';
@@ -201,6 +201,7 @@ export class LocalBackend implements Backend {
   // Saathi offline: the same pipeline as the server, with no model, so the built-in checker answers.
   async check(r: Api.CheckReq) { this.own(r.playerId); return saathiCheck(r, noModel); }
   async rewrite(r: Api.RewriteReq) { this.own(r.playerId); return saathiRewrite(r, noModel); }
+  async recap(r: Api.RecapReq) { this.own(r.playerId); return saathiRecap(r, noModel); }
   async story(r: Api.StoryReq) { this.own(r.playerId); return saathiStory(r, noModel); }
 }
 

@@ -32,6 +32,7 @@ export interface Backend {
   check(r: Api.CheckReq): Promise<Api.CheckRes>;
   rewrite(r: Api.RewriteReq): Promise<Api.RewriteRes>;
   story(r: Api.StoryReq): Promise<Api.StoryRes>;
+  recap(r: Api.RecapReq): Promise<Api.RecapRes>;
 }
 
 export class ApiError extends Error {

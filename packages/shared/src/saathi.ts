@@ -12,6 +12,8 @@ import {
   type KindFlag, type KindFlagKind, type KindVerdict, type Story, type StoryTopic,
 } from './kindness';
 import type { Api } from './api';
+import { CHOICES } from './content/choices';
+import { CHAPTERS } from './content/chapters';
 import type { AgeBand, Lang } from './types';
 
 /** Sends one prompt to a model and returns its text, or null when there is no model or it failed. */
@@ -173,4 +175,26 @@ export async function saathiStory(req: Omit<Api.StoryReq, 'playerId'>, complete:
     moral: clean(s.moral, 200),
   };
   return { story: shuffle(story), source: 'ai' };
+}
+
+// ---------- recap: the story remembers your choices ----------
+
+/**
+ * One or two short lines that remind the player what they chose earlier and why it matters now. Only ids from
+ * CHOICES go in (never anything the child typed, never their name); the built-in line is used if the model fails.
+ */
+export async function saathiRecap(req: Omit<Api.RecapReq, 'playerId'>, complete: Complete): Promise<Api.RecapRes> {
+  const facts = [...new Set(req.choices)].filter((id) => id in CHOICES).slice(0, 4).map((id) => CHOICES[id]);
+  const beat = CHAPTERS.find((c) => c.id === req.beat);
+  if (!facts.length || !beat) return { line: '', source: 'template' };
+  const template = { line: `Saathi remembers: ${facts.join('; ')}.`, source: 'template' as const };
+  const system = [
+    rules(req.ageBand, req.language),
+    'You are the narrator voice of Saathi. In at most 2 short sentences (max 160 characters in total), remind the player what they chose before and hint how it matters in the moment that is starting now.',
+    'Speak to the player as "you". Use only the facts given. Never invent new events, never shame the player; if a choice was unkind, say it gently and point to a better step now.',
+    'JSON shape: {"line":"..."}',
+  ].join('\n');
+  const user = `Earlier choices:\n- ${facts.join('\n- ')}\nThe moment starting now: "${beat.title.en}". ${beat.summary}`;
+  const line = safeLine(parseJson(await complete(system, user, 300))?.line, 200);
+  return line ? { line, source: 'ai' } : template;
 }

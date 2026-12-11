@@ -34,9 +34,9 @@ export const ACT2: Chapter[] = [
         a2: { from: 'other', name: 'Mihir', text: 'lolll send the HD one', next: 'a3' },
         a3: { from: 'narrator', text: 'Seven laughing reactions pop up in ten seconds. Zoya\'s knee has stopped bouncing. She\'s very still.',
           options: [
-            { text: '"Not funny. She\'s our classmate. Please delete the sticker." Then message Zoya: "I\'m with you."', next: 'b1', quality: 1, feedback: 'Calm, short and public, plus a private message. That\'s an upstander.' },
+            { text: '"Not funny. She\'s our classmate. Please delete the sticker." Then message Zoya: "I\'m with you."', next: 'b1', quality: 1, feedback: 'Calm, short and public, plus a private message. That\'s an upstander.', sets: 'stood_up' },
             { text: '"Dev you look like a potato without filters 🥔"', next: 'b2', quality: 0.2, feedback: 'Insulting back turns one fight into two. Now the group has a new target and a new show.' },
-            { text: 'Add a 😂 so the group doesn\'t turn on you', next: 'b2', quality: 0, feedback: 'Zoya saw that. Even one emoji tells a bully the room is on his side.' },
+            { text: 'Add a 😂 so the group doesn\'t turn on you', next: 'b2', quality: 0, feedback: 'Zoya saw that. Even one emoji tells a bully the room is on his side.', sets: 'laughed_along' },
             { text: 'Say nothing and mute the group', next: 'b3', quality: 0.4, feedback: 'You didn\'t join in, which matters. But Zoya can\'t see silent support.' },
           ] },
         b1: { from: 'other', name: 'Dev', text: 'arre relax, it\'s a joke. she put it online, she should handle comments 🙄', next: 'c1' },
@@ -130,8 +130,8 @@ export const ACT2: Chapter[] = [
           ] },
         { id: 's10d', scene: 'Kabir stares at the UPI history: six payments of ₹300 at 1:12, 1:20, 1:31, 1:40, 1:52 and 2:03 AM. "Ammi will kill me. Maybe I just delete the messages?"', question: 'What now?', skill: 'fraud', difficulty: 2,
           options: [
-            { text: '"Tell her tonight. I\'ll come with you. Ask her to change the UPI PIN and turn on purchase approval in the game."', quality: 1, feedback: 'The truth plus a fix. Most parents get angry for an hour and then help. A secret like this only grows.' },
-            { text: 'Delete the payment SMS and hope she doesn\'t check', quality: 0, feedback: 'She\'ll see it in the bank statement, and then it\'s about the hiding, not the crates.' },
+            { text: '"Tell her tonight. I\'ll come with you. Ask her to change the UPI PIN and turn on purchase approval in the game."', quality: 1, feedback: 'The truth plus a fix. Most parents get angry for an hour and then help. A secret like this only grows.', sets: 'kabir_told' },
+            { text: 'Delete the payment SMS and hope she doesn\'t check', quality: 0, feedback: 'She\'ll see it in the bank statement, and then it\'s about the hiding, not the crates.', sets: 'kabir_hid' },
             { text: 'Ask Kinjal Didi to pay it back secretly', quality: 0.4, feedback: 'Telling his sister is a start, but Ammi\'s PIN still needs changing. That\'s her money and her account.' },
           ] },
       ],
@@ -343,6 +343,7 @@ export const ACT2: Chapter[] = [
     title: t('Platform Number One', 'प्लेटफ़ॉर्म नंबर एक', 'এক নম্বর প্ল্যাটফর্ম', 'फलाट क्रमांक एक', 'ఒకటో నంబర్ ప్లాట్‌ఫాం', 'முதலாம் நடைமேடை'),
     summary: 'Filming Palanpur Junction with Dadaji and his old junior Mr. Pillai: a "free" Wi-Fi, a charging kiosk, a QR "ticket refund", and a strange message from Rohan.',
     objective: 'Meet Dadaji at Palanpur Junction. He\'s giving the crew a station tour.',
+    needs: { lic: 'scooter', why: 'Dadaji\'s station tour is at 4, across town. Pass the scooter test at the RTO to make it in time.' },
     hook: { thread: 'dadaji', text: 'Beta, 4 o\'clock, platform 1. Pillai will show us the signal cabin! Bring the camera. Jai Shri Krishna 🚂' },
     intro: [
       { speaker: 'dadaji', text: 'Thirty-one years on this platform. Pillai, tell them about the night the signal lamp went out and I walked the line with a lantern!' },
@@ -395,8 +396,11 @@ export const ACT2: Chapter[] = [
     title: t('The Picture That Wasn\'t Her', 'वो तस्वीर जो वो नहीं थी', 'যে ছবিটা ও ছিল না', 'ती नसलेला फोटो', 'ఆమె కాని ఫొటో', 'அவள் இல்லாத படம்'),
     summary: 'A morphed meme of Zoya spreads through every school group overnight, and the channel jumps to 10k. Divyesh Sir keeps 7 B back after the bell.',
     objective: 'Get to 7 B. Divyesh Sir wants the whole class to stay back.',
+    recalls: ['stood_up', 'laughed_along'],
     hook: { thread: 'class7b', text: 'Divyesh Sir: 7 B, nobody leaves after the last bell today. Nobody. Phones on your desks, face down.' },
     intro: [
+      { speaker: 'zoya', text: 'You stood up for me last time. I need that again today.', if: 'ch:stood_up' },
+      { speaker: 'zoya', text: 'Last time you sent a 😂. Please... not today.', if: 'ch:laughed_along', unless: 'ch:stood_up' },
       { speaker: 'kabir', text: 'It\'s in 7 A. 8 B. The cricket team group. My cousin in Deesa got it. Someone put Zoya\'s face on a dancing cartoon with a moustache.' },
       { speaker: 'ananya', text: 'It\'s a frame from our Kirti Stambh footage. The raw one. That clip never went online. How does anyone have it?' },
       { speaker: 'kabir', text: 'And the channel went from 1,000 to... 10,000. Overnight. Everyone came from the meme. I hate this. I hate that I checked.' },
@@ -408,8 +412,8 @@ export const ACT2: Chapter[] = [
       steps: [
         { id: 's16a', scene: 'Last night, 11:11 PM: the meme arrives in 7B Official, "fwd to all 7th std 😂😂". This morning it\'s in your chats from three more groups.', question: 'What should you have done with it, and what do you do now?', skill: 'cyberbullying', difficulty: 1,
           options: [
-            { text: 'Forward it to the crew: "Look what they did to her!!"', quality: 0.3, feedback: 'Angry forwards still spread it. Every share puts her face in front of more people.' },
-            { text: 'Don\'t forward. Screenshot who posted it and when, report the post in each app, then delete it from your phone.', quality: 1, feedback: 'Save the evidence, report, and stop it at you. That\'s how a meme dies.' },
+            { text: 'Forward it to the crew: "Look what they did to her!!"', quality: 0.3, feedback: 'Angry forwards still spread it. Every share puts her face in front of more people.', sets: 'forwarded' },
+            { text: 'Don\'t forward. Screenshot who posted it and when, report the post in each app, then delete it from your phone.', quality: 1, feedback: 'Save the evidence, report, and stop it at you. That\'s how a meme dies.', sets: 'saved_proof' },
             { text: 'Delete it straight away and say nothing', quality: 0.5, feedback: 'Not spreading it is good, but a screenshot of who posted it helps adults act, and reporting gets it taken down.' },
           ] },
         { id: 's16b', scene: 'Divyesh Sir: "Who has this on their phone? I\'m not here to punish the people who received it." Silence. Dev mutters: "It\'s just a joke, sir. Everyone\'s seen it already."', speaker: 'divyesh', question: 'What do you say?', skill: 'cyberbullying', difficulty: 2,
@@ -465,14 +469,14 @@ export const ACT2: Chapter[] = [
       nodes: {
         r1: { from: 'them', text: 'why r u actually here',
           options: [
-            { text: '"Because you\'re my friend and you look really tired. I\'ll just sit. You don\'t have to say anything."', next: 'r2', quality: 1, feedback: 'No questions, no pressure. Just being there is the first step.' },
+            { text: '"Because you\'re my friend and you look really tired. I\'ll just sit. You don\'t have to say anything."', next: 'r2', quality: 1, feedback: 'No questions, no pressure. Just being there is the first step.', sets: 'sat_with' },
             { text: '"Bro what is your problem? You ghosted the whole crew."', next: 'r1b', quality: 0.2, feedback: 'Fair to be hurt, but leading with blame makes a struggling person shut down.' },
             { text: '"Everyone\'s saying weird stuff about you. Is it true?"', next: 'r1b', quality: 0.1, feedback: 'Sounds like an interrogation. He needs a friend before he needs questions.' },
           ] },
         r1b: { from: 'them', text: 'great. so ur here to interrogate me too. just go.',
           options: [
             { text: '"Sorry. That came out wrong. I\'m not here to ask anything. I\'m here because I miss you. Dabeli\'s getting cold."', next: 'r2', quality: 0.9, feedback: 'A real apology turns it around. Good recovery.' },
-            { text: 'Get up and leave. He asked you to.', next: 'end_leave', quality: 0.3, feedback: 'Respecting space is okay, but people in trouble often push away the ones they need most.' },
+            { text: 'Get up and leave. He asked you to.', next: 'end_leave', quality: 0.3, feedback: 'Respecting space is okay, but people in trouble often push away the ones they need most.', sets: 'walked_off' },
           ] },
         r2: { from: 'them', text: '...thanks. i haven\'t slept properly in like 2 weeks. my phone doesn\'t stop.',
           options: [

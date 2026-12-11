@@ -56,6 +56,8 @@ export interface ChatOption {
   next: string;
   quality: number; // 0..1
   feedback: string;
+  /** A choice the story remembers (an id in CHOICES); later lines can react to it. */
+  sets?: string;
 }
 
 export interface ChatNode {
@@ -94,6 +96,8 @@ export interface DilemmaOption {
   text: string;
   quality: number;
   feedback: string;
+  /** A choice the story remembers (an id in CHOICES); later lines can react to it. */
+  sets?: string;
 }
 
 export interface DilemmaStep {
@@ -143,6 +147,10 @@ export type Challenge =
 export interface DialogueLine {
   speaker: string; // npc id, or 'player'
   text: string;
+  /** Show only if this world flag is set: a remembered choice ('ch:<id>') or a licence ('lic_pilot'). */
+  if?: string;
+  /** Show only if this world flag is NOT set. */
+  unless?: string;
 }
 
 export interface Chapter {
@@ -167,6 +175,10 @@ export interface Chapter {
   hook?: { thread: string; text: string };
   /** One or two sentences in the player's diary (Journal) once the beat is done, first person. */
   journal: string;
+  /** The beat waits until the player holds this licence; `why` is the story reason shown as the objective. */
+  needs?: { lic: 'cycle' | 'scooter' | 'car' | 'pilot'; why: string };
+  /** Remembered choices (ids in CHOICES) that Saathi recaps when this beat starts. */
+  recalls?: string[];
 }
 
 export interface HomeMission {

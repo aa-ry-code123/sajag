@@ -200,7 +200,7 @@ export function ChatEngine({ ch, onGraded, onDone }: P<ChatChallenge>) {
     onGraded({
       scenarioId: `${node}`, skill: ch.skill, correct: o.quality >= 0.7, quality: o.quality, difficulty: ch.difficulty,
       detail: `In chat with "${ch.contact.name}": chose "${short(o.text, 80)}"`, timeMs: Math.round(performance.now() - t0.current),
-      choice: o.text, scenario: `Chat with ${ch.contact.name}: "${current.text}"`,
+      choice: o.text, scenario: `Chat with ${ch.contact.name}: "${current.text}"`, sets: o.sets,
     });
     o.quality >= 0.7 ? sfx.good() : sfx.bad();
     setLines((l) => [...l, { who: 'me', text: o.text }, { who: 'fb', text: o.feedback, q: o.quality }]);
@@ -285,7 +285,7 @@ export function DilemmaEngine({ ch, ctx, onGraded, onDone }: P<DilemmaChallenge>
     const o = s.options[k];
     const g: Graded = {
       scenarioId: s.id, skill: s.skill, correct: o.quality >= 0.7, quality: o.quality, difficulty: s.difficulty,
-      detail: `"${short(s.scene, 70)}": chose "${short(o.text, 70)}"`, timeMs: Math.round(performance.now() - t0.current), choice: o.text, scenario: `${s.scene} ${s.question}`,
+      detail: `"${short(s.scene, 70)}": chose "${short(o.text, 70)}"`, timeMs: Math.round(performance.now() - t0.current), choice: o.text, scenario: `${s.scene} ${s.question}`, sets: o.sets,
     };
     onGraded(g); setLast(g); setPicked(k);
     o.quality >= 0.7 ? sfx.good() : sfx.bad();

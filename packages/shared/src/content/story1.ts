@@ -232,6 +232,7 @@ export const ACT1: Chapter[] = [
     title: t('The Dabeli Detective', 'दाबेली जासूस', 'দাবেলি গোয়েন্দা', 'दाबेली गुप्तहेर', 'దాబేలీ డిటెక్టివ్', 'டபேலி துப்பறிவாளர்'),
     summary: "Episode two: food street. But Raju's money keeps vanishing. Someone has pasted a new QR sticker over his old one, and a customer is waving a 'payment successful' screenshot.",
     objective: "Food street episode! Kabir is waiting at Raju's dabeli stall.",
+    needs: { lic: 'cycle', why: "Raju's stall is across town and closes at 7. Get your cycle licence at the RTO, then ride there." },
     hook: { thread: 'kabir', text: "Kabir: bro come to Raju's NOW. something weird. his soundbox is silent and he's losing money. also I ordered you a dabeli, I may eat it" },
     intro: [
       { speaker: 'raju', text: "Dabeli, extra sev, extra masala! Who wants? Arre, my channel friends! Come, come. But first, can you look at something? My head is spinning." },

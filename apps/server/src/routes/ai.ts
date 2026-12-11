@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import Anthropic from '@anthropic-ai/sdk';
-import { NPCS, SKILL_META, SKILLS, saathiCheck, saathiGuard, saathiRewrite, saathiStory, type Api, type Lang, type Skill } from '@sajag/shared';
+import { NPCS, SKILL_META, SKILLS, saathiCheck, saathiGuard, saathiRecap, saathiRewrite, saathiStory, type Api, type Lang, type Skill } from '@sajag/shared';
 import { config } from '../config';
 import { parse } from '../http';
 import { assertPlayer, requireSession } from '../auth';
-import { zAsk, zCheck, zExplain, zRewrite, zStory } from '../schemas';
+import { zAsk, zCheck, zExplain, zRecap, zRewrite, zStory } from '../schemas';
 import { aiLimiter } from '../limits';
 
 const LANG_NAMES: Record<Lang, string> = {
@@ -170,6 +170,13 @@ aiRouter.post('/rewrite', async (req, res) => {
   const body: Api.RewriteReq = parse(zRewrite, req.body);
   await assertPlayer(req.accountId!, body.playerId);
   const out: Api.RewriteRes = await saathiRewrite(body, callClaude);
+  res.json(out);
+});
+
+aiRouter.post('/recap', async (req, res) => {
+  const body: Api.RecapReq = parse(zRecap, req.body);
+  await assertPlayer(req.accountId!, body.playerId);
+  const out: Api.RecapRes = await saathiRecap(body, callClaude);
   res.json(out);
 });
 

@@ -85,4 +85,6 @@ Read `README.md` first. The short version for working on this repo:
 - **Languages:** UI strings live in `packages/shared/src/i18n*.ts` and need all six languages (en, hi, bn, mr, te, ta).
 - **Short text:** players are 8–16. One bubble = one thought (about 90 characters), at most 3 bubbles before the player acts, choices of 2–6 words, at most 3 takeaways of 8 words. See `docs/story-bible-v2.md`.
 - **Real places and schools** (Palanpur, Shri Ram Vidyalaya, Vidyamandir, temples) are shown with respect; the rival school is never the villain.
+- **Choices the story remembers:** options with `sets` store `ch:<id>` (ids in `content/choices.ts`); dialogue lines use `if` / `unless`; beats with `needs` wait for a licence and show its story reason; `recalls` gives Saathi's recap. `content.check` fails on unknown ids or a licence no beat needs.
+- **AI keys (decision pending):** until after Techfest, Saathi uses the server's own key. After the competition the owner will ask to switch to keys supplied by families; don't switch before they say so.
 - **Secrets:** never commit `.env` files or API keys.

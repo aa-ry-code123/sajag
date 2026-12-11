@@ -9,7 +9,7 @@ import type { EngineCtx, Graded } from './engines/common';
 import { ChatEngine, ClassifyEngine, DilemmaEngine, PasswordEngine, PlannerEngine, TogglesEngine } from './engines/Engines';
 import { npcColor } from './Dialogue';
 
-export interface RunResult { events: AssessmentEvent[]; score: number; stars: 0 | 1 | 2 | 3; passed: boolean }
+export interface RunResult { events: AssessmentEvent[]; score: number; stars: 0 | 1 | 2 | 3; passed: boolean; choices?: string[] }
 
 function toEvent(g: Graded, playerId: string, chapterId: string, stage: number): AssessmentEvent {
   const flagShare = g.redFlagsTotal ? 0.3 : 0;
@@ -65,14 +65,15 @@ export function ChallengeRunner({ activity, playerId, lang, ctx, clock, onFinish
   const [stage, setStage] = useState(0);
   const events = useRef<AssessmentEvent[]>([]);
   const finished = useRef(false);
-  const onGraded = (g: Graded) => { events.current.push(toEvent(g, playerId, item.id, stage)); };
+  const choices = useRef<string[]>([]);
+  const onGraded = (g: Graded) => { events.current.push(toEvent(g, playerId, item.id, stage)); if (g.sets) choices.current.push(g.sets); };
   const onDone = () => {
     if (stage + 1 < item.stages.length) { setStage(stage + 1); sfx.open(); return; }
     if (finished.current) return;
     finished.current = true;
     const r = chapterResult(events.current);
     r.passed ? sfx.fanfare() : sfx.bad();
-    onFinish({ events: events.current, ...r });
+    onFinish({ events: events.current, ...r, choices: choices.current });
   };
   const ch = item.stages[stage];
   if (!ch) return null;

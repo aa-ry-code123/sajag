@@ -97,6 +97,10 @@ export namespace Api {
   // POST /api/ai/rewrite (say it kindly)
   export interface RewriteReq { playerId: string; text: string; language: Lang; ageBand: AgeBand }
   export interface RewriteRes { text: string; suggestions: string[]; source: 'ai' | 'template' }
+  // POST /api/ai/recap   (Saathi retells the player's remembered choices as a new beat starts)
+  export interface RecapReq { playerId: string; beat: string; choices: string[]; language: Lang; ageBand: AgeBand }
+  export interface RecapRes { line: string; source: 'ai' | 'template' }
+
   // POST /api/ai/story   (Story Studio: a short interactive episode for the channel)
   export interface StoryReq { playerId: string; topic: StoryTopic; setting: StorySetting; seed: number; language: Lang; ageBand: AgeBand }
   export interface StoryRes { story: Story; source: 'ai' | 'template' }

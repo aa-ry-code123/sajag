@@ -14,6 +14,8 @@ export interface Graded {
   /** Text of the choice, for optional AI explanations. */
   choice: string;
   scenario: string;
+  /** A choice the story remembers (CHOICES id). */
+  sets?: string;
 }
 
 export interface EngineCtx {

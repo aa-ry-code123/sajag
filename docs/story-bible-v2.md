@@ -34,6 +34,28 @@ The story happens over **1–14 January**, from the New Year to **Uttarayan** (M
 - **Values the game teaches are for everyone:** honesty, kindness, checking before forwarding, respecting each other's faith. **No religion is ever mocked, ranked or argued about.** Scammers who misuse faith (fake darshan passes, fake donation QRs, divisive rumours) are shown as people misusing it, and temple and mosque elders stand together against them.
 - **One chapter tackles a divisive rumour head-on:** a doctored video claims trouble on the Ambaji walk route. The kids check it, and the Lakshman Tekri pujari and the Jama Masjid imam record a message together. The lesson: rumours that divide are the most dangerous forwards of all.
 
+## Every licence has a story reason
+
+| Licence | Where the story needs it | Why |
+|---|---|---|
+| Cycle | Act 1, the food-street QR scam | The stall is across town and closes soon |
+| Scooter | Act 2, the station chapter | Dadaji's tour starts at 4, too far to cycle |
+| Car | Act 3, the cloned number plate | The RTO inspector checks plates with someone who knows cars |
+| Pilot | Uttarayan finale | Captain Mehra flies a "Don't share your OTP" banner over the kites and needs a co-pilot |
+
+The beat waits, and the objective says why. People also remember: the RTO inspector says you passed the car test, and Captain Mehra talks about the flight.
+
+## Choices that come back
+
+A choice the story remembers sets a flag the first time you play a beat. Later characters react, and Saathi (generative AI, with a built-in line offline) opens the later beat with a one-line recap. AI only ever retells; it never changes scores.
+
+| You chose | It comes back when |
+|---|---|
+| Stood up for your friend, or laughed along | The morphed photo: she asks for your help again, or asks you not to laugh this time |
+| Helped the gamer friend tell his mother, or hide the SMS | Heera Bazaar: his mother helps warn the shops, or he's grounded and can't come |
+| Saved proof, or forwarded the photo | The Cyber Cell: your screenshots give police the first lead, or the trail is lost |
+| Sat quietly with the friend at the lake, or walked off | He tells the truth because you stayed, or almost doesn't come |
+
 ## Two schools: Shri Ram Vidyalaya vs Vidyamandir
 
 - **Shri Ram Vidyalaya** is the player's school (already in the game world: the sign, the lab, the notice board). Class 7 B.

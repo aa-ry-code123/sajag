@@ -52,8 +52,9 @@ export function pendingBeat(progress: ChapterProgress[], flags: Flags = {}): Cha
 }
 
 /** Why the next beat is waiting, beyond its hook: a Case Board gate, or the award's Safe City condition. */
-export function beatBlock(c: Chapter, progress: ChapterProgress[], flags: Flags): { kind: 'case' | 'city'; text: string } | null {
+export function beatBlock(c: Chapter, progress: ChapterProgress[], flags: Flags): { kind: 'case' | 'city' | 'licence'; text: string } | null {
   if (done(progress, c.id)) return null;
+  if (c.needs && !flags['lic_' + c.needs.lic]) return { kind: 'licence', text: c.needs.why };
   const g = closedGate(c.id, flags);
   if (g) return { kind: 'case', text: g.objective };
   if (c.id === AWARD_BEAT && !awardReady(progress, flags)) {
@@ -121,7 +122,7 @@ export function dueHooks(flags: Flags, nowAbs: number): string[] {
 }
 
 /** kind 'case': the next beat waits for links on the Case Board; 'city': the award waits for Safe City. */
-export interface Objective { text: string; location: string; npc?: string; kind: 'beat' | 'side' | 'case' | 'city' }
+export interface Objective { text: string; location: string; npc?: string; kind: 'beat' | 'side' | 'case' | 'city' | 'licence' }
 
 export function currentObjective(progress: ChapterProgress[], world: WorldState): Objective | null {
   const c = nextChapter(progress, world);
@@ -129,6 +130,7 @@ export function currentObjective(progress: ChapterProgress[], world: WorldState)
   const p = pendingBeat(progress, world.flags);
   const block = p && beatBlock(p, progress, world.flags);
   if (p && block && block.kind === 'case') return { text: block.text, location: p.location, kind: 'case' };
+  if (p && block && block.kind === 'licence') return { text: block.text, location: p.needs?.lic === 'pilot' ? 'flight_school' : 'rto', kind: 'licence' };
   if (p && block && block.kind === 'city') {
     const open = safeCity(progress, world.flags).open[0];
     const side = open && openHomeMissions(progress, world.flags).find((m) => m.id === open.clearedBy);
