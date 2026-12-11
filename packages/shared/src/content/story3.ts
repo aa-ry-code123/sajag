@@ -220,7 +220,11 @@ export const ACT3: Chapter[] = [
           ] },
         lost: { from: 'narrator', text: 'Rohan walks off. At 11:11 PM @sach_bolo posts again. You feel sick. It isn\'t too late.',
           options: [
-            { text: 'Message him: "I was wrong to leave. Can I come to your building? I\'ll wait downstairs."', next: 'b', quality: 0.6, feedback: 'Going back is brave. He comes down in his slippers.' },
+            { text: 'Message him: "I was wrong to leave. Can I come to your building? I\'ll wait downstairs."', next: 'back', quality: 0.6, feedback: 'Going back is brave. He comes down in his slippers.' },
+          ] },
+        back: { from: 'them', text: 'ok. you came back. it\'s me. i\'m @sach_bolo. i didn\'t want to do any of it.',
+          options: [
+            { text: 'I\'m here now. Is someone making you do this?', next: 'c', quality: 0.8, feedback: 'Coming back and listening is what lets him tell the truth.' },
           ] },
         hurt: { from: 'them', text: 'see. this is why i didn\'t tell anyone. everyone will hate me.',
           options: [

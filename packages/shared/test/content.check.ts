@@ -334,6 +334,23 @@ else if (beatIndex.get(All.AWARD_BEAT) !== CHAPTERS.length - 1) err('AWARD_BEAT'
 
 // ---- Summary ----
 const total = Object.values(counts).reduce((a, b) => a + b, 0);
+// ---------- chats never loop: every conversation must be able to end ----------
+for (const c of [...CHAPTERS, ...SIDE_MISSIONS] as (Chapter | HomeMission)[]) {
+  for (const st of c.stages) {
+    if (st.engine !== 'chat') continue;
+    const nexts = (id: string) => { const n = st.nodes[id]; return n ? [...(n.options ?? []).map((o) => o.next), ...(n.next ? [n.next] : [])] : []; };
+    const state = new Map<string, 1 | 2>();
+    const walk = (id: string, path: string[]): void => {
+      if (state.get(id) === 2) return;
+      if (state.get(id) === 1) { err(c.id, `chat loops: ${[...path.slice(path.indexOf(id)), id].join(' -> ')}`); return; }
+      state.set(id, 1);
+      for (const n of nexts(id)) walk(n, [...path, id]);
+      state.set(id, 2);
+    };
+    walk(st.start, []);
+  }
+}
+
 // ---------- choices the story remembers, and licences with a story reason ----------
 {
   const known = new Set(Object.keys(All.CHOICES));

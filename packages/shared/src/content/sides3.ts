@@ -107,7 +107,7 @@ export const SIDES3: HomeMission[] = [
           options: [
             { text: 'Walk to Tanvi\'s counter and tell her straight away.', next: 'recover', quality: 0.6, feedback: 'Telling fast is the best recovery. Shame wastes time.' },
           ] },
-        recover: { from: 'other', name: 'Tanvi', text: 'Okay, breathe. We report it to the game\'s support right now, use "account recovery" with your email, and tell your parents tonight. Happens to adults too.', next: 'c' },
+        recover: { from: 'other', name: 'Tanvi', text: 'Okay, breathe. We report it to the game\'s support right now, use "account recovery" with your email, and tell your parents tonight. Happens to adults too.', next: 'e' },
         tanvi: { from: 'other', name: 'Tanvi', text: '(leaning over) "Send your login"? That\'s him. That\'s exactly what he said to the other three kids. Don\'t send anything.', next: 'c' },
         c: { from: 'them', text: 'chill bro lol. ok forget it. let\'s talk on Chatsy instead, this game chat is so laggy. what\'s ur number? how old r u btw',
           options: [
