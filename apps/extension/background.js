@@ -1,7 +1,10 @@
 // SAJAG Companion service worker: schedules drills, holds the pending drill, queues and syncs logs.
 import { nextDrillTime, canRunDrill, pickDrill, PENDING_TTL_MS, HOUR } from './lib/schedule.js';
 import { validateLog, pruneQueue, backoffMs } from './lib/logs.js';
-import { DRILL_IDS } from './lib/drills.js';
+import { DRILL_IDS, DRILLS } from './lib/drills.js';
+
+/** Drills that practise the skill the child finds hardest in the game (from the server's config). */
+const focusIdsFor = (skill) => (skill ? DRILLS.filter((d) => d.skill === skill).map((d) => d.id) : []);
 
 const DEFAULTS = {
   consent: false,
@@ -68,7 +71,7 @@ async function tick() {
 
 async function makePending(s, now, forcedId) {
   const longSession = now - (s.activeSince || now) > 90 * 60_000;
-  const drillId = forcedId && DRILL_IDS.includes(forcedId) ? forcedId : pickDrill(DRILL_IDS, s.recentDrills, { longSession });
+  const drillId = forcedId && DRILL_IDS.includes(forcedId) ? forcedId : pickDrill(DRILL_IDS, s.recentDrills, { longSession, focusIds: focusIdsFor(s.focusSkill) });
   await set({ pending: { drillId, createdAt: now } });
 }
 
@@ -77,14 +80,14 @@ async function refreshConfig() {
   if (!s.deviceToken) return;
   try {
     const cfg = await api(s, '/ext/config');
-    await set({ config: { enabled: !!cfg.enabled, frequency: Number(cfg.frequency) || 3 }, playerName: cfg.playerName, lastSyncError: null });
+    await set({ config: { enabled: !!cfg.enabled, frequency: Number(cfg.frequency) || 3 }, playerName: cfg.playerName, focusSkill: cfg.focusSkill || null, story: cfg.story || null, lastSyncError: null });
   } catch (e) {
     if (e.status === 401 || e.status === 404) await unpair('Device was removed by a parent. Please pair again.');
   }
 }
 
 async function unpair(reason = null) {
-  await set({ deviceToken: null, device: null, playerName: null, pending: null, lastSyncError: reason });
+  await set({ deviceToken: null, device: null, playerName: null, story: null, focusSkill: null, pending: null, lastSyncError: reason });
 }
 
 let syncing = false;
@@ -160,7 +163,7 @@ async function handle(msg, sender) {
     // ---- from popup ----
     case 'status':
       return {
-        consent: s.consent, serverUrl: s.serverUrl, paired: !!s.deviceToken, playerName: s.playerName,
+        consent: s.consent, serverUrl: s.serverUrl, paired: !!s.deviceToken, playerName: s.playerName, story: s.story || null, focusSkill: s.focusSkill || null,
         config: s.config, pausedUntil: s.pausedUntil, queued: s.queue.length, lastSyncAt: s.lastSyncAt,
         lastSyncError: s.lastSyncError, drillsDone: s.drillsDone, nextDrillAt: s.nextDrillAt, drillIds: DRILL_IDS,
       };

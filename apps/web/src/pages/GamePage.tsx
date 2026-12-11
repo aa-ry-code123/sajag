@@ -35,7 +35,7 @@ import { buzz, deviceKind, lowerQuality } from '../state/device';
 import type { Reel } from '../ui/reelzFeed';
 import type { EngineCtx } from '../ui/engines/common';
 import { trp } from '@sajag/shared/src/i18nPhone';
-import { trS, choiceFlag, linesFor } from '@sajag/shared';
+import { trS, choiceFlag, linesFor, REAL_WEB } from '@sajag/shared';
 import { FlightHud } from '../ui/FlightHud';
 import * as Wallet from '../state/wallet';
 import { useRides, type RideEngine } from '../ui/phone/useRides';
@@ -232,6 +232,19 @@ export function GamePage() {
     const w = Wallet.ensureWallet(psRef.current.world); if (w) saveWorld(w);
     Wallet.setWalletClock(() => { const c = gameRef.current?.getClock(); return c ? c.day * 1440 + c.minutes : null; });
     return () => Wallet.setWalletClock(null);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // The companion extension's drills happen on the real web. New results reach the game as 'extension' events;
+  // Saathi tells the crew, a catch earns coins, and the story remembers it (ext_caught, used at the award).
+  useEffect(() => {
+    const f = psRef.current.world.flags;
+    const seen = Number(f.ext_seen) || 0;
+    const all = psRef.current.recentEvents.filter((e) => e.source === 'extension' && e.ts > seen && REAL_WEB[e.scenarioId]).sort((a, b) => a.ts - b.ts);
+    if (!all.length) return;
+    const fresh = all.slice(-3);   // a message for the latest three; every catch counts
+    const at = absMinutes(gameRef.current?.getClock() ?? clock);
+    const caught = all.filter((e) => e.outcome !== 'incorrect').length;
+    const msgs = Object.assign({}, ...fresh.map((e, i) => messageFlag('xw' + e.id.slice(-16), 'crew', 'Saathi: ' + REAL_WEB[e.scenarioId][e.outcome !== 'incorrect' ? 'caught' : 'fell'], at + i)));
+    patchWorld((w) => Wallet.earn({ ...w, flags: { ...w.flags, ...msgs, ext_seen: fresh[fresh.length - 1].ts, ext_caught: (Number(w.flags.ext_caught) || 0) + caught } }, caught * 10, 'reward'));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Old saves move to the new story once (XP and coins kept).
   useEffect(() => { if (initial.world.flags.story_v !== psRef.current.world.flags.story_v) saveWorld(psRef.current.world); }, []); // eslint-disable-line react-hooks/exhaustive-deps

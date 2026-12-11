@@ -31,6 +31,10 @@ async function render() {
   $('drills').textContent = st.drillsDone;
   $('queued').textContent = st.queued;
   $('freq').textContent = st.config?.frequency ?? '—';
+  const SKILL = { phishing: 'spotting fake messages', fraud: 'money scams', malware: 'fake apps and alerts', passwords: 'passwords', privacy: 'privacy', social_engineering: 'tricks by strangers', misinformation: 'fake news', ai: 'AI and deepfakes', cyberbullying: 'kindness online' };
+  const g = st.story;
+  $('story').hidden = !g;
+  if (g) $('story').textContent = `In the game: ${g.done} of ${g.total} chapters${g.next ? ` · next: ${g.next}` : ''}${st.focusSkill ? ` · practising ${SKILL[st.focusSkill] || st.focusSkill}` : ''}`;
   $('sync').textContent = st.lastSyncError ? `Sync problem: ${st.lastSyncError}` : st.lastSyncAt ? `Last synced ${new Date(st.lastSyncAt).toLocaleString()}` : 'Not synced yet';
   $('demo').hidden = false;
   if ($('demoSel').options.length === 1) for (const id of st.drillIds) $('demoSel').add(new Option(DRILL_NAMES[id] || id, id));

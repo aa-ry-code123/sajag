@@ -16,6 +16,7 @@ import type {
   ParentReport,
   Player,
   PlayerState,
+  Skill,
   WorldState,
 } from './types';
 import type { KindFlag, KindVerdict, Story, StorySetting, StoryTopic } from './kindness';
@@ -76,7 +77,13 @@ export namespace Api {
   export interface ExtPairReq { code: string; label: string }
   export interface ExtPairRes { deviceToken: string; device: ExtensionDevice; playerName: string }
   // GET /api/ext/config -> ExtConfigRes
-  export interface ExtConfigRes { enabled: boolean; frequency: number; playerName: string; language: Lang }
+  export interface ExtConfigRes {
+    enabled: boolean; frequency: number; playerName: string; language: Lang;
+    /** The skill the child finds hardest so far (game + drills), so drills practise it more often; null if too few answers. */
+    focusSkill?: Skill | null;
+    /** Where the child is in the game story, for the popup. */
+    story?: { done: number; total: number; next: string | null };
+  }
   // POST /api/ext/logs -> { ok: true, accepted: number }
   export interface ExtLogsReq { logs: ExtensionLog[] }
 

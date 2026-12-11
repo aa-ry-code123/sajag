@@ -442,6 +442,7 @@ export const S34: Chapter = {
   outro: [
     { speaker: 'collector', text: 'For keeping Palanpur safe, on its streets and on its screens: the Sajag Nagrik Samman. A vigilant citizen. At twelve.' },
     { speaker: 'inspector', text: 'Seventeen hotspots on my map, all green. Thank you, Prahari.' },
+    { speaker: 'inspector', text: 'And not just in the game. Saathi says you caught real tricks on the real internet too. That\'s the real award.', if: 'ext_caught' },
     { speaker: 'dadaji', text: '(on the terrace, later) In 1979 a kite cut my signal wire and a train waited forty minutes for a bird and a boy. Tonight I would wait forty years for this. Kai po che!' },
     { speaker: 'maa', text: 'Phones in a basket, a medal on the shelf, and all of us on one terrace. This is the picture I\'ll keep.' },
   ],

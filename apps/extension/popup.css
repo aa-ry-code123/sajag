@@ -34,3 +34,4 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .demo small { color: var(--dim); font-weight: 400; }
 .link { background: none; color: var(--dim); text-decoration: underline; padding: 10px 0 0; font-weight: 400; }
 summary { color: var(--dim); cursor: pointer; font-size: 12px; margin-top: 6px; }
+.story { background: #f4efe4; border-radius: 8px; padding: 6px 8px; }

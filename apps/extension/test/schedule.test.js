@@ -57,3 +57,16 @@ test('pickDrill avoids recent drills and holds back the well-being drill unless 
   assert.equal(pickDrill(ids, [], { longSession: true }, seq(0.1)), 'screen_time_nudge');
   for (let i = 0; i < 100; i++) assert.notEqual(pickDrill(ids, []), 'screen_time_nudge');
 });
+
+test('pickDrill practises the focus skill about half the time, and never repeats a recent drill', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  let focus = 0;
+  for (let i = 0; i < 400; i++) {
+    const r = ((i * 7919) % 1000) / 1000;
+    let k = 0; const rand = () => ((r + 0.37 * k++) % 1);
+    const id = pickDrill(ids, ['a'], { focusIds: ['a', 'b'] }, rand);
+    assert.notEqual(id, 'a');
+    if (id === 'b') focus++;
+  }
+  assert.ok(focus > 120 && focus < 300, `focus picks: ${focus}`);
+});

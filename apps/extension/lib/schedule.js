@@ -45,12 +45,17 @@ export function canRunDrill(state, now) {
   return { ok: true };
 }
 
-/** Pick a drill id, avoiding the last few shown. Well-being drill only after long sessions. */
+/**
+ * Pick a drill id, avoiding the last few shown. Well-being drill only after long sessions. When the game says which
+ * skill the child finds hardest (`focusIds` = drills for that skill), half the time a drill for it is picked.
+ */
 export function pickDrill(drillIds, recent = [], opts = {}, rand = Math.random) {
-  const { longSession = false, wellbeingId = 'screen_time_nudge' } = opts;
+  const { longSession = false, wellbeingId = 'screen_time_nudge', focusIds = [] } = opts;
   let pool = drillIds.filter((id) => id !== wellbeingId || longSession);
   if (longSession && pool.includes(wellbeingId) && rand() < 0.5) return wellbeingId;
   const fresh = pool.filter((id) => !recent.slice(-4).includes(id));
   if (fresh.length) pool = fresh;
+  const focus = pool.filter((id) => focusIds.includes(id));
+  if (focus.length && rand() < 0.5) return focus[Math.floor(rand() * focus.length)];
   return pool[Math.floor(rand() * pool.length)];
 }

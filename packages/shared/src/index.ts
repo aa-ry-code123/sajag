@@ -15,4 +15,5 @@ export * from './content/town';
 export * from './content/phone';
 export * from './content/caseboard';
 export * from './content/choices';
+export * from './content/realweb';
 export * from './i18nSchool';

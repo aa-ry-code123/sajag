@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
-import { extensionLogToEvent, type Api } from '@sajag/shared';
-import { q1, tx } from '../db';
+import { CHAPTERS, extensionLogToEvent, type Api, type Skill } from '@sajag/shared';
+import { q, q1, tx } from '../db';
 import { HttpError, parse } from '../http';
 import { requireDevice, sha256 } from '../auth';
 import { zExtLogs, zExtPair } from '../schemas';
@@ -42,7 +42,20 @@ extRouter.get('/config', requireDevice, async (req, res) => {
     `SELECT d.enabled, d.frequency, p.name, p.language FROM extension_devices d JOIN players p ON p.id = d.player_id WHERE d.id = $1`,
     [req.device!.id],
   );
-  const out: Api.ExtConfigRes = { enabled: d.enabled, frequency: d.frequency, playerName: d.name, language: d.language };
+  const pid = req.device!.playerId;
+  // Hardest skill so far (game and drills, last 60 days, at least 3 answers), so drills practise it more often.
+  const weak = await q1(
+    `SELECT skill, AVG(quality) AS avg FROM events WHERE player_id = $1 AND ts > $2 AND skill <> 'wellbeing'
+      GROUP BY skill HAVING COUNT(*) >= 3 ORDER BY AVG(quality) ASC LIMIT 1`,
+    [pid, Date.now() - 60 * 86_400_000],
+  );
+  const done = new Set((await q(`SELECT chapter_id FROM progress WHERE player_id = $1 AND status = 'completed'`, [pid])).map((r) => r.chapter_id));
+  const next = CHAPTERS.find((c) => !done.has(c.id));
+  const out: Api.ExtConfigRes = {
+    enabled: d.enabled, frequency: d.frequency, playerName: d.name, language: d.language,
+    focusSkill: weak && Number(weak.avg) < 0.85 ? (weak.skill as Skill) : null,
+    story: { done: CHAPTERS.filter((c) => done.has(c.id)).length, total: CHAPTERS.length, next: next ? next.title[d.language as 'en'] ?? next.title.en : null },
+  };
   res.json(out);
 });
 

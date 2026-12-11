@@ -338,7 +338,7 @@ const total = Object.values(counts).reduce((a, b) => a + b, 0);
 {
   const known = new Set(Object.keys(All.CHOICES));
   const setIds = new Set<string>(), used = new Set<string>();
-  const LIC = new Set(['lic_cycle', 'lic_scooter', 'lic_car', 'lic_pilot']);
+  const LIC = new Set(['lic_cycle', 'lic_scooter', 'lic_car', 'lic_pilot', 'ext_caught']);
   const lineFlag = (where: string, f?: string) => {
     if (!f) return;
     if (f.startsWith('ch:')) { if (!known.has(f.slice(3))) err(where, `line reacts to unknown choice "${f}"`); else used.add(f.slice(3)); }
