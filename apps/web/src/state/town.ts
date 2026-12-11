@@ -5,13 +5,19 @@ import type { ChapterProgress } from '@sajag/shared';
 const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 const done = (p: ChapterProgress[], id: string) => p.some((x) => x.chapterId === id && x.status === 'completed');
 
-export function crowdLine(kid: boolean, minutes: number, progress: ChapterProgress[]): string {
+export function crowdLine(kid: boolean, minutes: number, progress: ChapterProgress[], flags: Record<string, unknown> = {}): string {
   const h = minutes / 60;
   const lines: string[] = [];
   if (kid) {
     lines.push('Hi! Are you going to the ground later? Cricket at 5!', 'My Ma says no phone till homework is done. 😩', 'Did you see the kite festival poster? Uttarayan is coming!', 'I got 9 out of 10 in the maths test! 😁', 'My cousin got a "free diamonds" link. I told him it\'s a trick!');
     if (done(progress, 's14')) lines.push('You\'re from Palanpur Diaries! Can I be in a video? 🥹', 'My whole class watched your channel\'s scam episode!');
     if (h >= 20) lines.push('I should be home. Ma will ask where I was.');
+    // What the player chose, the town talks about.
+    if (flags['ch:stood_up']) lines.push('You stood up for Zoya in the group, na? Everyone saw. Respect. 🙌');
+    if (flags['ch:laughed_along']) lines.push('Someone sent a 😂 when Zoya got teased... not cool, whoever it was.');
+    if (flags['ch:forwarded']) lines.push('That edited photo went everywhere. People should stop forwarding stuff.');
+    if (flags.lic_pilot) lines.push('Is it true you can FLY a plane?! Take me next time! ✈️');
+    if (flags.ending === 'lone') lines.push('You won the award... but where\'s your crew?');
   } else {
     lines.push('Kem cho, beta! All well at school?', 'Careful crossing the road, beta. Look both ways.', 'Arre, have you eaten? Growing children must eat.', 'These SMS offers... "you won a lottery"! I just delete them now.', 'Jai Shri Krishna! Say namaste to your Dadaji for me.', 'Bank never asks for OTP. My grandson taught me that!');
     if (h < 10) lines.push('Good morning! Off to school? Don\'t be late.');
@@ -21,6 +27,10 @@ export function crowdLine(kid: boolean, minutes: number, progress: ChapterProgre
     if (done(progress, 's14')) lines.push('My daughter watches your channel. She checks every forward now! 👍');
     if (done(progress, 's21')) lines.push('That white van rumour... I almost forwarded it. Thank you, children.');
     if (done(progress, 's33')) lines.push('The police caught that kite gang! The whole town is talking about it.');
+    if (flags['ch:saved_proof']) lines.push('Inspector Kavita said a child\'s screenshots cracked the case. Was that you?');
+    if (flags['ch:kabir_told']) lines.push('Kabir\'s Ammi says her son finally tells her everything. Your doing, I hear.');
+    if (Number(flags.ext_caught) > 0) lines.push('My grandson says you catch scams on the real internet too. Shabash!');
+    if (flags.ending === 'together') lines.push('You four are always together. That\'s real friendship, beta.');
   }
   return pick(lines);
 }
@@ -37,7 +47,16 @@ const PLACE: Record<string, string> = {
   town: 'The bazaar smells amazing at this hour.',
 };
 
-export function friendLine(id: string, zone?: string): string {
+/** Friends remember what you did for (or to) them. */
+const REMEMBERS: Record<string, [string, string][]> = {
+  zoya: [['ch:stood_up', 'You stood up for me that day. I still think about it. 💛'], ['ch:laughed_along', 'That 😂 you sent... it still stings a bit. Just saying.']],
+  kabir: [['ch:kabir_told', 'Ammi trusts me again. Because you came with me. Thanks, bro.'], ['ch:kabir_hid', 'Hiding that SMS was a bad idea. Ammi found it anyway. 😬']],
+  rohan: [['ch:sat_with', 'You just sat with me by the lake. Nobody else did.'], ['ch:walked_off', 'When you walked off by the lake... I get it. But I needed someone.']],
+  ananya: [['ch:saved_proof', 'Your screenshots were perfect evidence. Proud of you.'], ['ch:forwarded', 'Forwarding Zoya\'s photo was a mistake. Let\'s never do that again.']],
+};
+export function friendLine(id: string, zone?: string, flags: Record<string, unknown> = {}): string {
+  const memory = (REMEMBERS[id] ?? []).filter(([f]) => flags[f]).map(([, l]) => l);
+  if (memory.length && Math.random() < 0.4) return pick(memory);
   if (zone && PLACE[zone] && Math.random() < 0.5) return PLACE[zone];
   return pick(FRIEND[id] ?? ['🙂']);
 }

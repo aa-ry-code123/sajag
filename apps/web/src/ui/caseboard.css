@@ -216,3 +216,6 @@
 .awx-btn { min-width: 180px; }
 
 .cbx-who-wait { display: block; margin-top: 2px; font-size: 12px; font-style: normal; font-weight: 700; color: #b8860b; }
+.awx-ending { margin: 10px auto; max-width: 420px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.awx-ending small { text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
+.awx-ending b { font-size: 20px; }

@@ -56,6 +56,19 @@ A choice the story remembers sets a flag the first time you play a beat. Later c
 | Saved proof, or forwarded the photo | The Cyber Cell: your screenshots give police the first lead, or the trail is lost |
 | Sat quietly with the friend at the lake, or walked off | He tells the truth because you stayed, or almost doesn't come |
 
+## Four endings
+
+Your choices decide the ending (same choices, same ending). Saathi then writes a short personal epilogue (AI with a built-in line offline).
+
+| Ending | How you get it |
+|---|---|
+| **Above the Kites** | Kind more often than not, a pilot licence, and you caught a real trick with the companion extension |
+| **Sajag Together** | At least two more kind choices than unkind ones |
+| **The Quiet Hero** | Somewhere in between |
+| **The Lone Detective** | More unkind choices than kind ones: you get the award, but your friends tell you what it cost, and Dadaji says it's never too late to say sorry |
+
+The town talks about your choices too: passers-by and friends walking with you mention what you did (and what you didn't), and the Journal lists "Choices that shaped your story".
+
 ## Two schools: Shri Ram Vidyalaya vs Vidyamandir
 
 - **Shri Ram Vidyalaya** is the player's school (already in the game world: the sign, the lab, the notice board). Class 7 B.

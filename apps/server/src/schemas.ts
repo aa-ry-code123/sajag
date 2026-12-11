@@ -169,6 +169,7 @@ export const zRecap = z
     playerId: z.string().max(80),
     beat: z.string().max(8),
     choices: z.array(z.string().max(30)).max(8),
+    ending: z.enum(['sky', 'together', 'quiet', 'lone']).optional(),
     language: zLang,
     ageBand: zAgeBand,
   })

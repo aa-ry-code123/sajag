@@ -16,4 +16,5 @@ export * from './content/phone';
 export * from './content/caseboard';
 export * from './content/choices';
 export * from './content/realweb';
+export * from './content/endings';
 export * from './i18nSchool';

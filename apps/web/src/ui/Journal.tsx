@@ -2,7 +2,7 @@
 // the story so far (each beat's `journal` line), open side stories with their places, the takeaways,
 // and a link to the Case Board in the phone. Replays live here too.
 import { useEffect, useState } from 'react';
-import { tr, type ChapterProgress, type Lang, type WorldState } from '@sajag/shared';
+import { CHOICES, choiceFlag, endingFor, tr, type ChapterProgress, type Lang, type WorldState } from '@sajag/shared';
 import { BEATS, SIDES } from '../state/content';
 import { currentObjective, findActivity, npcName, questList, type Activity } from '../state/story';
 import { fmt } from '@sajag/shared';
@@ -100,6 +100,18 @@ export function Journal({ lang, progress, world, placeName, onWalk, onRide, canR
               </ol>
             )
           )}
+          {tab === 'diary' && (() => {
+            // The choices the story remembers, in the diary's voice, and the ending they earned.
+            const mine = Object.keys(CHOICES).filter((c) => world.flags[choiceFlag(c)]);
+            if (!mine.length && !world.flags.ending) return null;
+            return (
+              <section className="jr-choices">
+                <h3 className="jr-h">{tr('choicesTitle', lang)}</h3>
+                <ul>{mine.map((c) => <li key={c} className="hand">{CHOICES[c][0].toUpperCase() + CHOICES[c].slice(1)}.</li>)}</ul>
+                {world.flags.ending && <p className="jr-entry"><b>{endingFor(world.flags).title}.</b> {endingFor(world.flags).journal}</p>}
+              </section>
+            );
+          })()}
           {tab === 'school' && school && (
             <ReportCardView world={world} day={school.day} minute={school.minute} lang={lang} playerName={school.playerName} onTimetable={school.onTimetable} />
           )}

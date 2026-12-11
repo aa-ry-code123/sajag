@@ -110,7 +110,7 @@ export namespace Api {
   export interface GoogleReq { credential: string; consent?: boolean; guardianName?: string }
 
   // POST /api/ai/recap   (Saathi retells the player's remembered choices as a new beat starts)
-  export interface RecapReq { playerId: string; beat: string; choices: string[]; language: Lang; ageBand: AgeBand }
+  export interface RecapReq { playerId: string; beat: string; choices: string[]; language: Lang; ageBand: AgeBand; /** At the award: write the epilogue for this ending. */ ending?: string }
   export interface RecapRes { line: string; source: 'ai' | 'template' }
 
   // POST /api/ai/story   (Story Studio: a short interactive episode for the channel)

@@ -114,3 +114,13 @@ test('a rewrite never leaves a broken sentence behind', () => {
   assert.ok(!/being so[,.!?]/.test(r.text), r.text);
   assert.equal(kindRewrite('kabir you idiot you deleted my video!!!').text, 'kabir you deleted my video!');
 });
+
+test('endings follow the choices', async () => {
+  const { endingFor, kindness } = await import('./content/endings');
+  assert.equal(endingFor({}).id, 'quiet');
+  assert.equal(endingFor({ 'ch:stood_up': true, 'ch:sat_with': true }).id, 'together');
+  assert.equal(endingFor({ 'ch:laughed_along': true, 'ch:forwarded': true, 'ch:sat_with': true }).id, 'lone');
+  assert.equal(endingFor({ 'ch:stood_up': true, lic_pilot: 1, ext_caught: 2 }).id, 'sky');
+  assert.equal(endingFor({ 'ch:stood_up': true, lic_pilot: 1, ext_caught: 0 }).id, 'quiet');
+  assert.equal(kindness({ 'ch:stood_up': true, 'ch:laughed_along': true }), 0);
+});

@@ -1,10 +1,10 @@
 // The ending: the Sajag Nagrik Samman certificate and medal, given at the Kite Ground (beat s34).
-import type { Lang } from '@sajag/shared';
+import { tr, type Ending, type Lang } from '@sajag/shared';
 import { trs } from '@sajag/shared/src/i18nStory';
 import './caseboard.css';
 
-export function AwardScreen({ lang, name, strings, hotspots, warnings, onDone }: {
-  lang: Lang; name: string; strings: number; hotspots: number; warnings: number; onDone: () => void;
+export function AwardScreen({ lang, name, strings, hotspots, warnings, ending, onDone }: {
+  lang: Lang; name: string; strings: number; hotspots: number; warnings: number; ending?: Ending; onDone: () => void;
 }) {
   const stats = trs('awStats', lang, { a: strings, b: hotspots, c: warnings }).split(' · ');
   return (
@@ -32,6 +32,7 @@ export function AwardScreen({ lang, name, strings, hotspots, warnings, onDone }:
           <div><span className="awx-sig">Kavita Rawat</span><small>{trs('awCyber', lang)}</small></div>
         </div>
         <p className="awx-date">{trs('awDate', lang)}</p>
+        {ending && <p className="awx-ending"><small>{tr('yourEnding', lang)}</small><b>{ending.title}</b>{ending.blurb}</p>}
         <p className="awx-end">{trs('awEnding', lang)}</p>
         <button type="button" className="btn awx-btn" onClick={onDone} autoFocus>{trs('awContinue', lang)}</button>
       </article>

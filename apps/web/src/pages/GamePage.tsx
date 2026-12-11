@@ -35,7 +35,7 @@ import { buzz, deviceKind, lowerQuality } from '../state/device';
 import type { Reel } from '../ui/reelzFeed';
 import type { EngineCtx } from '../ui/engines/common';
 import { trp } from '@sajag/shared/src/i18nPhone';
-import { trS, choiceFlag, linesFor, REAL_WEB } from '@sajag/shared';
+import { trS, choiceFlag, linesFor, REAL_WEB, CHOICES, endingFor } from '@sajag/shared';
 import { FlightHud } from '../ui/FlightHud';
 import * as Wallet from '../state/wallet';
 import { useRides, type RideEngine } from '../ui/phone/useRides';
@@ -183,7 +183,7 @@ export function GamePage() {
   const companionRef = useRef<string | null>(null); companionRef.current = companion;
   useEffect(() => {
     if (!companion) return;
-    const id = window.setInterval(() => { if (uiRef.current.kind === 'play') say(`${companionName}: ${Town.friendLine(companion)}`); }, 75000);
+    const id = window.setInterval(() => { if (uiRef.current.kind === 'play') say(`${companionName}: ${Town.friendLine(companion, undefined, psRef.current.world.flags)}`); }, 75000);
     return () => window.clearInterval(id);
   }, [companion]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -600,7 +600,7 @@ export function GamePage() {
       case 'zone': {
         const key = ZONE_NAME[e.zone];
         if (key) setZoneToast({ key: Date.now(), text: tr(key, lang) });
-        if (companionRef.current) setTimeout(() => say(`${NPCS.find((n) => n.id === companionRef.current)?.name ?? ''}: ${Town.friendLine(companionRef.current!, e.zone)}`), 1800);
+        if (companionRef.current) setTimeout(() => say(`${NPCS.find((n) => n.id === companionRef.current)?.name ?? ''}: ${Town.friendLine(companionRef.current!, e.zone, psRef.current.world.flags)}`), 1800);
         if (e.zone !== 'datacenter' && dcToken) {
           const p = gameRef.current?.getPose();
           if (p && !(p.x < -44 && p.x > -62 && p.z > -12 && p.z < 4)) { lockDc(false); }
@@ -652,7 +652,7 @@ export function GamePage() {
     // Everyone in town can be asked a question in the child's own words (AI through the Saathi guard; built-in answers offline).
     if (FRIENDS.has(id)) choices.push(companion === id
       ? { label: `🏠 ${tr('sendHome', lang)}`, action: () => { setCompanion(null); closeToPlay(id); } }
-      : { label: `👫 ${tr('walkWithMe', lang)}`, action: () => { setCompanion(id); say(`${npc?.name ?? id}: ${Town.friendLine(id)}`); closeToPlay(id); } });
+      : { label: `👫 ${tr('walkWithMe', lang)}`, action: () => { setCompanion(id); say(`${npc?.name ?? id}: ${Town.friendLine(id, undefined, psRef.current.world.flags)}`); closeToPlay(id); } });
     if (npc) choices.push({ label: TEACHERS.has(id) ? tr('ask', lang) : `💬 ${tr('ask', lang)}`, action: () => { gameRef.current?.faceNpc(id, false); setUi({ kind: 'ask', npc: id }); } });
     gameRef.current?.wave(id);
     if (choices.length) choices.push({ label: tr('bye', lang), kind: 'ghost', action: () => closeToPlay(id) });
@@ -707,7 +707,7 @@ export function GamePage() {
       case 'charging_kiosk': sayObj('Free phone charging kiosk', 'FREE CHARGING! Loose USB cables of unknown origin. A USB cable carries data as well as power. Your own charger or power bank is safer.'); break;
       case 'station_wifi': sayObj('Free Wi-Fi sign', '"Free_Station_WiFi, login with your email password." No real Wi-Fi needs your email password. Mobile data is safer.'); break;
       case 'library_shelf': setUi({ kind: 'log' }); break;
-      case 'crowd:kid': case 'crowd:adult': say(`💬 ${Town.crowdLine(oid === 'crowd:kid', clock.minutes, psRef.current.progress)}`); break;
+      case 'crowd:kid': case 'crowd:adult': say(`💬 ${Town.crowdLine(oid === 'crowd:kid', clock.minutes, psRef.current.progress, psRef.current.world.flags)}`); break;
       default: say(objectLabel(oid, t.label, lang));
     }
   }
@@ -746,6 +746,17 @@ export function GamePage() {
     const reactsFirst = passed && outro[0]?.speaker === npc;
     const line = !passed ? tr('reactBad', lang) : reactsFirst ? outro[0].text : tr(stars >= 3 ? 'reactGreat' : 'reactOk', lang);
     const rest = passed ? [...(reactsFirst ? outro.slice(1) : outro), ...(firstClear && a.kind === 'chapter' ? inPersonAfter(a.item.id) : [])] : [];
+    // The award: the ending these choices earned, then Saathi's epilogue (AI with a built-in line; never waits long).
+    const ending = firstClear && a.item.id === AWARD_BEAT ? endingFor(psRef.current.world.flags) : null;
+    let ready: Promise<unknown> = Promise.resolve();
+    if (ending) {
+      setFlag('ending', ending.id);
+      rest.push(...ending.lines);
+      const chosen = Object.keys(CHOICES).filter((c) => psRef.current.world.flags[choiceFlag(c)]);
+      const late = new Promise<null>((ok) => setTimeout(() => ok(null), 3000));
+      ready = Promise.race([backend.recap({ playerId: player.id, beat: a.item.id, choices: chosen, ending: ending.id, language: lang, ageBand: player.ageBand }).catch(() => null), late])
+        .then((r) => { rest.push({ speaker: 'Saathi', text: r?.line || ending.blurb }); });
+    }
     const after = () => {
       setUi({ kind: 'play' });
       if (firstClear && a.item.id === CASE_FINALE) openCaseBoard();
@@ -754,7 +765,7 @@ export function GamePage() {
     };
     setUi({
       kind: 'result', npc, stars, xp: gained.xp, coins: gained.coins, line, passed,
-      onDone: () => (rest.length ? openDialogue(rest, undefined, after, npc) : after()),
+      onDone: () => { void ready.then(() => (rest.length ? openDialogue(rest, undefined, after, npc) : after())); },
     });
   }
 
@@ -1135,7 +1146,7 @@ export function GamePage() {
           onSeen={(n) => setFlags({ cbseen: n }, false)} onWalk={walkTo} onClose={closeCaseBoard} />
       )}
       {ui.kind === 'award' && (
-        <AwardScreen lang={lang} name={player.name} strings={Case.foundLinks(ps.world.flags).length} hotspots={safeCity(ps.progress, ps.world.flags).cleared}
+        <AwardScreen lang={lang} name={player.name} ending={ps.world.flags.ending ? endingFor(ps.world.flags) : undefined} strings={Case.foundLinks(ps.world.flags).length} hotspots={safeCity(ps.progress, ps.world.flags).cleared}
           warnings={warningsHandled(ps.world.flags)} onDone={() => { setUi({ kind: 'play' }); say(tr('fullPrahari', lang)); }} />
       )}
       {ui.kind === 'ask' && <AskTeacher npcId={ui.npc} backend={backend} playerId={player.id} lang={lang} ageBand={player.ageBand} onClose={() => setUi({ kind: 'play' })} />}

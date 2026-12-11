@@ -13,6 +13,7 @@ import {
 } from './kindness';
 import type { Api } from './api';
 import { CHOICES } from './content/choices';
+import { ENDINGS, type EndingId } from './content/endings';
 import { CHAPTERS } from './content/chapters';
 import type { AgeBand, Lang } from './types';
 
@@ -186,6 +187,20 @@ export async function saathiStory(req: Omit<Api.StoryReq, 'playerId'>, complete:
 export async function saathiRecap(req: Omit<Api.RecapReq, 'playerId'>, complete: Complete): Promise<Api.RecapRes> {
   const facts = [...new Set(req.choices)].filter((id) => id in CHOICES).slice(0, 4).map((id) => CHOICES[id]);
   const beat = CHAPTERS.find((c) => c.id === req.beat);
+  const end = req.ending && req.ending in ENDINGS ? ENDINGS[req.ending as EndingId] : null;
+  if (end && beat) {
+    // The last word: a short personal epilogue for the ending these choices earned.
+    const template = { line: end.blurb, source: 'template' as const };
+    const system = [
+      rules(req.ageBand, req.language),
+      'You are the narrator voice of Saathi at the very end of the story. In at most 2 short sentences (max 200 characters in total), close the story for the player.',
+      'Speak to the player as "you". Use only the facts given. Never invent new events. Warm and honest: if the ending is bittersweet, say what they can still do to make it right.',
+      'JSON shape: {"line":"..."}',
+    ].join('\n');
+    const user = `Ending: "${end.title}". ${end.blurb}\nChoices along the way:\n- ${facts.join('\n- ') || 'none remembered'}`;
+    const line = safeLine(parseJson(await complete(system, user, 300))?.line, 240);
+    return line ? { line, source: 'ai' } : template;
+  }
   if (!facts.length || !beat) return { line: '', source: 'template' };
   const template = { line: `Saathi remembers: ${facts.join('; ')}.`, source: 'template' as const };
   const system = [
