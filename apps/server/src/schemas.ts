@@ -93,7 +93,14 @@ export const zSetVault = z
   .object({ accountPassword: z.string().max(200), vaultPassword: z.string().min(6, 'Data Center password must be at least 6 characters').max(200) })
   .strict();
 export const zUnlock = z.object({ vaultPassword: z.string().max(200) }).strict();
-export const zDeleteAccount = z.object({ password: z.string().max(200) }).strict();
+export const zDeleteAccount = z
+  .object({ password: z.string().max(200).optional(), googleCredential: z.string().max(4096).optional() })
+  .strict()
+  .refine((b) => !!b.password || !!b.googleCredential, 'Password is required');
+
+export const zGoogle = z
+  .object({ credential: z.string().min(10).max(4096), consent: z.boolean().optional(), guardianName: z.string().trim().min(1).max(80).optional() })
+  .strict();
 
 export const zPairCode = z.object({ playerId: z.string().uuid() }).strict();
 export const zPatchDevice = z

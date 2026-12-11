@@ -205,6 +205,8 @@ export class LocalBackend implements Backend {
   // Saathi offline: the same pipeline as the server, with no model, so the built-in checker answers.
   async check(r: Api.CheckReq) { this.own(r.playerId); return saathiCheck(r, noModel); }
   async rewrite(r: Api.RewriteReq) { this.own(r.playerId); return saathiRewrite(r, noModel); }
+  async authConfig() { return { googleClientId: null }; }
+  async google(): Promise<Api.MeRes> { throw new ApiError('Google sign-in needs the Sajag server', 503); }
   async recap(r: Api.RecapReq) { this.own(r.playerId); return saathiRecap(r, noModel); }
   async story(r: Api.StoryReq) { this.own(r.playerId); return saathiStory(r, noModel); }
 }

@@ -90,7 +90,7 @@ const EXPLAIN_WRONG: Record<Skill, string> = {
 };
 
 const FAQ: { keys: string[]; answer: string }[] = [
-  { keys: ['my number', 'phone number', 'address', 'share my', 'birthday', 'location'], answer: 'Keep your phone number, address, school, birthday and location private, even in class groups. Friends can ask you at school. If someone online keeps asking, tell a trusted adult.' },
+  { keys: ['my number', 'phone number', 'address', 'birthday', 'location'], answer: 'Keep your phone number, address, school, birthday and location private, even in class groups. Friends can ask you at school. If someone online keeps asking, tell a trusted adult.' },
   { keys: ['otp', 'one time', 'pin', 'upi'], answer: 'Never share an OTP or UPI PIN with anyone, not even someone saying they are from the bank. You only enter your PIN to send money, never to receive it.' },
   { keys: ['password', 'passphrase'], answer: 'Use a long passphrase of three or four random words, like "mango-kite-river-blue". Use a different one for each account and never share it.' },
   { keys: ['phish', 'email', 'link', 'sms', 'message'], answer: 'Before clicking, ask: Did I expect this? Is it rushing me? Does the sender address look right? When in doubt, open the official app or website yourself instead.' },

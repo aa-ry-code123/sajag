@@ -97,6 +97,11 @@ export namespace Api {
   // POST /api/ai/rewrite (say it kindly)
   export interface RewriteReq { playerId: string; text: string; language: Lang; ageBand: AgeBand }
   export interface RewriteRes { text: string; suggestions: string[]; source: 'ai' | 'template' }
+  // GET /api/auth/config  -> what the sign-in page may show
+  export interface AuthConfigRes { googleClientId: string | null }
+  // POST /api/auth/google  (parents) -> MeRes; 409 consent_needed for a new family without consent
+  export interface GoogleReq { credential: string; consent?: boolean; guardianName?: string }
+
   // POST /api/ai/recap   (Saathi retells the player's remembered choices as a new beat starts)
   export interface RecapReq { playerId: string; beat: string; choices: string[]; language: Lang; ageBand: AgeBand }
   export interface RecapRes { line: string; source: 'ai' | 'template' }

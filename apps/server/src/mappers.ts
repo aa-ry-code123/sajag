@@ -3,7 +3,7 @@ import { q1 } from './db';
 
 export async function loadAccount(id: string): Promise<Account> {
   const r = await q1(
-    `SELECT a.id, a.email, a.guardian_name, a.created_at,
+    `SELECT a.id, a.email, a.guardian_name, a.created_at, a.google_sub IS NOT NULL AS google,
             EXISTS(SELECT 1 FROM vault v WHERE v.account_id = a.id) AS vault,
             EXISTS(SELECT 1 FROM webauthn_credentials w WHERE w.account_id = a.id) AS bio
        FROM accounts a WHERE a.id = $1`,
@@ -12,6 +12,7 @@ export async function loadAccount(id: string): Promise<Account> {
   return {
     id: r.id,
     email: r.email,
+    google: r.google,
     guardianName: r.guardian_name,
     vaultConfigured: r.vault,
     biometricConfigured: r.bio,

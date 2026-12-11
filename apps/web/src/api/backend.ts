@@ -8,7 +8,7 @@ export interface Backend {
   register(r: Api.RegisterReq): Promise<Api.MeRes>;
   login(r: Api.LoginReq): Promise<Api.MeRes>;
   logout(): Promise<void>;
-  deleteAccount(password: string): Promise<void>;
+  deleteAccount(password: string, googleCredential?: string): Promise<void>;
   createPlayer(r: Api.CreatePlayerReq): Promise<Player>;
   updatePlayer(id: string, patch: Partial<Api.CreatePlayerReq>): Promise<Player>;
   state(playerId: string): Promise<PlayerState>;
@@ -33,6 +33,9 @@ export interface Backend {
   rewrite(r: Api.RewriteReq): Promise<Api.RewriteRes>;
   story(r: Api.StoryReq): Promise<Api.StoryRes>;
   recap(r: Api.RecapReq): Promise<Api.RecapRes>;
+  /** Google sign-in client id, or null when it is off (always null on-device). */
+  authConfig(): Promise<Api.AuthConfigRes>;
+  google(r: Api.GoogleReq): Promise<Api.MeRes>;
 }
 
 export class ApiError extends Error {

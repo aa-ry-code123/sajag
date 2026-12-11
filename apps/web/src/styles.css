@@ -963,3 +963,6 @@ html[data-device='phone'] .hud-top { gap: 6px; }
 /* Device-only save that can be moved to the online account */
 .move-card { max-width: 520px; margin: 0 auto 18px; text-align: left; }
 .move-card p { margin: 6px 0 10px; }
+.or-line { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; color: #7d8a96; font-size: 13px; }
+.or-line::before, .or-line::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: .35; }
+.google-btn { display: flex; justify-content: center; min-height: 44px; }

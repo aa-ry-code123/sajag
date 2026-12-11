@@ -25,7 +25,7 @@ export class HttpBackend implements Backend {
   register(r: Api.RegisterReq) { return call<Api.MeRes>('POST', '/auth/register', r); }
   login(r: Api.LoginReq) { return call<Api.MeRes>('POST', '/auth/login', r); }
   async logout() { await call('POST', '/auth/logout', {}); }
-  async deleteAccount(password: string) { await call('DELETE', '/auth/account', { password }); }
+  async deleteAccount(password: string, googleCredential?: string) { await call('DELETE', '/auth/account', googleCredential ? { googleCredential } : { password }); }
   createPlayer(r: Api.CreatePlayerReq) { return call<Player>('POST', '/players', r); }
   updatePlayer(id: string, patch: Partial<Api.CreatePlayerReq>) { return call<Player>('PATCH', `/players/${id}`, patch); }
   state(id: string) { return call<PlayerState>('GET', `/players/${id}/state`); }
@@ -56,6 +56,8 @@ export class HttpBackend implements Backend {
   // Saathi falls back to the on-device checker if the server can't be reached, so it always answers.
   async check(r: Api.CheckReq) { try { return await call<Api.CheckRes>('POST', '/ai/check', r); } catch { return saathiCheck(r, noModel); } }
   async rewrite(r: Api.RewriteReq) { try { return await call<Api.RewriteRes>('POST', '/ai/rewrite', r); } catch { return saathiRewrite(r, noModel); } }
+  async authConfig() { try { return await call<Api.AuthConfigRes>('GET', '/auth/config'); } catch { return { googleClientId: null }; } }
+  google(r: Api.GoogleReq) { return call<Api.MeRes>('POST', '/auth/google', r); }
   async recap(r: Api.RecapReq) { try { return await call<Api.RecapRes>('POST', '/ai/recap', r); } catch { return saathiRecap(r, noModel); } }
   async story(r: Api.StoryReq) { try { return await call<Api.StoryRes>('POST', '/ai/story', r); } catch { return saathiStory(r, noModel); } }
 }

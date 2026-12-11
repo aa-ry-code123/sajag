@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { GoogleButton } from '../components/GoogleButton';
 import { LANGUAGES, LANGUAGE_NAMES, tr, type Lang } from '@sajag/shared';
 import { store, useStore, useLang } from '../state/store';
 import type { Quality } from '../game/Game';
@@ -77,6 +78,10 @@ function DangerZone() {
   const [open, setOpen] = useState(false);
   const [pw, setPw] = useState('');
   const [err, setErr] = useState('');
+  const account = useStore((s) => s.account);
+  const [googleId, setGoogleId] = useState<string | null>(null);
+  useEffect(() => { if (account?.google) backend.authConfig().then((c) => setGoogleId(c.googleClientId)).catch(() => {}); }, [account?.google, backend]);
+  const gone = () => store.set({ account: null, players: [], player: null, route: 'landing' });
   return (
     <div className="card">
       <h3 style={{ fontSize: 22 }}>{tr('deleteTitle', lang)}</h3>
@@ -86,6 +91,12 @@ function DangerZone() {
           {err && <div className="error">{err}</div>}
           <div className="field"><label htmlFor="dp">{tr('deleteConfirmPw', lang)}</label><input id="dp" type="password" required value={pw} onChange={(e) => setPw(e.target.value)} /></div>
           <div className="row"><button type="button" className="btn ghost small" onClick={() => setOpen(false)}>{tr('cancel', lang)}</button><button className="btn red small">{tr('deleteAll', lang)}</button></div>
+          {googleId && (
+            <>
+              <p className="note">{tr('deleteWithGoogle', lang)}</p>
+              <GoogleButton clientId={googleId} locale={lang} onCredential={async (c) => { try { await backend.deleteAccount('', c); gone(); } catch (e2) { setErr((e2 as Error).message); } }} />
+            </>
+          )}
         </form>
       )}
     </div>

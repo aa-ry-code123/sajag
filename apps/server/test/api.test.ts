@@ -241,3 +241,32 @@ describe('Sajag API', () => {
     assert.equal((await parent.req('GET', '/api/auth/me')).status, 401);
   });
 });
+
+describe('Sign in with Google', () => {
+  it('needs consent for a new family, links an existing email, and can confirm deletion', async () => {
+    const { setGoogleVerifier } = await import('../src/routes/auth');
+    setGoogleVerifier(async (c) => (c === 'tok-new-parent' ? { sub: 'g-1', email: 'newparent@example.in', name: 'Meena' }
+      : c === 'tok-old-parent' ? { sub: 'g-2', email: 'oldparent@example.in', name: 'Old' } : null));
+    const a = new Client();
+    assert.equal((await a.req('POST', '/api/auth/google', { credential: 'tok-bad-token' })).status, 401);
+    const noConsent = await a.req('POST', '/api/auth/google', { credential: 'tok-new-parent' });
+    assert.equal(noConsent.status, 409);
+    assert.equal(noConsent.body.code, 'consent_needed');
+    const made = await a.req('POST', '/api/auth/google', { credential: 'tok-new-parent', consent: true });
+    assert.equal(made.status, 200);
+    assert.equal(made.body.account.email, 'newparent@example.in');
+    assert.equal(made.body.account.google, true);
+    // Same Google account on another device: same family.
+    const b = new Client();
+    const again = await b.req('POST', '/api/auth/google', { credential: 'tok-new-parent' });
+    assert.equal(again.body.account.id, made.body.account.id);
+    // An email/password family signing in with Google for the first time is linked, not duplicated.
+    const c = new Client();
+    const reg = await c.req('POST', '/api/auth/register', { email: 'oldparent@example.in', password: 'Kavi@19820', guardianName: 'Old', consent: true });
+    const linked = await new Client().req('POST', '/api/auth/google', { credential: 'tok-old-parent' });
+    assert.equal(linked.body.account.id, reg.body.account.id);
+    // Deleting a Google family: a wrong token is refused, the right one works.
+    assert.equal((await b.req('DELETE', '/api/auth/account', { googleCredential: 'tok-old-parent' })).status, 401);
+    assert.equal((await b.req('DELETE', '/api/auth/account', { googleCredential: 'tok-new-parent' })).status, 200);
+  });
+});

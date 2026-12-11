@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { GoogleButton } from '../components/GoogleButton';
 import { tr } from '@sajag/shared';
 import { store, useStore, useLang } from '../state/store';
 import { Logo } from '../components/Logo';
@@ -18,6 +19,8 @@ export function Auth() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [showPw, setShowPw] = useState(false);
+  const [googleId, setGoogleId] = useState<string | null>(null);
+  useEffect(() => { backend0.authConfig().then((c) => setGoogleId(c.googleClientId)).catch(() => {}); }, [backend0]);
   const reg = mode === 'register';
   const switchTo = (m: 'register' | 'login') => { setErr(''); store.set({ authMode: m }); };
 
@@ -36,6 +39,19 @@ export function Auth() {
       store.set({ account: me.account, players: me.players, route: 'profiles' });
     } catch (e2) {
       setErr((e2 as Error).message);
+    } finally { setBusy(false); }
+  };
+
+  const google = async (credential: string) => {
+    setErr(''); setBusy(true);
+    try {
+      const me = await backend0.google({ credential, consent: reg ? consent : undefined, guardianName: reg && name ? name : undefined });
+      store.set({ account: me.account, players: me.players, route: 'profiles' });
+    } catch (e2) {
+      const code = (e2 as { code?: string }).code;
+      // A new family signing in with Google: ask for consent on the sign-up tab first.
+      if (code === 'consent_needed') { store.set({ authMode: 'register' }); setErr(tr('consentRequired', lang)); }
+      else setErr((e2 as Error).message);
     } finally { setBusy(false); }
   };
 
@@ -68,6 +84,13 @@ export function Auth() {
           </label>
         )}
         <button className="btn block" disabled={busy}>{busy ? '…' : reg ? tr('register', lang) : tr('login', lang)}</button>
+        {googleId && (!reg || consent) && (
+          <>
+            <div className="or-line"><span>{tr('orWord', lang)}</span></div>
+            <GoogleButton clientId={googleId} text={reg ? 'signup_with' : 'signin_with'} locale={lang} onCredential={google} />
+          </>
+        )}
+        {googleId && reg && !consent && <p className="note" style={{ textAlign: 'center' }}>{tr('googleConsent', lang)}</p>}
         <p className="auth-switch">
           {reg ? tr('haveAccountQ', lang) : tr('newHere', lang)}{' '}
           <button type="button" className="link" onClick={() => switchTo(reg ? 'login' : 'register')}>{reg ? tr('login', lang) : tr('ctaCreate', lang)}</button>

@@ -17,6 +17,8 @@ export const config = {
   rpId: process.env.RP_ID ?? 'localhost',
   rpOrigin: process.env.RP_ORIGIN ?? 'http://localhost:5173',
   rpName: 'Sajag Data Center',
+  /** OAuth client id for Sign in with Google (empty = the Google button is hidden). */
+  googleClientId: process.env.GOOGLE_CLIENT_ID ?? '',
   anthropicKey: process.env.ANTHROPIC_API_KEY ?? '',
   aiModel: process.env.AI_MODEL ?? 'claude-opus-5-5',
   /** Number of proxies in front of the server (e.g. 2 for Vercel rewrite + Railway edge), so req.ip is the visitor's. */

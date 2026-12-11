@@ -62,6 +62,8 @@ export interface Account {
   vaultConfigured: boolean;
   biometricConfigured: boolean;
   createdAt: number;
+  /** Signed in with Google (deleting the account can be confirmed with Google instead of a password). */
+  google?: boolean;
 }
 
 export interface Player {
