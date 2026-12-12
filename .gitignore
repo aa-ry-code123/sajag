@@ -4,3 +4,4 @@ dist
 *.log
 dist-standalone/
 apps/web/public/sajag-companion.zip
+.vercel

@@ -6,11 +6,16 @@ import { pool } from './db';
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
 
 export async function migrate(log = true) {
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort().map((name) => ({ name, sql: fs.readFileSync(path.join(dir, name), 'utf8') }));
+  await applyMigrations(files, log);
+}
+
+/** Applies migrations not yet recorded (the Vercel bundle passes them in, since it has no migrations folder). */
+export async function applyMigrations(files: { name: string; sql: string }[], log = true) {
   await pool.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at bigint NOT NULL)');
   const done = new Set((await pool.query('SELECT name FROM schema_migrations')).rows.map((r) => r.name));
-  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
+  for (const { name: f, sql } of files) {
     if (done.has(f)) continue;
-    const sql = fs.readFileSync(path.join(dir, f), 'utf8');
     const c = await pool.connect();
     try {
       await c.query('BEGIN');

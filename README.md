@@ -75,9 +75,9 @@ Load `apps/extension` unpacked from `chrome://extensions` (Developer mode). A pa
 ## Deployment
 
 - **Web app** on Vercel: https://sajag-zeta.vercel.app. It is a static build of `apps/web` (`npm run build -w @sajag/web`, then deploy `apps/web/dist` together with `apps/web/vercel.json`).
-- **API server and Postgres** on Railway: project `sajag`, services `api` and `Postgres` (with a volume). The `api` service runs `npm run start -w @sajag/server`, which applies migrations at start-up. Its health check is `/api/health`.
-- `apps/web/vercel.json` forwards `/api/*` to the Railway server. The browser only ever talks to the Vercel site, so the session cookie stays first-party.
-- Server variables on Railway: `NODE_ENV=production`, `JWT_SECRET` (random, 48 bytes), `DATABASE_URL` (linked to the Postgres service), `WEB_ORIGIN` / `RP_ORIGIN` = the site URL, `RP_ID` = its host name, `TRUST_PROXY=2` (Vercel plus Railway's edge), `PORT=8080`. Set `ANTHROPIC_API_KEY` to switch on AI explanations.
+- **Everything on Vercel** (project `sajag-game`, https://sajag-game.vercel.app): the build runs `npm run build -w @sajag/web && node apps/server/scripts/vercel-output.mjs`, which writes Vercel's Build Output: the game as static files and the whole API as one Node function at `/api/*` (same site, so the session cookie stays first-party). Migrations run on the function's first request.
+- **Database:** Neon Postgres from the Vercel Marketplace, connected to the project (it sets `DATABASE_URL`).
+- Vercel variables: `NODE_ENV=production`, `JWT_SECRET` (random, 48 bytes), `WEB_ORIGIN` / `RP_ORIGIN` = the site URL, `RP_ID` = its host name, `TRUST_PROXY=1`. Set `ANTHROPIC_API_KEY` to switch on AI explanations.
 - If the server can't be reached, the web app falls back to on-device storage (offline mode).
 
 ## Tests
