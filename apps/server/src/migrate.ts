@@ -12,23 +12,28 @@ export async function migrate(log = true) {
 
 /** Applies migrations not yet recorded (the Vercel bundle passes them in, since it has no migrations folder). */
 export async function applyMigrations(files: { name: string; sql: string }[], log = true) {
-  await pool.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at bigint NOT NULL)');
-  const done = new Set((await pool.query('SELECT name FROM schema_migrations')).rows.map((r) => r.name));
-  for (const { name: f, sql } of files) {
-    if (done.has(f)) continue;
-    const c = await pool.connect();
-    try {
-      await c.query('BEGIN');
-      await c.query(sql);
-      await c.query('INSERT INTO schema_migrations(name, applied_at) VALUES ($1, $2)', [f, Date.now()]);
-      await c.query('COMMIT');
-      if (log) console.log('applied', f);
-    } catch (e) {
-      await c.query('ROLLBACK');
-      throw e;
-    } finally {
-      c.release();
+  // One instance at a time (serverless cold starts can run this together), so a migration is never applied twice.
+  const c = await pool.connect();
+  try {
+    await c.query('SELECT pg_advisory_lock(72410)');
+    await c.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at bigint NOT NULL)');
+    const done = new Set((await c.query('SELECT name FROM schema_migrations')).rows.map((r) => r.name));
+    for (const { name: f, sql } of files) {
+      if (done.has(f)) continue;
+      try {
+        await c.query('BEGIN');
+        await c.query(sql);
+        await c.query('INSERT INTO schema_migrations(name, applied_at) VALUES ($1, $2)', [f, Date.now()]);
+        await c.query('COMMIT');
+        if (log) console.log('applied', f);
+      } catch (e) {
+        await c.query('ROLLBACK');
+        throw e;
+      }
     }
+  } finally {
+    await c.query('SELECT pg_advisory_unlock(72410)').catch(() => {});
+    c.release();
   }
 }
 
