@@ -174,7 +174,10 @@ describe('Sajag API', () => {
     const auth = { authorization: `Bearer ${token}` };
     assert.equal((await ext.req('GET', '/api/ext/config')).status, 401);
     const cfg = await ext.req('GET', '/api/ext/config', undefined, auth);
-    assert.deepEqual(cfg.body, { enabled: true, frequency: 2, playerName: 'Aarav', language: 'en' });
+    const { focusSkill, story, ...basic } = cfg.body;
+    assert.deepEqual(basic, { enabled: true, frequency: 2, playerName: 'Aarav', language: 'en' });
+    assert.equal(story.total, 34);
+    assert.ok(focusSkill === null || typeof focusSkill === 'string');
 
     const log = {
       id: 'log-1', ts: Date.now(), drillId: 'fake_prize_popup', skill: 'fraud', action: 'reported',
