@@ -12,7 +12,7 @@ import {
   FAMILY, FRIENDS, TEACHERS, channelSubscribers, currentObjective, dueHooks, findActivity, hooksToSchedule, isDone, migrateWorld,
   npcLocations, npcMarkers, npcOffer, npcReplays, openHomeMissions, pendingBeat, type Activity,
 } from '../state/story';
-import { absMinutes, buildThreads, dueScripts, FAMILY_THREADS, inPersonAfter, messageFlag, scriptById, unreadCount, type Clock } from '../state/phone';
+import { absMinutes, buildThreads, dueScripts, liveFlag, syncLive, FAMILY_THREADS, inPersonAfter, messageFlag, scriptById, unreadCount, type Clock } from '../state/phone';
 import * as WB from '../state/wellbeing';
 import { sfx, unlockAudio } from '../audio/sound';
 import { DialogueBox, type Choice } from '../ui/Dialogue';
@@ -35,7 +35,7 @@ import { buzz, deviceKind, lowerQuality } from '../state/device';
 import type { Reel } from '../ui/reelzFeed';
 import type { EngineCtx } from '../ui/engines/common';
 import { trp } from '@sajag/shared/src/i18nPhone';
-import { trS, choiceFlag, linesFor, REAL_WEB, CHOICES, endingFor } from '@sajag/shared';
+import { trS, choiceFlag, linesFor, REAL_WEB, CHOICES, endingFor, pickLive, type Skill as SkillT } from '@sajag/shared';
 import { FlightHud } from '../ui/FlightHud';
 import * as Wallet from '../state/wallet';
 import { useRides, type RideEngine } from '../ui/phone/useRides';
@@ -349,6 +349,7 @@ export function GamePage() {
   const deliver = (opts: { forceNight?: boolean; at?: number } = {}) => {
     const g = gameRef.current; if (!g) return [];
     const { progress, world } = psRef.current;
+    syncLive(world.flags);
     const due = dueScripts(progress, world.flags, g.getClock(), opts.forceNight);
     if (!due.length) return due;
     const at = opts.at ?? absMinutes(g.getClock());
@@ -357,6 +358,24 @@ export function GamePage() {
     setFlags(patch);
     return due;
   };
+  // Living situations: once per in-game day (after the first chapter), Saathi writes a fresh phone situation for this
+  // player: their hardest skill, where they are, what they chose before. Scoring stays with the template.
+  const liveAsked = useRef(-1);
+  useEffect(() => {
+    const { progress, world, recentEvents } = psRef.current;
+    if (!ready || liveAsked.current === clock.day || world.flags[liveFlag(clock.day)] || !progress.some((p) => p.chapterId === 's01' && p.status === 'completed')) return;
+    liveAsked.current = clock.day;
+    const by: Record<string, number[]> = {};
+    for (const e of recentEvents) if (e.skill !== 'wellbeing' || e.source === 'game') (by[e.skill] ??= []).push(e.quality);
+    const weak = Object.entries(by).filter(([, q]) => q.length >= 3).map(([s, q]) => [s, q.reduce((a, b) => a + b, 0) / q.length] as const).sort((a, b) => a[1] - b[1])[0];
+    const tpl = pickLive(clock.day, weak && weak[1] < 0.85 ? (weak[0] as SkillT) : null);
+    const chosen = Object.keys(CHOICES).filter((c) => world.flags[choiceFlag(c)]);
+    const place = (gameRef.current?.currentZone ?? 'home').replace(/_/g, ' ');
+    void backend.live({ playerId: player.id, kind: tpl.kind, place, choices: chosen, day: clock.day, language: lang, ageBand: player.ageBand })
+      .then((r) => setFlags({ [liveFlag(clock.day)]: JSON.stringify({ k: tpl.kind, s: r.sender, t: r.text, c: r.choices.map((c) => ({ id: c.id, l: c.label, f: c.feedback })) }) }))
+      .catch(() => { liveAsked.current = -1; });
+  }, [ready, clock.day]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** Story hooks: schedule the next ones, deliver the ones that are due. */
   const runHooks = (nowAbs: number, buzz = true) => {
     const { progress, world } = psRef.current;
@@ -941,6 +960,14 @@ export function GamePage() {
     worry: () => {
       // A signal for parents, not a decision: no reward, never the words.
       backend.postEvents(player.id, [{ id: uid(), playerId: player.id, ts: Date.now(), source: 'game', scenarioId: 'signal:worry', skill: 'wellbeing', outcome: 'partial', quality: 0.5, difficulty: 1, detail: 'Saathi noticed worry in something the player wrote' }]).catch(() => {});
+    },
+    feel: async (mood, text) => {
+      const r = await backend.feel({ playerId: player.id, mood, text: text || undefined, language: lang, ageBand: player.ageBand });
+      // Low or worried (or crisis words) is a signal for parents: the mood label only, never the words.
+      if (r.crisis || mood === 'low' || mood === 'worried') {
+        backend.postEvents(player.id, [{ id: uid(), playerId: player.id, ts: Date.now(), source: 'game', scenarioId: 'signal:worry', skill: 'wellbeing', outcome: 'partial', quality: 0.5, difficulty: 1, detail: `Feelings check-in: ${r.crisis ? 'needs support' : mood}` }]).catch(() => {});
+      }
+      return r;
     },
     send: (threadId, text, how, taskId) => {
       const at = nowAbs();

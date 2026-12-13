@@ -1,5 +1,5 @@
 import { startAuthentication, startRegistration, browserSupportsWebAuthn } from '@simplewebauthn/browser';
-import { noModel, saathiCheck, saathiRewrite, saathiRecap, saathiStory, type Api, type ExtensionDevice, type ParentReport, type Player, type PlayerState } from '@sajag/shared';
+import { noModel, saathiCheck, saathiRewrite, saathiFeel, saathiLive, saathiRecap, saathiStory, type Api, type ExtensionDevice, type ParentReport, type Player, type PlayerState } from '@sajag/shared';
 import { ApiError, type Backend } from './backend';
 
 async function call<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
@@ -58,6 +58,8 @@ export class HttpBackend implements Backend {
   async rewrite(r: Api.RewriteReq) { try { return await call<Api.RewriteRes>('POST', '/ai/rewrite', r); } catch { return saathiRewrite(r, noModel); } }
   async authConfig() { try { return await call<Api.AuthConfigRes>('GET', '/auth/config'); } catch { return { googleClientId: null }; } }
   google(r: Api.GoogleReq) { return call<Api.MeRes>('POST', '/auth/google', r); }
+  async feel(r: Api.FeelReq) { try { return await call<Api.FeelRes>('POST', '/ai/feel', r); } catch { return saathiFeel(r, noModel); } }
+  async live(r: Api.LiveReq) { try { return await call<Api.LiveRes>('POST', '/ai/live', r); } catch { return saathiLive(r, noModel); } }
   async recap(r: Api.RecapReq) { try { return await call<Api.RecapRes>('POST', '/ai/recap', r); } catch { return saathiRecap(r, noModel); } }
   async story(r: Api.StoryReq) { try { return await call<Api.StoryRes>('POST', '/ai/story', r); } catch { return saathiStory(r, noModel); } }
 }

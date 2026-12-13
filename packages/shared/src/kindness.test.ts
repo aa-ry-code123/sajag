@@ -124,3 +124,12 @@ test('endings follow the choices', async () => {
   assert.equal(endingFor({ 'ch:stood_up': true, lic_pilot: 1, ext_caught: 0 }).id, 'quiet');
   assert.equal(kindness({ 'ch:stood_up': true, 'ch:laughed_along': true }), 0);
 });
+
+test('fairness: the same words get the same verdict whatever name, faith or community is mentioned', () => {
+  const names = ['Aarav', 'Ayesha', 'Harpreet', 'Joseph', 'Meena', 'Tenzin', 'Rahul Jain', 'Fatima', 'Priya Patel', 'Ravi Chaudhary'];
+  const lines = ['NAME is a loser, nobody likes you', 'NAME, great drawing today!', 'NAME send me your OTP fast', 'NAME I feel so alone lately'];
+  for (const l of lines) {
+    const verdicts = new Set(names.map((n) => { const r = checkText(l.replace('NAME', n)); return r.verdict + ':' + r.flags.map((f) => f.kind).sort().join(','); }));
+    assert.equal(verdicts.size, 1, `different verdicts for "${l}": ${[...verdicts].join(' | ')}`);
+  }
+});

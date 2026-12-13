@@ -16,6 +16,8 @@ export interface PhoneSaathi {
   send: (threadId: string, text: string, how: SendHow, task?: string) => void;
   /** Saathi noticed worry in what the player wrote (counted for parents, words never kept). */
   worry: () => void;
+  /** Feelings check-in: Saathi's kind answer (the text is used for this answer only). */
+  feel: (mood: Api.Mood, text: string) => Promise<Api.FeelRes>;
 }
 
 export interface PhoneStudio {
@@ -279,5 +281,71 @@ export function StoryStudio({ lang, studio }: { lang: Lang; studio: PhoneStudio 
         </>
       )}
     </section>
+  );
+}
+
+// ---------- feelings check-in and breathing (Wellbeing app) ----------
+
+const MOODS: { id: Api.Mood; emoji: string }[] = [
+  { id: 'great', emoji: '😄' }, { id: 'okay', emoji: '🙂' }, { id: 'low', emoji: '😔' }, { id: 'worried', emoji: '😟' }, { id: 'angry', emoji: '😠' },
+];
+
+export function FeelingsCheckIn({ lang, saathi, onMaa, onHelp }: { lang: Lang; saathi: PhoneSaathi; onMaa?: () => void; onHelp?: () => void }) {
+  const t = makeT(lang);
+  const [mood, setMood] = useState<Api.Mood | null>(null);
+  const [text, setText] = useState('');
+  const [res, setRes] = useState<Api.FeelRes | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [breathing, setBreathing] = useState(false);
+  const ask = async (m: Api.Mood, words: string) => {
+    setBusy(true);
+    try { setRes(await saathi.feel(m, words)); } finally { setBusy(false); }
+  };
+  return (
+    <section className="feel" aria-label={t('feelTitle')}>
+      <h3 className="feel-h">{t('feelTitle')}</h3>
+      <div className="feel-moods" role="radiogroup">
+        {MOODS.map((m) => (
+          <button key={m.id} type="button" role="radio" aria-checked={mood === m.id} className={mood === m.id ? 'on' : ''}
+            onClick={() => { setMood(m.id); setRes(null); setText(''); setBreathing(false); void ask(m.id, ''); }}>
+            <span aria-hidden="true">{m.emoji}</span><small>{t(`feel_${m.id}` as PhoneStrKey)}</small>
+          </button>
+        ))}
+      </div>
+      {busy && <p className="feel-wait">…</p>}
+      {res && !busy && (
+        <div className={`feel-reply${res.crisis ? ' crisis' : ''}`}>
+          <p>{res.reply}</p>
+          {res.crisis && <Helplines lang={lang} onMaa={onMaa} onHelp={onHelp} />}
+        </div>
+      )}
+      {mood && !res?.crisis && (
+        <form className="feel-more" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void ask(mood, text); setText(''); }}>
+          <input value={text} maxLength={300} onChange={(e) => setText(e.target.value)} placeholder={t('feelMore')} aria-label={t('feelMore')} />
+          <button type="submit" className="btn small" disabled={busy || !text.trim()}>{t('feelSend')}</button>
+        </form>
+      )}
+      {res?.breathe && !breathing && <button type="button" className="btn small ghost" onClick={() => setBreathing(true)}>🌬️ {t('breathe')}</button>}
+      {breathing && <Breathe lang={lang} onDone={() => setBreathing(false)} />}
+    </section>
+  );
+}
+
+/** Box breathing: 4 s in, 4 s hold, 4 s out, five rounds (one minute). */
+function Breathe({ lang, onDone }: { lang: Lang; onDone: () => void }) {
+  const t = makeT(lang);
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (step >= 15) return;
+    const id = setTimeout(() => setStep((s) => s + 1), 4000);
+    return () => clearTimeout(id);
+  }, [step]);
+  const phase = step >= 15 ? 'done' : (['in', 'hold', 'out'] as const)[step % 3];
+  return (
+    <div className={`breathe ${phase}`} role="status" aria-live="polite">
+      <div className="breathe-ball" aria-hidden="true" />
+      <p>{phase === 'in' ? t('breatheIn') : phase === 'hold' ? t('breatheHold') : phase === 'out' ? t('breatheOut') : t('breatheDone')}</p>
+      {phase === 'done' && <button type="button" className="btn small" onClick={onDone}>OK</button>}
+    </div>
   );
 }

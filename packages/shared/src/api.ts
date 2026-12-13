@@ -109,6 +109,15 @@ export namespace Api {
   // POST /api/auth/google  (parents) -> MeRes; 409 consent_needed for a new family without consent
   export interface GoogleReq { credential: string; consent?: boolean; guardianName?: string }
 
+  // POST /api/ai/live   (a fresh situation for today: AI writes the words, the template decides what is safe)
+  export interface LiveReq { playerId: string; kind: string; place: string; choices: string[]; day: number; language: Lang; ageBand: AgeBand }
+  export interface LiveRes { sender: string; text: string; choices: { id: string; good: boolean; label: string; feedback: string }[]; source: 'ai' | 'template' }
+
+  // POST /api/ai/feel   (feelings check-in: a kind, short answer and a small step; crisis words get helplines, no model)
+  export type Mood = 'great' | 'okay' | 'low' | 'worried' | 'angry';
+  export interface FeelReq { playerId: string; mood: Mood; text?: string; language: Lang; ageBand: AgeBand }
+  export interface FeelRes { reply: string; breathe: boolean; crisis: boolean; source: 'ai' | 'template' }
+
   // POST /api/ai/recap   (Saathi retells the player's remembered choices as a new beat starts)
   export interface RecapReq { playerId: string; beat: string; choices: string[]; language: Lang; ageBand: AgeBand; /** At the award: write the epilogue for this ending. */ ending?: string }
   export interface RecapRes { line: string; source: 'ai' | 'template' }

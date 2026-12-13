@@ -33,6 +33,8 @@ export interface Backend {
   rewrite(r: Api.RewriteReq): Promise<Api.RewriteRes>;
   story(r: Api.StoryReq): Promise<Api.StoryRes>;
   recap(r: Api.RecapReq): Promise<Api.RecapRes>;
+  live(r: Api.LiveReq): Promise<Api.LiveRes>;
+  feel(r: Api.FeelReq): Promise<Api.FeelRes>;
   /** Google sign-in client id, or null when it is off (always null on-device). */
   authConfig(): Promise<Api.AuthConfigRes>;
   google(r: Api.GoogleReq): Promise<Api.MeRes>;

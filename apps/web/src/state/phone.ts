@@ -6,7 +6,7 @@
 //   pw:<id> = JSON {ok, f} result of a "write a reply" task (f = Saathi's feedback; the player's words are a dm: message)
 //   ck:<id> = the player checked this message with Saathi (so the check is counted once)
 // Beat and side-story hooks are phone messages too (id hook_<itemId>); story.ts decides when they come.
-import { PHONE_SCRIPTS, PHONE_THREADS, SAGA, SAGA_IN_PERSON, SAGA_THREADS, type ChapterProgress, type PhoneScript, type WorldState } from '@sajag/shared';
+import { liveTemplate, PHONE_SCRIPTS, PHONE_THREADS, SAGA, SAGA_IN_PERSON, SAGA_THREADS, type ChapterProgress, type PhoneScript, type WorldState } from '@sajag/shared';
 import { BEATS, SIDES, contentVersion } from './content';
 
 type Flags = WorldState['flags'];
@@ -37,10 +37,36 @@ function hookScripts(): PhoneScript[] {
   return [...BEATS(), ...SIDES()].filter((x) => x.hook).map((x) => ({ id: 'hook_' + x.id, thread: x.hook!.thread, after: HOOK, text: x.hook!.text }));
 }
 
+// ---------- living situations (written by Saathi each day; content/live.ts) ----------
+// Saved in world flags as 'lv:<day>' = {k: kind, s: sender, t: text, c: [{id, l: label, f: feedback}]}. Which answer
+// is safe always comes from the template, never from the saved words.
+let live: PhoneScript[] = [];
+let liveKey = '';
+export const liveFlag = (day: number) => 'lv:' + day;
+export function syncLive(flags: Flags) {
+  const keys = Object.keys(flags).filter((k) => k.startsWith('lv:')).sort();
+  const key = keys.map((k) => k + flags[k]).join('|');
+  if (key === liveKey) return;
+  liveKey = key;
+  live = [];
+  for (const k of keys) {
+    try {
+      const d = JSON.parse(String(flags[k])) as { k: string; s: string; t: string; c: { id: string; l: string; f: string }[] };
+      const tpl = liveTemplate(d.k);
+      if (!tpl) continue;
+      const day = k.slice(3), thread = 'lv_' + day;
+      PHONE_THREADS[thread] = { name: d.s, subtitle: tpl.unknown ? 'Not in your contacts' : 'New chat', color: '#5c6bc0', unknown: tpl.unknown };
+      live.push({ id: 'live_' + day, thread, after: 'start', skill: tpl.skill, text: d.t,
+        choices: tpl.choices.map((c) => { const w = d.c.find((x) => x.id === c.id); return { id: c.id, good: c.good, label: w?.l || c.label, feedback: w?.f || c.feedback }; }) });
+    } catch { /* a damaged save: skip that day */ }
+  }
+  cache = null;
+}
+
 let cache: { v: number; all: PhoneScript[]; byId: Map<string, PhoneScript> } | null = null;
 function scripts() {
   if (!cache || cache.v !== contentVersion()) {
-    const all = [...PHONE_SCRIPTS, ...sagaScripts(), ...hookScripts()];
+    const all = [...PHONE_SCRIPTS, ...sagaScripts(), ...hookScripts(), ...live];
     cache = { v: contentVersion(), all, byId: new Map(all.map((s) => [s.id, s])) };
   }
   return cache;
@@ -99,6 +125,7 @@ export const messageFlag = (id: string, thread: string, text: string, at: number
   ({ ['dm:' + id]: JSON.stringify({ t: thread, x: text, a: at, ...(mine ? { m: 1 } : {}) }) });
 
 export function buildThreads(flags: Flags): ThreadView[] {
+  syncLive(flags);
   const threads = new Map<string, ThreadView>();
   const dyn = dynMessages(flags);
   const arrived = allScripts().filter((s) => typeof flags['pm:' + s.id] === 'number')

@@ -17,4 +17,5 @@ export * from './content/caseboard';
 export * from './content/choices';
 export * from './content/realweb';
 export * from './content/endings';
+export * from './content/live';
 export * from './i18nSchool';

@@ -10,7 +10,7 @@ import {
 } from './phone/kit';
 import { RideApp, type PhoneRide, type RideQuoteView, type RideReceipt, type RideDest } from './phone/RideApp';
 import { WalletApp, type PhoneWallet } from './phone/WalletApp';
-import { SaathiCheck, SaathiComposer, SaathiTask, StoryStudio, type PhoneSaathi, type PhoneStudio } from './phone/Saathi';
+import { FeelingsCheckIn, SaathiCheck, SaathiComposer, SaathiTask, StoryStudio, type PhoneSaathi, type PhoneStudio } from './phone/Saathi';
 import type { RideKind } from './phone/kit';
 
 export type { PhoneRide, RideQuoteView, RideReceipt, PhoneWallet, RideKind, PhoneSaathi, PhoneStudio };
@@ -568,6 +568,7 @@ export function Phone(props: PhoneProps) {
       <>
         {header(t('appWellbeing'))}
         <div className="ph-body ph-wb">
+          {props.saathi && <FeelingsCheckIn lang={lang} saathi={props.saathi} onMaa={messageMaa} onHelp={() => openApp('help')} />}
           <section className="ph-wb-today">
             <p>{t('wbToday')}</p>
             <h3>{hm(w.screenMin)}</h3>

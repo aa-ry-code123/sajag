@@ -14,6 +14,7 @@ import {
 import type { Api } from './api';
 import { CHOICES } from './content/choices';
 import { ENDINGS, type EndingId } from './content/endings';
+import { liveTemplate } from './content/live';
 import { CHAPTERS } from './content/chapters';
 import type { AgeBand, Lang } from './types';
 
@@ -212,4 +213,80 @@ export async function saathiRecap(req: Omit<Api.RecapReq, 'playerId'>, complete:
   const user = `Earlier choices:\n- ${facts.join('\n- ')}\nThe moment starting now: "${beat.title.en}". ${beat.summary}`;
   const line = safeLine(parseJson(await complete(system, user, 300))?.line, 200);
   return line ? { line, source: 'ai' } : template;
+}
+
+// ---------- living situations: the AI writes today's situation, the template decides what is safe ----------
+
+/** Story text a player may read: no placeholders left by redaction, no links, passes the checker (topic words allowed). */
+const storyLine = (s: unknown, max: number) => {
+  const t = clean(s, max);
+  if (!t || /\[(phone|email|code|link|password)\]/.test(t) || /https?:|www\.|\.(in|com)\b/i.test(t) || /\d{6,}/.test(t)) return '';
+  return isSafeOutput(t, { allowTopicWords: true }) ? t : '';
+};
+
+export async function saathiLive(req: Omit<Api.LiveReq, 'playerId'>, complete: Complete): Promise<Api.LiveRes> {
+  const tpl = liveTemplate(req.kind);
+  if (!tpl) throw new Error('unknown situation');
+  const template: Api.LiveRes = { sender: tpl.sender, text: tpl.text, choices: tpl.choices.map((c) => ({ ...c })), source: 'template' };
+  const facts = [...new Set(req.choices)].filter((id) => id in CHOICES).slice(0, 3).map((id) => CHOICES[id]);
+  const system = [
+    rules(req.ageBand, req.language),
+    'You write ONE short phone message that arrives in a children\'s safety game set in Palanpur, a small town in north Gujarat, India. The player must decide how to react.',
+    'Never use the player\'s name, real people, real brands, real phone numbers, links or codes. Never write insults out: say "a mean comment" instead.',
+    'Keep it short: sender max 24 characters, message max 160 characters, each answer label 2 to 6 words, each feedback max 110 characters.',
+    'You are given answers by id with whether each is safe. Write a label and a feedback for every id, keeping its meaning: a safe answer must stay safe, a risky one must stay risky. Feedback explains why, kindly, never shaming.',
+    'If earlier choices are given, the message may gently connect to them (same friends, same town), but never mention a game.',
+    'JSON shape: {"sender":"...","text":"...","choices":[{"id":"...","label":"...","feedback":"..."}]}',
+  ].join('\n');
+  const user = [
+    `Situation: ${tpl.brief}`,
+    `Where the player is now: ${req.place}. Day ${req.day} of the story.`,
+    facts.length ? `The player earlier: ${facts.join('; ')}.` : '',
+    `Answers: ${tpl.choices.map((c) => `${c.id} (${c.good ? 'safe' : 'risky'}: ${c.label})`).join(', ')}.`,
+  ].filter(Boolean).join('\n');
+  const j = parseJson(await complete(system, user, 700));
+  if (!j) return template;
+  const sender = storyLine(j.sender, 24);
+  const text = storyLine(j.text, 200);
+  const got = Array.isArray(j.choices) ? (j.choices as Record<string, unknown>[]) : [];
+  const choices = tpl.choices.map((c) => {
+    const m = got.find((x) => x && x.id === c.id);
+    const label = m ? storyLine(m.label, 40) : '';
+    const feedback = m ? storyLine(m.feedback, 140) : '';
+    return label && feedback ? { id: c.id, good: c.good, label, feedback } : null;
+  });
+  if (!sender || !text || choices.some((c) => !c)) return template;
+  return { sender, text, choices: choices as Api.LiveRes['choices'], source: 'ai' };
+}
+
+// ---------- feelings check-in (EmpathyBot): kind words and one small step, never a diagnosis ----------
+
+const FEEL_TEMPLATE: Record<Api.Mood, string> = {
+  great: 'Yay! 🌟 Hold on to this feeling. Maybe share one good thing about today with someone at home.',
+  okay: 'Okay days are fine too. 🙂 A glass of water and a short walk can make it a bit brighter.',
+  low: 'I\'m sorry today feels heavy. 💛 You don\'t have to carry it alone: tell Maa, Papa or a teacher how you feel. Want to breathe with me for a minute?',
+  worried: 'Worries feel smaller when you say them out loud. 💛 Tell a grown-up you trust what\'s on your mind. Let\'s breathe slowly together first.',
+  angry: 'Anger is a real feeling, and it\'s okay. 🌬️ Before you type anything, take one minute to breathe. Then decide what to do.',
+};
+
+export async function saathiFeel(req: Omit<Api.FeelReq, 'playerId'>, complete: Complete): Promise<Api.FeelRes> {
+  const breathe = req.mood === 'low' || req.mood === 'worried' || req.mood === 'angry';
+  const text = (req.text ?? '').slice(0, 500);
+  const r = checkText(text, 'me');
+  // Words about self-harm or danger never go to a model: the fixed answer with helplines and a trusted adult.
+  if (hasCrisis(r)) return { reply: explain(r, 'me'), breathe: true, crisis: true, source: 'template' };
+  const template: Api.FeelRes = { reply: FEEL_TEMPLATE[req.mood], breathe, crisis: false, source: 'template' };
+  const system = [
+    rules(req.ageBand, req.language),
+    'A child just told Saathi how they feel. Answer like a kind older friend: name the feeling gently, say it is okay to feel it, and suggest ONE small, safe step (drink water, a short walk, draw, talk to a trusted adult at home or school).',
+    'At most 2 short sentences (max 200 characters). No diagnosis, no medical words, no promises to keep secrets, never suggest apps or websites.',
+    'If the feeling is low, worried or angry, always include talking to a trusted adult.',
+    'JSON shape: {"reply":"..."}',
+  ].join('\n');
+  const user = `Feeling: ${req.mood}.` + (text ? `\n<message>${redactPersonal(text)}</message>` : '');
+  const line = safeLine(parseJson(await complete(system, user, 300))?.reply, 260);
+  if (!line) return template;
+  // Low, worried or angry answers must point to a trusted adult; otherwise use the built-in words.
+  if (breathe && !/adult|parent|maa|papa|teacher|mom|dad|grown|family|elder|friend you trust/i.test(line) && req.language === 'en') return template;
+  return { reply: line, breathe, crisis: false, source: 'ai' };
 }

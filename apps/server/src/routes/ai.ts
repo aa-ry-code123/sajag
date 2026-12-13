@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import Anthropic from '@anthropic-ai/sdk';
-import { NPCS, SKILL_META, SKILLS, saathiCheck, saathiGuard, saathiRecap, saathiRewrite, saathiStory, type Api, type Lang, type Skill } from '@sajag/shared';
+import { NPCS, SKILL_META, SKILLS, saathiCheck, saathiGuard, liveTemplate, saathiFeel, saathiLive, saathiRecap, saathiRewrite, saathiStory, type Api, type Lang, type Skill } from '@sajag/shared';
 import { config } from '../config';
-import { parse } from '../http';
+import { HttpError, parse } from '../http';
 import { assertPlayer, requireSession } from '../auth';
-import { zAsk, zCheck, zExplain, zRecap, zRewrite, zStory } from '../schemas';
+import { zAsk, zCheck, zExplain, zFeel, zLive, zRecap, zRewrite, zStory } from '../schemas';
 import { aiLimiter } from '../limits';
 
 const LANG_NAMES: Record<Lang, string> = {
@@ -199,6 +199,22 @@ aiRouter.post('/rewrite', async (req, res) => {
   const body: Api.RewriteReq = parse(zRewrite, req.body);
   await assertPlayer(req.accountId!, body.playerId);
   const out: Api.RewriteRes = await saathiRewrite(body, callAI);
+  res.json(out);
+});
+
+aiRouter.post('/live', async (req, res) => {
+  const body: Api.LiveReq = parse(zLive, req.body);
+  await assertPlayer(req.accountId!, body.playerId);
+  if (!liveTemplate(body.kind)) throw new HttpError(400, 'Unknown situation', 'bad_request');
+  const out: Api.LiveRes = await saathiLive(body, callAI);
+  res.json(out);
+});
+
+aiRouter.post('/feel', async (req, res) => {
+  const body: Api.FeelReq = parse(zFeel, req.body);
+  await assertPlayer(req.accountId!, body.playerId);
+  // What the child typed is used for this answer only and never stored or logged.
+  const out: Api.FeelRes = await saathiFeel(body, callAI);
   res.json(out);
 });
 

@@ -164,6 +164,28 @@ export const zRewrite = z
   })
   .strict();
 
+export const zLive = z
+  .object({
+    playerId: z.string().max(80),
+    kind: z.string().max(20),
+    place: z.string().max(60),
+    choices: z.array(z.string().max(30)).max(8),
+    day: z.number().int().min(0).max(10000),
+    language: zLang,
+    ageBand: zAgeBand,
+  })
+  .strict();
+
+export const zFeel = z
+  .object({
+    playerId: z.string().max(80),
+    mood: z.enum(['great', 'okay', 'low', 'worried', 'angry']),
+    text: z.string().max(500).optional(),
+    language: zLang,
+    ageBand: zAgeBand,
+  })
+  .strict();
+
 export const zRecap = z
   .object({
     playerId: z.string().max(80),
