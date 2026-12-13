@@ -18,7 +18,7 @@ const LANG_NAMES: Record<Lang, string> = {
 
 const AI_TIMEOUT_MS = 8000;
 const client = config.anthropicKey ? new Anthropic({ apiKey: config.anthropicKey, timeout: AI_TIMEOUT_MS, maxRetries: 1 }) : null;
-export const aiEnabled = () => client !== null;
+export const aiEnabled = () => client !== null || !!config.geminiKey;
 
 function systemPrompt(ageBand: string, language: Lang, persona: string) {
   return [
@@ -58,6 +58,35 @@ async function callClaude(system: string, user: string, maxTokens = 1024): Promi
     return null;
   }
 }
+
+/** Gemini through Google's REST API. Same contract as callClaude: the text, or null on any failure. */
+async function callGemini(system: string, user: string, maxTokens = 1024): Promise<string | null> {
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.geminiModel)}:generateContent`;
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': config.geminiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: 'user', parts: [{ text: user }] }],
+        // Room for the model's own thinking on top of the answer.
+        generationConfig: { maxOutputTokens: maxTokens + 1024, temperature: 0.7 },
+      }),
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+    });
+    if (!r.ok) { console.warn('AI unavailable:', r.status, (await r.text()).slice(0, 200)); return null; }
+    const d = (await r.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
+    const text = (d.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('').trim();
+    return text || null;
+  } catch (e) {
+    console.warn('AI unavailable:', (e as Error).message);
+    return null;
+  }
+}
+
+/** Gemini when its key is set, otherwise Claude. Every call still goes through the Saathi checks. */
+const callAI = (system: string, user: string, maxTokens?: number) =>
+  config.geminiKey ? callGemini(system, user, maxTokens) : callClaude(system, user, maxTokens);
 
 // ---------- Template fallbacks (gameplay never depends on AI) ----------
 
@@ -130,7 +159,7 @@ aiRouter.post('/explain', async (req, res) => {
   await assertPlayer(req.accountId!, body.playerId);
   const meta = SKILL_META[body.skill as Skill];
   // Only game text goes in here (no child's words), so the guard's job is the output filter.
-  const out: Api.ExplainRes = await saathiGuard('', () => callClaude(
+  const out: Api.ExplainRes = await saathiGuard('', () => callAI(
     systemPrompt('11-13', body.language, 'Vishal Sir, the friendly computer teacher'),
     [
       `Topic: ${meta ? meta.name.en : body.skill}.`,
@@ -153,7 +182,7 @@ aiRouter.post('/ask', async (req, res) => {
   const body: Api.AskReq = parse(zAsk, req.body);
   await assertPlayer(req.accountId!, body.playerId);
   // Saathi guards the free question too: crisis gate, redaction before the model, output filter after.
-  const out: Api.AskRes = await saathiGuard(body.question, (q) => callClaude(systemPrompt(body.ageBand, body.language, persona(body.npc)), q), templateAsk(body.question));
+  const out: Api.AskRes = await saathiGuard(body.question, (q) => callAI(systemPrompt(body.ageBand, body.language, persona(body.npc)), q), templateAsk(body.question));
   res.json(out);
 });
 
@@ -162,27 +191,27 @@ aiRouter.post('/ask', async (req, res) => {
 aiRouter.post('/check', async (req, res) => {
   const body: Api.CheckReq = parse(zCheck, req.body);
   await assertPlayer(req.accountId!, body.playerId);
-  const out: Api.CheckRes = await saathiCheck(body, callClaude);
+  const out: Api.CheckRes = await saathiCheck(body, callAI);
   res.json(out);
 });
 
 aiRouter.post('/rewrite', async (req, res) => {
   const body: Api.RewriteReq = parse(zRewrite, req.body);
   await assertPlayer(req.accountId!, body.playerId);
-  const out: Api.RewriteRes = await saathiRewrite(body, callClaude);
+  const out: Api.RewriteRes = await saathiRewrite(body, callAI);
   res.json(out);
 });
 
 aiRouter.post('/recap', async (req, res) => {
   const body: Api.RecapReq = parse(zRecap, req.body);
   await assertPlayer(req.accountId!, body.playerId);
-  const out: Api.RecapRes = await saathiRecap(body, callClaude);
+  const out: Api.RecapRes = await saathiRecap(body, callAI);
   res.json(out);
 });
 
 aiRouter.post('/story', async (req, res) => {
   const body: Api.StoryReq = parse(zStory, req.body);
   await assertPlayer(req.accountId!, body.playerId);
-  const out: Api.StoryRes = await saathiStory(body, callClaude);
+  const out: Api.StoryRes = await saathiStory(body, callAI);
   res.json(out);
 });

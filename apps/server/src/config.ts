@@ -20,6 +20,9 @@ export const config = {
   /** OAuth client id for Sign in with Google (empty = the Google button is hidden). */
   googleClientId: process.env.GOOGLE_CLIENT_ID ?? '',
   anthropicKey: process.env.ANTHROPIC_API_KEY ?? '',
+  /** Google Gemini key (free tier works). When set, Saathi uses Gemini instead of Claude. */
+  geminiKey: process.env.GEMINI_API_KEY ?? '',
+  geminiModel: process.env.GEMINI_MODEL ?? 'gemini-2.5-flash',
   aiModel: process.env.AI_MODEL ?? 'claude-opus-5-5',
   /** Number of proxies in front of the server (e.g. 2 for Vercel rewrite + Railway edge), so req.ip is the visitor's. */
   trustProxy: Math.max(0, Number(process.env.TRUST_PROXY ?? 0) || 0),
