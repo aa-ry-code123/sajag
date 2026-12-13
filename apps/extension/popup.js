@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const send = (msg) => chrome.runtime.sendMessage(msg);
 const DRILL_NAMES = {
-  kbc_lottery: 'Lottery prize pop-up', fake_virus_alert: 'Fake virus alert', free_diamonds: 'Free diamonds generator',
+  kbc_lottery: 'Lottery prize pop-up', notify_spam: '"Allow notifications" trick', mod_apk: 'Game mod app download', upi_collect: 'UPI "enter PIN to receive"', fake_captcha: 'Fake robot check', vote_hack: 'Hacked friend asking for a vote', fake_virus_alert: 'Fake virus alert', free_diamonds: 'Free diamonds generator',
   lookalike_login: 'Lookalike login', sim_kyc_block: 'SIM/KYC block SMS', deepfake_invest_ad: 'Deepfake investment ad',
   stranger_request: 'Stranger friend request', viral_forward: 'Viral fake forward', screen_time_nudge: 'Screen-time check-in',
 };

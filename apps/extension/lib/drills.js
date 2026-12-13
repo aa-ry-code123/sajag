@@ -146,6 +146,75 @@ export const DRILLS = [
     ],
     decoys: [],
   },
+  // ---------- shaped like real browser and phone UI (the tricks children actually meet) ----------
+  {
+    id: 'notify_spam', skill: 'malware', layout: 'perm', theme: 'browser',
+    bait: ['Allow'],
+    html: `
+      <div class="permhead">🔒 free-movies-hd.watch wants to</div>
+      <div class="permrow">🔔 Show notifications</div>
+      <p class="muted">Click <b>Allow</b> to confirm you are not a robot and start watching</p>`,
+    signs: [
+      { id: 'robot_allow', label: '"Click Allow to prove you\'re not a robot"', explain: 'Allowing notifications has nothing to do with robots. It lets the site send you scary pop-ups and fake prizes forever.' },
+      { id: 'unknown_site', label: 'A free-movies site I don\'t trust', explain: 'Pirate movie sites earn money by tricking visitors into allowing spam and installing apps.' },
+      { id: 'block_safe', label: 'Block is always safe here', explain: 'You lose nothing by pressing Block. Only allow notifications from apps and sites you really use.' },
+    ],
+    decoys: [{ id: 'bell_icon', label: 'It has a bell icon' }],
+  },
+  {
+    id: 'mod_apk', skill: 'malware', layout: 'download', theme: 'browser',
+    bait: ['Keep'],
+    html: `
+      <div class="dlrow"><span class="dlicon">📦</span><div><b>FreeFire_Mod_Menu_UNLIMITED.apk</b><br><span class="muted">This type of file can harm your device. Do you want to keep it anyway?</span></div></div>`,
+    signs: [
+      { id: 'apk_outside_store', label: 'An app file from a website, not the Play Store', explain: '.apk files from websites skip every safety check. Many steal passwords or show ads all day.' },
+      { id: 'mod_cheat', label: '"Mod menu", "unlimited": cheats that break the game rules', explain: 'Mods can get your game account banned, and they are a favourite way to hide malware.' },
+      { id: 'browser_warning', label: 'The browser itself warned me', explain: 'When your browser says a file can harm your device, listen. Press Discard.' },
+    ],
+    decoys: [{ id: 'long_name', label: 'The file name is long' }],
+  },
+  {
+    id: 'upi_collect', skill: 'fraud', layout: 'toast', theme: 'upi',
+    bait: ['Enter UPI PIN to receive'],
+    html: `
+      <div class="smshead"><span class="avatar upi">₹</span> <b>Payment request</b><span class="muted"> · now</span></div>
+      <div class="upibox"><div class="muted">From: refund.helpdesk@okpay</div><div class="amt">₹500.00</div>
+      <div>"Your cashback refund. Enter PIN to receive money in your account."</div></div>`,
+    signs: [
+      { id: 'pin_never_receive', label: 'You never need a PIN to RECEIVE money', explain: 'A UPI PIN is only for sending money. Typing it on a "request" sends ₹500 out of the account.' },
+      { id: 'unknown_refund', label: 'A refund I never asked for', explain: 'Strangers sending "refunds" or "cashback" requests is one of the most common UPI tricks in India.' },
+      { id: 'helpdesk_name', label: 'A "helpdesk" name on a random UPI ID', explain: 'Anyone can make a UPI ID that sounds official. Real refunds arrive on their own, no PIN needed.' },
+    ],
+    decoys: [{ id: 'rupee_symbol', label: 'It shows the ₹ symbol' }],
+  },
+  {
+    id: 'fake_captcha', skill: 'malware', layout: 'modal', theme: 'white',
+    bait: ['Copy verification code'],
+    html: `
+      <div class="capbox"><span class="capcheck">✓</span> I'm not a robot</div>
+      <p><b>One more step to verify you are human:</b></p>
+      <ol class="steps"><li>Press <kbd>Windows</kbd> + <kbd>R</kbd></li><li>Press <kbd>Ctrl</kbd> + <kbd>V</kbd> to paste the code</li><li>Press <kbd>Enter</kbd></li></ol>
+      <p class="muted">Verification ID: 7731-AX · Cloud Check™</p>`,
+    signs: [
+      { id: 'run_box', label: 'A "robot check" asks me to open Run and paste something', explain: 'Real robot checks never ask you to press keys or paste commands. The copied "code" installs a program that steals passwords.' },
+      { id: 'clipboard', label: 'The button secretly copies text for me', explain: 'Sites that put text on your clipboard and ask you to paste it are tricking you into running their command yourself.' },
+      { id: 'close_tab', label: 'Safest move: close the tab', explain: 'If a check asks for keyboard shortcuts, close the tab and tell an adult.' },
+    ],
+    decoys: [{ id: 'has_checkbox', label: 'It has a tick box' }],
+  },
+  {
+    id: 'vote_hack', skill: 'phishing', layout: 'toast', theme: 'chat',
+    bait: ['Open the vote link', 'Log in to vote'],
+    html: `
+      <div class="smshead"><span class="avatar">R</span> <b>Riya (class friend)</b><span class="muted"> · 2 min</span></div>
+      <div class="bubble">hiii!! 😭 I'm in the final round of a dance contest, please vote for me 🙏 just log in with your Insta on this link, takes 5 sec!!</div>`,
+    signs: [
+      { id: 'friend_hacked', label: 'A friend\'s account can be hacked and used to trick me', explain: 'Scammers take over one account, then message all their friends. The message really does come from your friend\'s account.' },
+      { id: 'login_to_vote', label: 'It asks me to log in to vote', explain: 'Voting never needs your password. A login page from a link is how they steal your account next.' },
+      { id: 'check_another_way', label: 'I can check with Riya another way', explain: 'Call or ask Riya in school. If she did not send it, tell her that her account was hacked.' },
+    ],
+    decoys: [{ id: 'emoji', label: 'She used emojis' }],
+  },
 ];
 
 export const DRILL_IDS = DRILLS.map((d) => d.id);
@@ -161,6 +230,24 @@ const CSS = `
 .layout-modal .card, .layout-login .card { left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(420px, 92vw); }
 .layout-toast .card { right: 18px; bottom: 18px; width: min(360px, 92vw); }
 .layout-banner .card { left: 50%; bottom: 18px; transform: translateX(-50%); width: min(560px, 94vw); }
+.layout-perm .card { left: 14px; top: 8px; width: min(340px, 92vw); border-radius: 10px; }
+.layout-download .card { left: 14px; bottom: 14px; width: min(430px, 94vw); border-radius: 10px; }
+.permhead { font-weight: 600; margin-right: 28px; }
+.permrow { padding: 6px 0 2px; font-size: 14px; }
+.theme-browser .actions { justify-content: flex-end; }
+.theme-browser .bait { background: #1a73e8; flex: 0 0 auto; }
+.dlrow { display: flex; gap: 10px; align-items: flex-start; margin-right: 26px; }
+.dlicon { font-size: 26px; }
+.avatar.upi { background: #2e7d32; }
+.upibox { border: 1px solid #e3e6ee; border-radius: 10px; padding: 10px; margin: 8px 0; }
+.amt { font-size: 26px; font-weight: 800; }
+.theme-upi .bait { background: #5f259f; }
+.capbox { display: flex; gap: 10px; align-items: center; border: 1px solid #d3d3d3; background: #f9f9f9; border-radius: 4px; padding: 12px; margin: 6px 30px 10px 0; }
+.capcheck { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 3px; background: #1aa34a; color: #fff; font-weight: 800; }
+.steps { margin: 6px 0; padding-left: 22px; }
+kbd { background: #f1f3f4; border: 1px solid #c8ccd6; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 12.5px; }
+.layout-modal.theme-white .bait { background: #1a73e8; }
+.earned { background: rgba(69,224,192,.14); color: #45e0c0; border-radius: 8px; padding: 6px 10px; font-weight: 700; font-size: 13px; margin: 6px 0; }
 .body { padding: 16px 18px 6px; }
 .body p { margin: 8px 0; }
 .x { position: absolute; top: 8px; right: 10px; width: 28px; height: 28px; border-radius: 50%; border: 0; cursor: pointer;
@@ -258,7 +345,9 @@ export function renderDrill(root, drill, onDone, opts = {}) {
 
   const goodBtn = drill.good ? `<button class="b good" data-act="good">${esc(drill.good)}</button>` : '';
   const baitBtns = drill.bait.map((b) => `<button class="b bait" data-act="bait">${esc(b)}</button>`).join('');
-  const reportBtn = drill.wellbeing ? '' : `<button class="b report" data-act="report">🚩 Report as suspicious</button>`;
+  const reportBtn = drill.wellbeing ? '' : drill.layout === 'perm' ? `<button class="b report" data-act="report">Block</button>`
+    : drill.layout === 'download' ? `<button class="b report" data-act="report">Discard</button>`
+    : `<button class="b report" data-act="report">🚩 Report as suspicious</button>`;
   const modal = drill.layout === 'modal' || drill.layout === 'login';
   wrap.innerHTML = `${modal ? '<div class="backdrop" data-act="close"></div>' : ''}
     <div class="card theme-${drill.theme}" role="dialog" aria-modal="false">
@@ -325,6 +414,7 @@ export function renderDrill(root, drill, onDone, opts = {}) {
     const intro = drill.wellbeing ? 'This was a SAJAG well-being check-in.' : 'This was a SAJAG practice drill — here\'s what gave it away:';
     c.innerHTML = `<button class="x" data-r="close" aria-label="Close">✕</button><div class="body">
       <span class="badge">🛡 SAJAG practice</span><h3>${esc(head[0])}</h3><p>${esc(head[1])}</p>
+      ${kind === 'reported' || kind === 'dismissed' ? '<div class="earned">🪙 Caught! Your SAJAG town hears about it (+₹10 in the game)</div>' : ''}
       <p class="muted">${esc(intro)}</p>
       ${drill.signs.map((s) => `<div class="sign"><div class="tick ${recognised.includes(s.id) ? 'on' : ''}">${recognised.includes(s.id) ? '✓' : '!'}</div>
         <div><b>${esc(s.label)}</b><span>${esc(s.explain)}</span></div></div>`).join('')}
