@@ -10,6 +10,7 @@ import {
 } from './phone/kit';
 import { RideApp, type PhoneRide, type RideQuoteView, type RideReceipt, type RideDest } from './phone/RideApp';
 import { WalletApp, type PhoneWallet } from './phone/WalletApp';
+import { TownLive, type PhoneTown } from './phone/TownLive';
 import { FeelingsCheckIn, SaathiCheck, SaathiComposer, SaathiTask, StoryStudio, type PhoneSaathi, type PhoneStudio } from './phone/Saathi';
 import type { RideKind } from './phone/kit';
 
@@ -34,7 +35,7 @@ export interface PhonePlace { id: string; name: string; area: 'Home' | 'School' 
   /** The map offers a ride to this place (false inside the building you are already in). */
   auto?: boolean }
 export interface PhoneContact { id: string; name: string; role: string; color?: string; tip: string /* what they say when you "call" */ }
-export type PhoneApp = 'home' | 'messages' | 'map' | 'case' | 'calls' | 'help' | 'reelz' | 'wellbeing' | 'ride' | 'channel' | 'wallet';
+export type PhoneApp = 'home' | 'messages' | 'map' | 'case' | 'calls' | 'help' | 'reelz' | 'wellbeing' | 'ride' | 'channel' | 'wallet' | 'live';
 export interface PhoneWellbeing { screenMin: number; reelzMin: number; focus: boolean; bedtime: boolean; summary: boolean; timer: number; held: number }
 export interface PhoneChannel { subs: number; stage: number; postcards: { id: string; name: string; filmed: boolean }[] }
 /** Everything the ride app needs besides the live `ride`. */
@@ -68,6 +69,7 @@ export interface PhoneProps {
   /** Bedtime mode after 22:00: the whole screen turns grey. */
   grey?: boolean;
   wellbeing: PhoneWellbeing;
+  town?: PhoneTown;
   ride: PhoneRide | null;
   /** Ride app wiring; without it the ride app falls back to booking an auto with onRequestRide. */
   rideApp?: PhoneRideApp;
@@ -122,8 +124,9 @@ const APP: Record<AppId, { label: PhoneStrKey; Icon: (p: IconProps) => JSX.Eleme
   wellbeing: { label: 'appWellbeing', Icon: IconWellbeing },
   case: { label: 'appCase', Icon: IconCase },
   help: { label: 'appHelp', Icon: IconHelp },
+  live: { label: 'appLive', Icon: IconGlobe },
 };
-const GRID: AppId[] = ['map', 'reelz', 'channel', 'wellbeing', 'case', 'help'];
+const GRID: AppId[] = ['map', 'reelz', 'channel', 'live', 'wellbeing', 'case', 'help'];
 const DOCK: AppId[] = ['messages', 'calls', 'ride', 'wallet'];
 const AREAS: PhonePlace['area'][] = ['Home', 'School', 'Town'];
 const AREA_KEY = { Home: 'areaHome', School: 'areaSchool', Town: 'areaTown' } as const;
@@ -688,10 +691,11 @@ export function Phone(props: PhoneProps) {
   else if (app === 'reelz') screen = <ReelzApp lang={lang} block={props.reelzBlock} onSwipe={props.onSwipe} onStop={() => openApp('home')} onOpenWb={() => openApp('wellbeing')} onBack={goBack} />;
   else if (app === 'case') screen = CaseScreen();
   else if (app === 'calls') screen = callee ? CallScreen({ c: callee }) : CallsScreen();
+  else if (app === 'live') screen = <>{header(t('appLive'))}<div className="ph-body">{props.town && <TownLive lang={lang} town={props.town} />}</div></>;
   else screen = HelpScreen();
 
   const tone = locked ? 'lock' : app === 'calls' && callee ? 'call' : app;
-  const lightStatus = ['lock', 'home', 'call', 'reelz', 'messages', 'calls', 'ride', 'wallet', 'channel', 'wellbeing', 'case', 'help'].includes(tone) && tone !== 'map';
+  const lightStatus = ['lock', 'home', 'call', 'reelz', 'messages', 'calls', 'ride', 'wallet', 'channel', 'wellbeing', 'case', 'help', 'live'].includes(tone) && tone !== 'map';
 
   return (
     <div className="ph-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>

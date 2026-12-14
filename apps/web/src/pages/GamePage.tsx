@@ -28,6 +28,7 @@ import { AWARD_BEAT, safeCity, warningsHandled } from '../state/safecity';
 import { Journal } from '../ui/Journal';
 import { useSchoolDay } from '../ui/school/SchoolLayer';
 import { FoodSheet, Hint, Loading, MeterChip, Nudge, Recorder, ResultMoment, RideBanner, StandSheet, type RideView } from '../ui/Hud';
+import type { PhoneTown } from '../ui/phone/TownLive';
 import { Phone, type PhoneApp, type PhoneContact, type PhonePlace, type PhoneSaathi, type PhoneStudio } from '../ui/Phone';
 import * as Saathi from '../state/saathi';
 import * as Town from '../state/town';
@@ -35,7 +36,12 @@ import { buzz, deviceKind, lowerQuality } from '../state/device';
 import type { Reel } from '../ui/reelzFeed';
 import type { EngineCtx } from '../ui/engines/common';
 import { trp } from '@sajag/shared/src/i18nPhone';
-import { trS, choiceFlag, linesFor, REAL_WEB, CHOICES, endingFor, pickLive, type Skill as SkillT } from '@sajag/shared';
+import { trS, choiceFlag, linesFor, REAL_WEB, CHOICES, endingFor, pickLive, liveTemplate, adsForDay, townNews, type Skill as SkillT } from '@sajag/shared';
+
+/** Grown-ups in town who may stop the player for help (street encounters). */
+/** Problems grown-ups really bring to a child who knows phones. */
+const ENCOUNTER_KINDS = ['otp', 'prize', 'rumour', 'deepfake', 'overshare'];
+const ENCOUNTER_PEOPLE = ['Jasuben (neighbour)', 'Ramesh Kaka (tea stall)', 'Farida Aunty', 'Mr. Desai (shopkeeper)', 'Hetal Didi (tuition)', 'Joseph Uncle (bus depot)', 'Sardarji (auto stand)'];
 import { FlightHud } from '../ui/FlightHud';
 import * as Wallet from '../state/wallet';
 import { useRides, type RideEngine } from '../ui/phone/useRides';
@@ -726,9 +732,42 @@ export function GamePage() {
       case 'charging_kiosk': sayObj('Free phone charging kiosk', 'FREE CHARGING! Loose USB cables of unknown origin. A USB cable carries data as well as power. Your own charger or power bank is safer.'); break;
       case 'station_wifi': sayObj('Free Wi-Fi sign', '"Free_Station_WiFi, login with your email password." No real Wi-Fi needs your email password. Mobile data is safer.'); break;
       case 'library_shelf': setUi({ kind: 'log' }); break;
-      case 'crowd:kid': case 'crowd:adult': say(`💬 ${Town.crowdLine(oid === 'crowd:kid', clock.minutes, psRef.current.progress, psRef.current.world.flags)}`); break;
+      case 'crowd:adult': if (startEncounter()) break; // fall through to a hello
+      // eslint-disable-next-line no-fallthrough
+      case 'crowd:kid': say(`💬 ${Town.crowdLine(oid === 'crowd:kid', clock.minutes, psRef.current.progress, psRef.current.world.flags)}`); break;
       default: say(objectLabel(oid, t.label, lang));
     }
+  }
+
+  // Street encounters: once a day a grown-up in town stops the player with a real problem on their phone. Saathi writes
+  // the message (the template decides what is safe); helping people is remembered and pays off at the award.
+  function startEncounter(): boolean {
+    const f = psRef.current.world.flags;
+    if (f['enc:' + clock.day] || !isDone(psRef.current.progress, 's01')) return false;
+    const who = ENCOUNTER_PEOPLE[clock.day % ENCOUNTER_PEOPLE.length];
+    const tpl = liveTemplate(ENCOUNTER_KINDS[clock.day % ENCOUNTER_KINDS.length])!;
+    setFlag('enc:' + clock.day, tpl.kind);
+    const chosen = Object.keys(CHOICES).filter((c) => f[choiceFlag(c)]);
+    const late = new Promise<null>((ok) => setTimeout(() => ok(null), 3500));
+    void Promise.race([backend.live({ playerId: player.id, kind: tpl.kind, place: (gameRef.current?.currentZone ?? 'market').replace(/_/g, ' '), choices: chosen, day: clock.day, language: lang, ageBand: player.ageBand }).catch(() => null), late])
+      .then((r) => {
+        const text = r?.text ?? tpl.text;
+        const words = (id: string) => r?.choices.find((c) => c.id === id) ?? tpl.choices.find((c) => c.id === id)!;
+        openDialogue([
+          { speaker: who, text: 'Beta, one minute! You children know phones. I got this. What should I do? 🙏' },
+          { speaker: who, text: `📱 "${text}"` },
+        ], tpl.choices.map((c) => ({ label: words(c.id).label, action: () => {
+          const ok = c.good;
+          postEvents([{ id: uid(), playerId: player.id, ts: Date.now(), source: 'game', scenarioId: `encounter:${tpl.kind}`, skill: tpl.skill, outcome: ok ? 'correct' : 'incorrect', quality: ok ? 1 : 0, difficulty: 2, detail: `Helped someone in town: ${words(c.id).label}`.slice(0, 300) }]);
+          if (ok) {
+            const names = String(psRef.current.world.flags.enc_names ?? '').split('|').filter(Boolean);
+            patchWorld((w) => Wallet.earn({ ...w, flags: { ...w.flags, enc_helped: (Number(w.flags.enc_helped) || 0) + 1, enc_names: [...new Set([...names, who])].slice(-5).join('|') } }, 10, 'reward'));
+            sfx.good();
+          } else sfx.bad();
+          openDialogue([{ speaker: who, text: ok ? `Oh! ${words(c.id).feedback} Thank you, beta! 🙏` : `Hmm... ${words(c.id).feedback}` }]);
+        } })));
+      });
+    return true;
   }
 
   function startActivity(a: Activity) {
@@ -770,6 +809,9 @@ export function GamePage() {
     let ready: Promise<unknown> = Promise.resolve();
     if (ending) {
       setFlag('ending', ending.id);
+      // Everyone you helped comes back for the big day.
+      const helped = String(psRef.current.world.flags.enc_names ?? '').split('|').filter(Boolean).slice(-3);
+      for (const n of helped) rest.push({ speaker: n, text: 'Remember me? You helped me with that phone message. I came to clap for you! 👏' });
       rest.push(...ending.lines);
       const chosen = Object.keys(CHOICES).filter((c) => psRef.current.world.flags[choiceFlag(c)]);
       const late = new Promise<null>((ok) => setTimeout(() => ok(null), 3000));
@@ -992,6 +1034,23 @@ export function GamePage() {
       }
     },
   };
+  // Palanpur Live: news from the player's own story, and the daily real-or-fake adverts.
+  const adsToday = adsForDay(clock.day);
+  const town: PhoneTown = {
+    news: townNews(ps.progress, ps.world.flags, clock.day),
+    ads: adsToday,
+    answered: Object.fromEntries(adsToday.filter((a) => ps.world.flags[`ad:${clock.day}:${a.id}`] !== undefined).map((a) => [a.id, ps.world.flags[`ad:${clock.day}:${a.id}`] === 'fake'])),
+    answer: (ad, saidFake) => {
+      const key = `ad:${clock.day}:${ad.id}`;
+      if (psRef.current.world.flags[key] !== undefined) return;
+      const ok = saidFake === ad.fake;
+      setFlag(key, saidFake ? 'fake' : 'real');
+      if (ok) { sfx.good(); patchWorld((w) => Wallet.earn(w, 5, 'reward')); } else sfx.bad();
+      postEvents([{ id: uid(), playerId: player.id, ts: Date.now(), source: 'game', scenarioId: `ad:${ad.id}`, skill: ad.skill, outcome: ok ? 'correct' : 'incorrect', quality: ok ? 1 : 0, difficulty: 1, detail: `Town advert: said ${saidFake ? 'fake' : 'real'}` }]);
+    },
+    check: (text) => backend.check({ playerId: player.id, text, from: 'them', known: false, language: lang, ageBand: player.ageBand }),
+  };
+
   const studio: PhoneStudio = {
     canPost: Saathi.canPostEpisode(ps.world.flags, clock.day),
     episodes: Saathi.episodes(ps.world.flags).map((e) => ({ id: e.id, title: e.title, good: e.good })),
@@ -1138,7 +1197,7 @@ export function GamePage() {
             held: Number(ps.world.flags['held:' + today] ?? 0),
           }}
           ride={rides.view(ride)} channel={channel()} reelzBlock={reelzBlock()}
-          saathi={saathi} studio={studio} hidePreviews={!!ps.world.flags.ph_hide}
+          saathi={saathi} studio={studio} town={town} hidePreviews={!!ps.world.flags.ph_hide}
           wallet={walletView()}
           rideApp={{
             night: clock.minutes >= 21 * 60 || clock.minutes < 5 * 60, quote: rides.quote, recent: rides.recent(), receipt: rides.receipt,

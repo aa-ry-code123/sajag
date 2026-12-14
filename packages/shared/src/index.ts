@@ -18,4 +18,5 @@ export * from './content/choices';
 export * from './content/realweb';
 export * from './content/endings';
 export * from './content/live';
+export * from './content/townnews';
 export * from './i18nSchool';

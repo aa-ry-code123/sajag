@@ -133,3 +133,15 @@ test('fairness: the same words get the same verdict whatever name, faith or comm
     assert.equal(verdicts.size, 1, `different verdicts for "${l}": ${[...verdicts].join(' | ')}`);
   }
 });
+
+test('town news: built from the player\'s story; adverts mix real and fake every day', async () => {
+  const { townNews, adsForDay } = await import('./content/townnews');
+  const plain = townNews([], {}, 3);
+  const lived = townNews([], { enc_helped: 2, 'ch:saved_proof': true, ext_caught: 1 }, 3);
+  assert.ok(lived.length > plain.length);
+  assert.ok(lived.some((l) => /2 grown-ups/.test(l)));
+  for (let d = 0; d < 30; d++) {
+    const ads = adsForDay(d);
+    assert.ok(ads.some((a) => a.fake) && ads.some((a) => !a.fake), `day ${d}`);
+  }
+});

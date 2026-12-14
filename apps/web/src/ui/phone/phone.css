@@ -15,3 +15,17 @@
 .breathe-ball { width: 70px; height: 70px; margin: 8px auto; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #b3e5fc, #4fc3f7); transform: scale(.6); transition: transform 4s ease-in-out; }
 .breathe.in .breathe-ball, .breathe.hold .breathe-ball { transform: scale(1.15); }
 .breathe.out .breathe-ball { transform: scale(.6); }
+
+/* Palanpur Live */
+.tl { display: flex; flex-direction: column; gap: 12px; color: #1f2430; }
+.tl section { background: #fff; border-radius: 14px; padding: 10px 12px; }
+.tl h3 { margin: 0 0 6px; font-size: 15px; }
+.tl-radio { background: linear-gradient(160deg, #fff3e0, #ffe0b2) !important; }
+.tl-radio ul { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; display: flex; flex-direction: column; gap: 5px; }
+.tl-sub { margin: 0 0 8px; font-size: 12.5px; color: #666; }
+.tl-ad { border: 1px solid #e6e8ef; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; font-size: 13.5px; }
+.tl-ad p { margin: 0 0 6px; }
+.tl-ad.right { border-color: #45c08a; background: #effaf4; }
+.tl-ad.wrong { border-color: #f0a35b; background: #fff6ec; }
+.tl-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.tl-why, .tl-note { font-size: 12.5px; color: #444; }
