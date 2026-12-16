@@ -54,6 +54,9 @@ const REMEMBERS: Record<string, [string, string][]> = {
   rohan: [['ch:sat_with', 'You just sat with me by the lake. Nobody else did.'], ['ch:walked_off', 'When you walked off by the lake... I get it. But I needed someone.']],
   ananya: [['ch:saved_proof', 'Your screenshots were perfect evidence. Proud of you.'], ['ch:forwarded', 'Forwarding Zoya\'s photo was a mistake. Let\'s never do that again.']],
 };
+/** What a friend remembers about the player's choices (for their character card). */
+export const memoriesOf = (id: string, flags: Record<string, unknown>) => (REMEMBERS[id] ?? []).filter(([f]) => flags[f]).map(([, l]) => l);
+
 export function friendLine(id: string, zone?: string, flags: Record<string, unknown> = {}): string {
   const memory = (REMEMBERS[id] ?? []).filter(([f]) => flags[f]).map(([, l]) => l);
   if (memory.length && Math.random() < 0.4) return pick(memory);

@@ -29,6 +29,7 @@ import { Journal } from '../ui/Journal';
 import { useSchoolDay } from '../ui/school/SchoolLayer';
 import { FoodSheet, Hint, Loading, MeterChip, Nudge, Recorder, ResultMoment, RideBanner, StandSheet, type RideView } from '../ui/Hud';
 import type { PhoneTown } from '../ui/phone/TownLive';
+import { CharacterCard, personFromNpc } from '../ui/CharacterCard';
 import { Phone, type PhoneApp, type PhoneContact, type PhonePlace, type PhoneSaathi, type PhoneStudio } from '../ui/Phone';
 import * as Saathi from '../state/saathi';
 import * as Town from '../state/town';
@@ -62,6 +63,7 @@ type UI =
   | { kind: 'phone'; app?: PhoneApp; thread?: string; rideDest?: string }
   | { kind: 'sleep' }
   | { kind: 'ask'; npc: string }
+  | { kind: 'person'; npc: string }
   | { kind: 'food'; vendor?: string }
   | { kind: 'stand' }
   | { kind: 'record'; id: string; place: string }
@@ -679,6 +681,7 @@ export function GamePage() {
       ? { label: `🏠 ${tr('sendHome', lang)}`, action: () => { setCompanion(null); closeToPlay(id); } }
       : { label: `👫 ${tr('walkWithMe', lang)}`, action: () => { setCompanion(id); say(`${npc?.name ?? id}: ${Town.friendLine(id, undefined, psRef.current.world.flags)}`); closeToPlay(id); } });
     if (npc) choices.push({ label: TEACHERS.has(id) ? tr('ask', lang) : `💬 ${tr('ask', lang)}`, action: () => { gameRef.current?.faceNpc(id, false); setUi({ kind: 'ask', npc: id }); } });
+    if (npc) choices.push({ label: `👤 ${tr('about', lang)}`, kind: 'ghost', action: () => { gameRef.current?.faceNpc(id, false); setUi({ kind: 'person', npc: id }); } });
     gameRef.current?.wave(id);
     if (choices.length) choices.push({ label: tr('bye', lang), kind: 'ghost', action: () => closeToPlay(id) });
     openDialogue(lines, choices.length ? choices : undefined, () => setUi({ kind: 'play' }), id);
@@ -942,6 +945,7 @@ export function GamePage() {
       ui: () => uiRef.current.kind,
       open: (kind: 'pause' | 'log' | 'dc_lock' | 'play' | 'food' | 'stand') => setUi({ kind } as UI),
       ask: (npc: string) => setUi({ kind: 'ask', npc }),
+      person: (npc: string) => setUi({ kind: 'person', npc }),
       computer: (owner: 'home' | 'lab' | 'cafe' = 'home') => setUi({ kind: 'computer', owner }),
       clock: (day: number, minutes: number) => { game.setClock(day, minutes); lastTick.current = absMinutes({ day, minutes }); },
       sleep: () => sleepTillMorning(),
@@ -1235,6 +1239,10 @@ export function GamePage() {
         <AwardScreen lang={lang} name={player.name} ending={ps.world.flags.ending ? endingFor(ps.world.flags) : undefined} strings={Case.foundLinks(ps.world.flags).length} hotspots={safeCity(ps.progress, ps.world.flags).cleared}
           warnings={warningsHandled(ps.world.flags)} onDone={() => { setUi({ kind: 'play' }); say(tr('fullPrahari', lang)); }} />
       )}
+      {ui.kind === 'person' && (() => {
+        const p = personFromNpc(ui.npc, ps.world.flags);
+        return p ? <CharacterCard person={p} lang={lang} onClose={() => setUi((u) => (u.kind === 'person' ? { kind: 'play' } : u))} onAsk={() => setUi({ kind: 'ask', npc: ui.npc })} /> : null;
+      })()}
       {ui.kind === 'ask' && <AskTeacher npcId={ui.npc} backend={backend} playerId={player.id} lang={lang} ageBand={player.ageBand} onClose={() => setUi({ kind: 'play' })} />}
       {ui.kind === 'food' && <FoodSheet vendor={ui.vendor?.replace(/ \(.*\)/, '')} coins={ps.world.coins} lang={lang} onBuy={buyFood} onClose={() => setUi({ kind: 'play' })} />}
       {ui.kind === 'stand' && (

@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { CASE_CARDS, CASE_LINKS, GANG, fmt, tr, type CaseCard, type CaseGate, type ChapterProgress, type Lang, type WorldState } from '@sajag/shared';
 import { trs } from '@sajag/shared/src/i18nStory';
+import { CharacterCard } from './CharacterCard';
 import { earnedCards, foundLinks, linkFound, memberRevealed, memberWaitsFor, tryLink, type LinkTry } from '../state/caseboard';
 import { safeCity } from '../state/safecity';
 import { SafeCityPanel } from './SafeCity';
@@ -236,15 +237,19 @@ function InsightNote({ note, lang, onClose }: { note: { kind: string; title?: st
 }
 
 function WhosWho({ flags, lang, progress }: { flags: Flags; lang: Lang; progress: ChapterProgress[] }) {
+  const [open, setOpen] = useState<(typeof GANG)[number] | null>(null);
   return (
     <section className="cbx-who" aria-label={trs('cbWho', lang)}>
+      {open && <CharacterCard lang={lang} onClose={() => setOpen(null)}
+        person={{ name: open.name, role: open.role, color: open.victim ? '#5c8a5c' : open.place ? '#6b6b7b' : '#b3261e', about: open.text }} />}
       <h2>Kaali Patang</h2>
       <ol>
         {GANG.map((m) => {
           const on = memberRevealed(m, flags);
           const wait = on ? null : memberWaitsFor(m, progress, flags);
           return (
-            <li key={m.id} className={(on ? 'on' : '') + (m.victim ? ' victim' : '') + (m.place ? ' place' : '') + (m.id === 'raja' ? ' boss' : '')}>
+            <li key={m.id} className={(on ? 'on' : '') + (m.victim ? ' victim' : '') + (m.place ? ' place' : '') + (m.id === 'raja' ? ' boss' : '')}
+              {...(on ? { role: 'button', tabIndex: 0, style: { cursor: 'pointer' }, onClick: () => setOpen(m), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(m); } } } : {})}>
               <span className="cbx-who-face" aria-hidden="true">{m.place ? <PlaceGlyph /> : <KiteGlyph victim={m.victim} lit={on} />}</span>
               <span className="cbx-who-body">
                 <small>{m.role}</small>

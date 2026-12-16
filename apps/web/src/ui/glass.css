@@ -1,0 +1,48 @@
+/* Glass dialog: 30% dim, 60% tint, 10px frost, rim light, 38px corners = 14px button corners + 24px space. */
+.glass-dialog { border: 0; padding: 0; background: transparent; max-width: none; max-height: none; overflow: visible; color: #1c1c1e; }
+.glass-dialog::backdrop { background: rgba(0, 0, 0, .3); animation: gd-dim .28s ease-out; }
+.glass-dialog.closing::backdrop { opacity: 0; transition: opacity .14s; }
+.gd-pane {
+  width: min(28rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); display: flex; flex-direction: column; gap: 16px;
+  padding: 23px 22px 14px; border-radius: 38px; box-sizing: border-box;
+  background: rgba(255, 255, 255, .6); backdrop-filter: blur(10px) saturate(180%); -webkit-backdrop-filter: blur(10px) saturate(180%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55), inset 0 1px 1px rgba(255, 255, 255, .9), 0 24px 60px rgba(0, 0, 0, .28);
+  animation: gd-rise .42s cubic-bezier(.2, 1.3, .35, 1) both;
+}
+.glass-dialog.closing .gd-pane { animation: gd-sink .14s ease-in both; }
+.gd-icon { font-size: 34px; line-height: 1; }
+.gd-title { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.25; }
+.gd-desc { margin: -8px 0 0; font-size: 15px; opacity: .75; }
+.gd-body { min-height: 0; overflow-y: auto; font-size: 15px; line-height: 1.45; }
+.gd-foot { display: flex; gap: 10px; margin: 0 -8px; }
+.gd-foot .gd-btn { flex: 1 1 0; }
+.gd-foot.stack { flex-direction: column; }
+.gd-btn { min-height: 48px; border: 0; border-radius: 24px; padding: 0 18px; font-weight: 600; font-size: 16px; font-family: inherit; cursor: pointer;
+  background: rgba(120, 120, 128, .16); color: inherit; transition: transform .1s, filter .1s; }
+.gd-btn:active { transform: scale(.97); filter: brightness(1.15); }
+.gd-btn.solid { background: #007aff; color: #fff; }
+.gd-btn.destructive { color: #ff3b30; }
+.gd-btn:focus-visible { outline: 2px solid #3291ff; outline-offset: 2px; }
+@media (prefers-color-scheme: dark) {
+  .glass-dialog { color: #f2f2f7; }
+  .gd-pane { background: rgba(0, 0, 0, .6); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 1px 1px rgba(255, 255, 255, .22), 0 24px 60px rgba(0, 0, 0, .5); }
+  .gd-btn.solid { background: #0a84ff; }
+  .gd-btn.destructive { color: #ff453a; }
+}
+@keyframes gd-rise { 0% { opacity: 0; transform: scale(.92); } 60% { opacity: 1; transform: scale(1.025); } 100% { transform: scale(1); } }
+@keyframes gd-sink { to { opacity: 0; transform: scale(.96); } }
+@keyframes gd-dim { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .gd-pane { animation: gd-fade .2s both; }
+  .glass-dialog.closing .gd-pane { animation: gd-fade .14s reverse both; }
+}
+@keyframes gd-fade { from { opacity: 0; } }
+
+/* Character card inside the glass */
+.pc-head { display: flex; align-items: center; gap: 14px; }
+.pc-face { flex: 0 0 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 24px; color: #fff;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .5); text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+.pc-row { margin: 10px 0 0; }
+.pc-row small { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; opacity: .6; margin-bottom: 2px; }
+.pc-row p { margin: 0; }
+.pc-row ul { margin: 0; padding-left: 18px; }
