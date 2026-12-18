@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --page: #f5f3ef;
+  --ink: #16151a;
+  --muted: #5d5a66;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --page: #0d0c11;
+  --ink: #f4f2f7;
+  --muted: #a6a2b2;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--page);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Soft colour fields behind the glass, in SAJAG's teal and amber: plain gradients the glass can read and bend. */
+.field-hero {
+  background:
+    radial-gradient(40% 55% at 18% 30%, #f5b301 0%, transparent 70%),
+    radial-gradient(38% 50% at 82% 25%, #14b8a6 0%, transparent 70%),
+    radial-gradient(45% 55% at 55% 85%, #ff7a59 0%, transparent 70%);
+}
+.field-sajag {
+  background:
+    radial-gradient(55% 70% at 15% 20%, #ffc53d 0%, transparent 70%),
+    radial-gradient(55% 70% at 85% 80%, #1fb5a8 0%, transparent 70%),
+    linear-gradient(135deg, #fff1cc, #d4f3ee);
+}
+.dark .field-sajag {
+  background:
+    radial-gradient(55% 70% at 15% 20%, #b07a00 0%, transparent 70%),
+    radial-gradient(55% 70% at 85% 80%, #0f6f68 0%, transparent 70%),
+    linear-gradient(135deg, #2a2210, #0e2a2e);
+}
+/* The deep teal brand surface of the game's own home page. */
+.field-teal {
+  background:
+    radial-gradient(50% 70% at 20% 25%, #1b6b73 0%, transparent 70%),
+    radial-gradient(50% 70% at 85% 80%, #b9770e 0%, transparent 70%),
+    linear-gradient(135deg, #0e3b43, #0a2a30);
+}
