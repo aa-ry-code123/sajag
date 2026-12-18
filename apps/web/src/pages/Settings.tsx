@@ -25,6 +25,8 @@ export function SettingsPage() {
           <div className="row">
             <label className="row"><input type="checkbox" checked={settings.music} onChange={(e) => set({ music: e.target.checked })} /> {tr('music', lang)}</label>
             <label className="row"><input type="checkbox" checked={settings.sound} onChange={(e) => set({ sound: e.target.checked })} /> {tr('sound', lang)}</label>
+            <label className="row"><input type="checkbox" checked={!!settings.bigText} onChange={(e) => set({ bigText: e.target.checked })} /> {tr('bigText', lang)}</label>
+            <label className="row"><input type="checkbox" checked={!!settings.calm} onChange={(e) => set({ calm: e.target.checked })} /> {tr('calmMotion', lang)}</label>
           </div>
         </div>
         {account && <VaultSetup />}

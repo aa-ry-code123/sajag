@@ -27,6 +27,9 @@ export function App() {
   }, []);
   useEffect(() => setAudio(settings), [settings]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  const bigText = useStore((s) => !!s.settings.bigText);
+  const calm = useStore((s) => !!s.settings.calm);
+  useEffect(() => { document.documentElement.classList.toggle('big-text', bigText); document.documentElement.classList.toggle('calm', calm); }, [bigText, calm]);
 
   if (booting) return <div className="loading">SAJAG<div className="bar"><i /></div></div>;
   return <>{page(route)}<NotSyncedBanner /></>;

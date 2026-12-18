@@ -20,5 +20,5 @@ const make = (limit: number, windowMs = 15 * 60 * 1000, opts: { failuresOnly?: b
 export const loginLimiter = make(Number(process.env.LOGIN_RATE_LIMIT ?? 20), undefined, { failuresOnly: true });
 export const vaultLimiter = make(Number(process.env.VAULT_RATE_LIMIT ?? 10), undefined, { failuresOnly: true, perAccount: true });
 export const pairLimiter = make(Number(process.env.PAIR_RATE_LIMIT ?? 10), undefined, { failuresOnly: true });
-export const aiLimiter = make(60, 60 * 1000);
+export const aiLimiter = make(Number(process.env.AI_RATE_LIMIT ?? 150), 60 * 1000);
 export const generalLimiter = make(600, 60 * 1000);

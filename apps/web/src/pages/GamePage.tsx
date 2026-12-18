@@ -191,7 +191,7 @@ export function GamePage() {
   const companionRef = useRef<string | null>(null); companionRef.current = companion;
   useEffect(() => {
     if (!companion) return;
-    const id = window.setInterval(() => { if (uiRef.current.kind === 'play') say(`${companionName}: ${Town.friendLine(companion, undefined, psRef.current.world.flags)}`); }, 75000);
+    const id = window.setInterval(() => { if (uiRef.current.kind === 'play') sayFresh(companion, `${companionName}: `, Town.friendLine(companion, undefined, psRef.current.world.flags)); }, 75000);
     return () => window.clearInterval(id);
   }, [companion]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -627,7 +627,7 @@ export function GamePage() {
       case 'zone': {
         const key = ZONE_NAME[e.zone];
         if (key) setZoneToast({ key: Date.now(), text: tr(key, lang) });
-        if (companionRef.current) setTimeout(() => say(`${NPCS.find((n) => n.id === companionRef.current)?.name ?? ''}: ${Town.friendLine(companionRef.current!, e.zone, psRef.current.world.flags)}`), 1800);
+        if (companionRef.current) setTimeout(() => sayFresh(companionRef.current!, `${NPCS.find((n) => n.id === companionRef.current)?.name ?? ''}: `, Town.friendLine(companionRef.current!, e.zone, psRef.current.world.flags)), 1800);
         if (e.zone !== 'datacenter' && dcToken) {
           const p = gameRef.current?.getPose();
           if (p && !(p.x < -44 && p.x > -62 && p.z > -12 && p.z < 4)) { lockDc(false); }
@@ -638,9 +638,38 @@ export function GamePage() {
     }
   };
 
+  // Generative core: the script is only a brief. Saathi writes every spoken line fresh for today, in the player's
+  // language, with what they chose before; facts, speakers and the fixed right answers stay as scripted.
+  const sceneCache = useRef(new Map<string, string[]>());
+  const sceneSeq = useRef(0);
+  const writeScene = async (shown: DialogueLine[], wait = 4000): Promise<DialogueLine[]> => {
+    if (!shown.length) return shown;
+    const key = `${lang}|${clock.day}|${shown.map((l) => l.speaker + ':' + l.text).join('\n')}`;
+    let words = sceneCache.current.get(key);
+    if (!words) {
+      const f = psRef.current.world.flags;
+      const late = new Promise<null>((ok) => setTimeout(() => ok(null), wait));
+      const r = await Promise.race([backend.scene({
+        playerId: player.id, lines: shown.slice(0, 40).map((l) => ({ speaker: l.speaker, text: l.text })),
+        place: (gameRef.current?.currentZone ?? 'home').replace(/_/g, ' '), day: clock.day, hour: Math.floor(clock.minutes / 60) % 24,
+        choices: Object.keys(CHOICES).filter((c) => f[choiceFlag(c)]), language: lang, ageBand: player.ageBand,
+      }).catch(() => null), late]);
+      if (r?.source === 'ai') { words = r.lines; sceneCache.current.set(key, words); }
+    }
+    return words ? shown.map((l, i) => ({ ...l, text: words![i] ?? l.text })) : shown;
+  };
+  /** One generated line for the speech bubble (friends walking along, people in the crowd). */
+  const sayFresh = (speaker: string, prefix: string, text: string) => {
+    void writeScene([{ speaker, text }], 3000).then((ls) => say(prefix + ls[0].text));
+  };
   const openDialogue = (lines: DialogueLine[], choices?: Choice[], onDone?: () => void, npc?: string) => {
     if (npc) gameRef.current?.faceNpc(npc, true);
-    setUi({ kind: 'dialogue', lines: linesFor(lines, psRef.current.world.flags), choices, onDone: () => { if (npc) gameRef.current?.faceNpc(npc, false); onDone?.(); } });
+    const shown = linesFor(lines, psRef.current.world.flags);
+    const done = () => { if (npc) gameRef.current?.faceNpc(npc, false); onDone?.(); };
+    const seq = ++sceneSeq.current;
+    // A beat of "…" from the speaker while the words are written; never longer than a few seconds.
+    if (shown.length) setUi({ kind: 'dialogue', lines: [{ speaker: shown[0].speaker, text: '…' }], onDone: () => {} });
+    void writeScene(shown).then((ls) => { if (seq === sceneSeq.current) setUi({ kind: 'dialogue', lines: ls, choices, onDone: done }); });
   };
   const closeToPlay = (npc?: string) => { if (npc) gameRef.current?.faceNpc(npc, false); setUi({ kind: 'play' }); };
 
@@ -679,7 +708,7 @@ export function GamePage() {
     // Everyone in town can be asked a question in the child's own words (AI through the Saathi guard; built-in answers offline).
     if (FRIENDS.has(id)) choices.push(companion === id
       ? { label: `🏠 ${tr('sendHome', lang)}`, action: () => { setCompanion(null); closeToPlay(id); } }
-      : { label: `👫 ${tr('walkWithMe', lang)}`, action: () => { setCompanion(id); say(`${npc?.name ?? id}: ${Town.friendLine(id, undefined, psRef.current.world.flags)}`); closeToPlay(id); } });
+      : { label: `👫 ${tr('walkWithMe', lang)}`, action: () => { setCompanion(id); sayFresh(id, `${npc?.name ?? id}: `, Town.friendLine(id, undefined, psRef.current.world.flags)); closeToPlay(id); } });
     if (npc) choices.push({ label: TEACHERS.has(id) ? tr('ask', lang) : `💬 ${tr('ask', lang)}`, action: () => { gameRef.current?.faceNpc(id, false); setUi({ kind: 'ask', npc: id }); } });
     if (npc) choices.push({ label: `👤 ${tr('about', lang)}`, kind: 'ghost', action: () => { gameRef.current?.faceNpc(id, false); setUi({ kind: 'person', npc: id }); } });
     gameRef.current?.wave(id);
@@ -737,7 +766,7 @@ export function GamePage() {
       case 'library_shelf': setUi({ kind: 'log' }); break;
       case 'crowd:adult': if (startEncounter()) break; // fall through to a hello
       // eslint-disable-next-line no-fallthrough
-      case 'crowd:kid': say(`💬 ${Town.crowdLine(oid === 'crowd:kid', clock.minutes, psRef.current.progress, psRef.current.world.flags)}`); break;
+      case 'crowd:kid': sayFresh(oid === 'crowd:kid' ? 'a child in the crowd' : 'a grown-up in the crowd', '💬 ', Town.crowdLine(oid === 'crowd:kid', clock.minutes, psRef.current.progress, psRef.current.world.flags)); break;
       default: say(objectLabel(oid, t.label, lang));
     }
   }
@@ -881,6 +910,7 @@ export function GamePage() {
   const ctx: EngineCtx = {
     playerName: player.name,
     explain: async (g) => (await backend.explain({ playerId: player.id, skill: g.skill, scenario: g.scenario.slice(0, 600), choice: g.choice.slice(0, 200), correct: g.correct, language: lang })).text,
+    write: async (lines) => (await writeScene(lines, 6000)).map((l) => l.text),
   };
 
   const sideCount = openHomeMissions(ps.progress, ps.world.flags).length;
@@ -1126,8 +1156,8 @@ export function GamePage() {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 4.5h11.5a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2z" /><path d="M5 17.5a2 2 0 0 1 2-2h11.5M9 8.5h6M9 11.5h4" /></svg>
               {sideCount > 0 && <span className="badge">{sideCount}</span>}
             </button>
-            <button className="icon-btn" aria-label={tr('menu', lang)} onClick={() => setUi({ kind: 'pause' })}>
-              <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+            <button className="icon-btn" aria-label={tr('settings', lang)} title={tr('settings', lang)} onClick={() => setUi({ kind: 'pause' })}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.8v2.6M12 18.6v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.8 12h2.6M18.6 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9" /></svg>
             </button>
           </div>
           <Minimap game={game} objective={objectivePos} />
@@ -1223,7 +1253,7 @@ export function GamePage() {
       )}
       {school.overlay}
       {ui.kind === 'sleep' && <div className="sleep-veil" role="status"><p>{tr('nightAt', lang)}</p></div>}
-      {ui.kind === 'pause' && <PauseMenu lang={lang} onResume={() => setUi({ kind: 'play' })} onQuit={quit} onLang={changeLang} />}
+      {ui.kind === 'pause' && <PauseMenu lang={lang} onResume={() => setUi({ kind: 'play' })} onQuit={quit} onLang={changeLang} onFamily={() => store.set({ route: 'settings', player: null, playerState: null })} />}
       {ui.kind === 'log' && (
         <Journal lang={lang} progress={ps.progress} world={ps.world} placeName={placeName}
           school={{ day: clock.day, minute: clock.minutes, playerName: player.name, onTimetable: () => school.openTimetable() }}

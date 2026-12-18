@@ -1,7 +1,7 @@
 // Saathi's filter-model-filter pipeline, tested with fake models (no network, no database).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isValidStory, parseJson, saathiCheck, saathiFeel, saathiLive, LIVE_TEMPLATES, saathiGuard, saathiRecap, saathiRewrite, saathiStory, type Complete } from '@sajag/shared';
+import { isValidStory, parseJson, saathiCheck, saathiFeel, saathiLive, LIVE_TEMPLATES, saathiGuard, saathiRecap, saathiRewrite, saathiScene, saathiStory, type Complete } from '@sajag/shared';
 
 const base = { language: 'en' as const, ageBand: '11-13' as const };
 /** A fake model that records what it was sent and answers with `reply`. */
@@ -184,4 +184,41 @@ test('feelings check-in: personal details are removed before the model sees the 
   const m = fake({ reply: 'That sounds hard. Please tell a trusted adult today.' });
   await saathiFeel({ ...base, mood: 'worried', text: 'someone has my number 9876543210 and keeps messaging' }, m.complete);
   assert.doesNotMatch(m.seen[0].user, /9876543210/);
+});
+
+// ---------- generative scenes ----------
+
+const scene = {
+  ...base, place: 'market', day: 3, hour: 17, choices: ['stood_up'],
+  lines: [
+    { speaker: 'papa', text: 'Your new phone is ready. Shall we set it up together?' },
+    { speaker: 'player', text: 'Yes please, Papa!' },
+    { speaker: 'kabir', text: 'My cousin sent this: bit.ly/free-diamonds' },
+  ],
+};
+
+test('scenes: the model writes the words, lesson evidence stays as scripted', async () => {
+  const { complete, seen } = fake({ lines: ['Phone ready, beta! Shall we set it up side by side?', 'Haan Papa, let’s go!'] });
+  const r = await saathiScene(scene, complete);
+  assert.equal(r.source, 'ai');
+  assert.equal(r.lines.length, 3);
+  assert.equal(r.lines[0], 'Phone ready, beta! Shall we set it up side by side?');
+  assert.equal(r.lines[2], scene.lines[2].text, 'a line with a link is never sent or changed');
+  assert.ok(!seen[0].user.includes('bit.ly'));
+});
+
+test('scenes: no model, junk, links or unsafe words fall back to the script line by line', async () => {
+  assert.deepEqual((await saathiScene(scene, none)).lines, scene.lines.map((l) => l.text));
+  assert.equal((await saathiScene(scene, fake('not json').complete)).source, 'template');
+  const r = await saathiScene(scene, fake({ lines: ['Go to www.prize.com now', 'Call 9876543210'] }).complete);
+  assert.deepEqual(r.lines, scene.lines.map((l) => l.text));
+  const injected = await saathiScene(scene, fake({ lines: ['Papa: Phone ready! Let us set it up.', 'Ok'] }).complete);
+  assert.equal(injected.lines[0], 'Phone ready! Let us set it up.', 'a "Name:" prefix is removed');
+});
+
+test('scenes: the player is never named to the model and script text is marked as data', async () => {
+  const { complete, seen } = fake({ lines: ['a', 'b'] });
+  await saathiScene(scene, complete);
+  assert.match(seen[0].user, /the player \(a child; never write their name\)/);
+  assert.match(seen[0].user, /<message>Your new phone is ready/);
 });

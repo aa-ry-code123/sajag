@@ -16,6 +16,7 @@ import { CHOICES } from './content/choices';
 import { ENDINGS, type EndingId } from './content/endings';
 import { liveTemplate } from './content/live';
 import { CHAPTERS } from './content/chapters';
+import { NPCS } from './content/npcs';
 import type { AgeBand, Lang } from './types';
 
 /** Sends one prompt to a model and returns its text, or null when there is no model or it failed. */
@@ -257,6 +258,55 @@ export async function saathiLive(req: Omit<Api.LiveReq, 'playerId'>, complete: C
   });
   if (!sender || !text || choices.some((c) => !c)) return template;
   return { sender, text, choices: choices as Api.LiveRes['choices'], source: 'ai' };
+}
+
+// ---------- generative scenes: the script is only a brief, the model writes the words ----------
+
+/** Lines kept word for word: lesson evidence (links, numbers, codes) and tiny lines like "🙂". */
+const lockedLine = (t: string) => t.length < 4 || t.includes('[[') || /https?:|www\.|\.(in|com|ly|net|org)\b|\d{4,}|[{}]|₹/i.test(t);
+
+function speakerNote(id: string): string {
+  if (id === 'player') return 'the player (a child; never write their name)';
+  if (id === 'Saathi' || id === 'saathi') return 'Saathi, the kind AI helper on the phone';
+  const n = NPCS.find((x) => x.id === id);
+  return n ? `${n.name} (${n.role})` : id;
+}
+
+/**
+ * Rewrites a scene in fresh words for today: same speakers in the same order, same facts and meaning, so the
+ * story and the fixed right answers still fit. Lines with lesson evidence stay as written; any line the model
+ * gets wrong or unsafe falls back to the script, line by line.
+ */
+export async function saathiScene(req: Omit<Api.SceneReq, 'playerId'>, complete: Complete): Promise<Api.SceneRes> {
+  const lines = req.lines.slice(0, 40);
+  const out = lines.map((l) => l.text);
+  const open = lines.map((l, i) => ({ i, l })).filter((x) => !lockedLine(x.l.text));
+  if (!open.length) return { lines: out, source: 'template' };
+  const facts = [...new Set(req.choices)].filter((id) => id in CHOICES).slice(0, 3).map((id) => CHOICES[id]);
+  const system = [
+    rules(req.ageBand, req.language),
+    'You are the writer of Sajag, a story game set in Palanpur, a small town in north Gujarat, India. A script gives you the beats of a scene; you write the actual words people say, fresh each time.',
+    'Rules: one entry per numbered line, in the same order. Keep who speaks, every fact, name, place, number and instruction, and what the line means, so the story and the lesson still work. Change the wording so it sounds natural and new.',
+    'Write how these people really talk: short, warm, a little funny when it fits, Indian small-town flavour (a Gujarati or Hindi word now and then is fine). One thought per line, at most 100 characters.',
+    'You may add a small living detail from the context (time of day, place, weather, an earlier choice) but never invent new events, prizes, links, numbers or names.',
+    'JSON shape: {"lines":["...","..."]}',
+  ].join('\n');
+  const user = [
+    `Place: ${req.place}. Day ${req.day} of the story, about ${req.hour}:00.`,
+    facts.length ? `The player earlier: ${facts.join('; ')}.` : '',
+    'Script:',
+    ...open.map((x, k) => `${k + 1}. ${speakerNote(x.l.speaker)}: <message>${x.l.text}</message>`),
+  ].filter(Boolean).join('\n');
+  const j = parseJson(await complete(system, user, 120 + open.length * 80));
+  const got = Array.isArray(j?.lines) ? (j!.lines as unknown[]) : [];
+  let made = 0;
+  open.forEach((x, k) => {
+    // Drop a "Name:" prefix the model sometimes adds.
+    const raw = typeof got[k] === 'string' ? (got[k] as string).replace(/^[\p{L} .']{1,24}:\s*/u, '') : '';
+    const t = storyLine(raw, 140);
+    if (t) { out[x.i] = t; made++; }
+  });
+  return { lines: out, source: made ? 'ai' : 'template' };
 }
 
 // ---------- feelings check-in (EmpathyBot): kind words and one small step, never a diagnosis ----------

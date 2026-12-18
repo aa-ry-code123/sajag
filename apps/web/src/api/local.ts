@@ -1,7 +1,7 @@
 // Offline backend: same contract as the server, stored in this browser only.
 // Used when no Sajag server is reachable (e.g. the standalone demo build). Passwords are hashed with PBKDF2.
 import {
-  buildReport, uid, SKILL_META, noModel, saathiCheck, saathiGuard, saathiRewrite, saathiFeel, saathiLive, saathiRecap, saathiStory,
+  buildReport, uid, SKILL_META, noModel, saathiCheck, saathiGuard, saathiRewrite, saathiFeel, saathiLive, saathiScene, saathiRecap, saathiStory,
   type Account, type Api, type AssessmentEvent, type ChapterProgress, type Player, type PlayerState, type WorldState,
 } from '@sajag/shared';
 import { ApiError, type Backend } from './backend';
@@ -208,6 +208,7 @@ export class LocalBackend implements Backend {
   async authConfig() { return { googleClientId: null }; }
   async google(): Promise<Api.MeRes> { throw new ApiError('Google sign-in needs the Sajag server', 503); }
   async feel(r: Api.FeelReq) { this.own(r.playerId); return saathiFeel(r, noModel); }
+  async scene(r: Api.SceneReq) { this.own(r.playerId); return saathiScene(r, noModel); }
   async live(r: Api.LiveReq) { this.own(r.playerId); return saathiLive(r, noModel); }
   async recap(r: Api.RecapReq) { this.own(r.playerId); return saathiRecap(r, noModel); }
   async story(r: Api.StoryReq) { this.own(r.playerId); return saathiStory(r, noModel); }

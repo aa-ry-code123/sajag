@@ -968,3 +968,16 @@ html[data-device='phone'] .hud-top { gap: 6px; }
 .or-line { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; color: #7d8a96; font-size: 13px; }
 .or-line::before, .or-line::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: .35; }
 .google-btn { display: flex; justify-content: center; min-height: 44px; }
+
+/* Saathi writing a screen's words */
+.typing { opacity: .65; animation: typing-pulse 1s ease-in-out infinite; }
+@keyframes typing-pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .typing { animation: none; } }
+.dc-signup { border: 1px solid rgba(14, 59, 67, .25); border-radius: 14px; padding: 10px 14px 4px; margin: 4px 0 10px; }
+.dc-signup legend { font-weight: 700; padding: 0 6px; }
+.dc-signup .note { margin: 0 0 8px; }
+
+/* Accessibility settings */
+html.big-text { font-size: 118%; }
+html.big-text .bubble, html.big-text .dlg-text, html.big-text .panel-body { font-size: 1.12em; }
+html.calm *, html.calm *::before, html.calm *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

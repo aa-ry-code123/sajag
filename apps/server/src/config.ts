@@ -20,6 +20,10 @@ export const config = {
   /** OAuth client id for Sign in with Google (empty = the Google button is hidden). */
   googleClientId: process.env.GOOGLE_CLIENT_ID ?? '',
   anthropicKey: process.env.ANTHROPIC_API_KEY ?? '',
+  /** Token Harbor key (OpenAI-compatible gateway). When set, Saathi uses it first. */
+  tokenHarborKey: process.env.TOKENHARBOR_API_KEY ?? '',
+  tokenHarborModel: process.env.TOKENHARBOR_MODEL ?? 'deepseek-v4.1-flash:free',
+  tokenHarborUrl: process.env.TOKENHARBOR_BASE_URL ?? 'https://tokenharbor.ai/v1',
   /** Google Gemini key (free tier works). When set, Saathi uses Gemini instead of Claude. */
   geminiKey: process.env.GEMINI_API_KEY ?? '',
   geminiModel: process.env.GEMINI_MODEL ?? 'gemini-4-hydrogen',

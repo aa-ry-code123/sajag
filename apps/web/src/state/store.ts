@@ -5,7 +5,7 @@ import type { Quality } from '../game/Game';
 
 export type Route = 'landing' | 'auth' | 'profiles' | 'settings' | 'game' | 'extension';
 
-export interface Settings { quality: Quality; music: boolean; sound: boolean; lang: Lang; /** The player chose the graphics themselves (else: suit the device). */ qualityManual?: boolean }
+export interface Settings { quality: Quality; music: boolean; sound: boolean; lang: Lang; /** The player chose the graphics themselves (else: suit the device). */ qualityManual?: boolean; /** Larger text everywhere. */ bigText?: boolean; /** Calmer motion (fewer animations). */ calm?: boolean }
 
 export interface AppState {
   backend: Backend | null;

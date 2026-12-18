@@ -77,7 +77,7 @@ Load `apps/extension` unpacked from `chrome://extensions` (Developer mode). A pa
 - **Web app** on Vercel: https://sajag-zeta.vercel.app. It is a static build of `apps/web` (`npm run build -w @sajag/web`, then deploy `apps/web/dist` together with `apps/web/vercel.json`).
 - **Everything on Vercel** (project `sajag-game`, https://sajag-game.vercel.app): the build runs `npm run build -w @sajag/web && node apps/server/scripts/vercel-output.mjs`, which writes Vercel's Build Output: the game as static files and the whole API as one Node function at `/api/*` (same site, so the session cookie stays first-party). Migrations run on the function's first request.
 - **Database:** Neon Postgres from the Vercel Marketplace, connected to the project (it sets `DATABASE_URL`).
-- Vercel variables: `NODE_ENV=production`, `JWT_SECRET` (random, 48 bytes), `WEB_ORIGIN` / `RP_ORIGIN` = the site URL, `RP_ID` = its host name, `TRUST_PROXY=1`. Set `GEMINI_API_KEY` (free Google AI Studio key; optional `GEMINI_MODEL`) or `ANTHROPIC_API_KEY` to switch on AI.
+- Vercel variables: `NODE_ENV=production`, `JWT_SECRET` (random, 48 bytes), `WEB_ORIGIN` / `RP_ORIGIN` = the site URL, `RP_ID` = its host name, `TRUST_PROXY=1`. Set `TOKENHARBOR_API_KEY` (optional `TOKENHARBOR_MODEL`), `GEMINI_API_KEY` (optional `GEMINI_MODEL`) or `ANTHROPIC_API_KEY` to switch on AI.
 - If the server can't be reached, the web app falls back to on-device storage (offline mode).
 
 ## Tests

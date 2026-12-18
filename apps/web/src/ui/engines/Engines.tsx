@@ -5,7 +5,7 @@ import {
 } from '@sajag/shared';
 import { sfx } from '../../audio/sound';
 import { useLang } from '../../state/store';
-import { parseMarks, short, stripMarks, type EngineCtx, type Graded } from './common';
+import { parseMarks, short, stripMarks, useWritten, type EngineCtx, type Graded } from './common';
 
 interface P<C> { ch: C; ctx: EngineCtx; onGraded: (g: Graded) => void; onDone: () => void }
 
@@ -172,8 +172,13 @@ export function TogglesEngine({ ch, onGraded, onDone }: P<TogglesChallenge>) {
 }
 
 // ---------------- Chat: branching conversation ----------------
-export function ChatEngine({ ch, onGraded, onDone }: P<ChatChallenge>) {
+export function ChatEngine({ ch, ctx, onGraded, onDone }: P<ChatChallenge>) {
   const lang = useLang();
+  const words = useWritten(ctx, Object.values(ch.nodes).flatMap((n) => [
+    { speaker: n.from === 'narrator' ? 'narrator' : n.name ?? ch.contact.name, text: n.text },
+    ...(n.options ?? []).flatMap((o) => [{ speaker: 'player', text: o.text }, { speaker: 'Saathi', text: o.feedback }]),
+  ]).slice(0, 40));
+  const { w } = words;
   type Line = { who: 'them' | 'me' | 'narr' | 'fb'; text: string; name?: string; q?: number };
   const [lines, setLines] = useState<Line[]>([]);
   const [node, setNode] = useState(ch.start);
@@ -183,18 +188,18 @@ export function ChatEngine({ ch, onGraded, onDone }: P<ChatChallenge>) {
   const current = ch.nodes[node];
   useEffect(() => {
     const n = ch.nodes[node];
-    if (!n) return;
+    if (!n || !words.ready) return;
     const timer = setTimeout(() => {
       sfx.talk();
-      setLines((l) => [...l, { who: n.from === 'narrator' ? 'narr' : 'them', text: n.text, name: n.name ?? (ch.contact.group ? undefined : undefined) }]);
+      setLines((l) => [...l, { who: n.from === 'narrator' ? 'narr' : 'them', text: w(n.text), name: n.name ?? (ch.contact.group ? undefined : undefined) }]);
       if (n.end) setEnded(true);
       else if (!n.options && n.next) setNode(n.next);
     }, lines.length ? 700 : 200);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [node]);
+  }, [node, words.ready]);
   useEffect(() => { box.current?.scrollTo({ top: 1e6, behavior: 'smooth' }); }, [lines]);
-  const shown = lines.length > 0 && lines[lines.length - 1].text === current?.text;
+  const shown = lines.length > 0 && !!current && lines[lines.length - 1].text === w(current.text);
   const choose = (k: number) => {
     const o = current.options![k];
     onGraded({
@@ -203,7 +208,7 @@ export function ChatEngine({ ch, onGraded, onDone }: P<ChatChallenge>) {
       choice: o.text, scenario: `Chat with ${ch.contact.name}: "${current.text}"`, sets: o.sets,
     });
     o.quality >= 0.7 ? sfx.good() : sfx.bad();
-    setLines((l) => [...l, { who: 'me', text: o.text }, { who: 'fb', text: o.feedback, q: o.quality }]);
+    setLines((l) => [...l, { who: 'me', text: w(o.text) }, { who: 'fb', text: w(o.feedback), q: o.quality }]);
     t0.current = performance.now();
     setNode(o.next);
   };
@@ -212,12 +217,13 @@ export function ChatEngine({ ch, onGraded, onDone }: P<ChatChallenge>) {
       <div className="app-screen chat-screen">
         <div className="app-bar" style={{ background: ch.contact.color }}><span className="dot">{ch.contact.group ? '👥' : ch.contact.name[0]}</span><div>{ch.contact.name}<small>{ch.contact.status}</small></div></div>
         <div className="chat" ref={box} aria-live="polite">
+          {!words.ready && <div className="bubble them typing" aria-label="typing">…</div>}
           {lines.map((l, k) => l.who === 'fb'
             ? <div key={k} className={'explain ' + ((l.q ?? 0) >= 0.7 ? 'ok' : (l.q ?? 0) >= 0.4 ? 'mid' : 'bad')} style={{ margin: 0, fontSize: 14, alignSelf: 'stretch' }}>{l.text}</div>
             : <div key={k} className={'bubble ' + l.who}>{l.name && <span className="nm">{l.name}</span>}{l.text}</div>)}
         </div>
         {!ended && shown && current?.options && (
-          <div className="chat-opts">{current.options.map((o, k) => <button key={k} onClick={() => choose(k)}>{o.text}</button>)}</div>
+          <div className="chat-opts">{current.options.map((o, k) => <button key={k} onClick={() => choose(k)}>{w(o.text)}</button>)}</div>
         )}
       </div>
       {ended && <div className="eng-foot"><button className="btn" onClick={onDone}>{tr('continue', lang)} ▸</button></div>}
@@ -276,6 +282,10 @@ export function PasswordEngine({ ch, ctx, onGraded, onDone }: P<PasswordChalleng
 // ---------------- Dilemma: scenario choices ----------------
 export function DilemmaEngine({ ch, ctx, onGraded, onDone }: P<DilemmaChallenge>) {
   const lang = useLang();
+  const { ready, w } = useWritten(ctx, ch.steps.flatMap((st) => [
+    { speaker: 'narrator', text: st.scene }, { speaker: st.speaker ?? 'narrator', text: st.question },
+    ...st.options.flatMap((o) => [{ speaker: 'player', text: o.text }, { speaker: 'Saathi', text: o.feedback }]),
+  ]).slice(0, 40));
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [last, setLast] = useState<Graded | null>(null);
@@ -291,18 +301,19 @@ export function DilemmaEngine({ ch, ctx, onGraded, onDone }: P<DilemmaChallenge>
     o.quality >= 0.7 ? sfx.good() : sfx.bad();
   };
   const cls = (q: number) => (q >= 0.7 ? 'good' : q >= 0.4 ? 'mid' : 'bad');
+  if (!ready) return <div className="dilemma"><div className="scene typing">…</div></div>;
   return (
     <div className="dilemma">
-      <div className="scene">{s.scene}</div>
-      <div className="q">{s.speaker && <b>{(NPCS.find((n) => n.id === s.speaker)?.name ?? s.speaker).replace(/ \(.*\)/, '')}</b>}{s.question}</div>
+      <div className="scene">{w(s.scene)}</div>
+      <div className="q">{s.speaker && <b>{(NPCS.find((n) => n.id === s.speaker)?.name ?? s.speaker).replace(/ \(.*\)/, '')}</b>}{w(s.question)}</div>
       {ch.steps.length > 1 && <div className="eng-meta"><span>{i + 1} / {ch.steps.length}</span></div>}
       <div className="opts">
-        {s.options.map((o, k) => <button key={k} className={'opt' + (picked === k ? ` picked ${cls(o.quality)}` : '')} disabled={picked !== null} onClick={() => pick(k)}>{o.text}</button>)}
+        {s.options.map((o, k) => <button key={k} className={'opt' + (picked === k ? ` picked ${cls(o.quality)}` : '')} disabled={picked !== null} onClick={() => pick(k)}>{w(o.text)}</button>)}
       </div>
       {picked !== null && (
         <>
-          <div className={'explain ' + (s.options[picked].quality >= 0.7 ? 'ok' : s.options[picked].quality >= 0.4 ? 'mid' : 'bad')}>{s.options[picked].feedback}
-            {s.options[picked].quality < 0.7 && <div style={{ marginTop: 6 }}><b>{tr('bestChoice', lang)}</b> {[...s.options].sort((a, b) => b.quality - a.quality)[0].text}</div>}
+          <div className={'explain ' + (s.options[picked].quality >= 0.7 ? 'ok' : s.options[picked].quality >= 0.4 ? 'mid' : 'bad')}>{w(s.options[picked].feedback)}
+            {s.options[picked].quality < 0.7 && <div style={{ marginTop: 6 }}><b>{tr('bestChoice', lang)}</b> {w([...s.options].sort((a, b) => b.quality - a.quality)[0].text)}</div>}
           </div>
           {s.options[picked].quality < 0.7 && <Explain g={last} ctx={ctx} />}
           <div className="eng-foot"><button className="btn" onClick={() => { if (i + 1 >= ch.steps.length) onDone(); else { setI(i + 1); setPicked(null); setLast(null); t0.current = performance.now(); } }}>{tr(i + 1 >= ch.steps.length ? 'finish' : 'next', lang)} ▸</button></div>

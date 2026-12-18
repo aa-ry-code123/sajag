@@ -34,6 +34,7 @@ export interface Backend {
   story(r: Api.StoryReq): Promise<Api.StoryRes>;
   recap(r: Api.RecapReq): Promise<Api.RecapRes>;
   live(r: Api.LiveReq): Promise<Api.LiveRes>;
+  scene(r: Api.SceneReq): Promise<Api.SceneRes>;
   feel(r: Api.FeelReq): Promise<Api.FeelRes>;
   /** Google sign-in client id, or null when it is off (always null on-device). */
   authConfig(): Promise<Api.AuthConfigRes>;

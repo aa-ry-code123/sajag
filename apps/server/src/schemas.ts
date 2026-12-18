@@ -164,6 +164,20 @@ export const zRewrite = z
   })
   .strict();
 
+export const zScene = z
+  .object({
+    playerId: z.string().max(80),
+    lines: z.array(z.object({ speaker: z.string().max(40), text: z.string().max(400) }).strict()).min(1).max(40),
+    place: z.string().max(60),
+    day: z.number().int().min(0).max(10000),
+    hour: z.number().int().min(0).max(23),
+    beat: z.string().max(40).optional(),
+    choices: z.array(z.string().max(30)).max(8),
+    language: zLang,
+    ageBand: zAgeBand,
+  })
+  .strict();
+
 export const zLive = z
   .object({
     playerId: z.string().max(80),

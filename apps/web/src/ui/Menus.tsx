@@ -5,13 +5,13 @@ import { BEATS } from '../state/content';
 import { store, useStore } from '../state/store';
 import type { Backend } from '../api';
 
-export function PauseMenu({ lang, onResume, onQuit, onLang }: { lang: Lang; onResume: () => void; onQuit: () => void; onLang: (l: Lang) => void }) {
+export function PauseMenu({ lang, onResume, onQuit, onLang, onFamily }: { lang: Lang; onResume: () => void; onQuit: () => void; onLang: (l: Lang) => void; onFamily: () => void }) {
   const settings = useStore((s) => s.settings);
   const set = (p: Partial<typeof settings>) => store.set({ settings: { ...settings, ...p } });
   return (
     <div className="overlay">
       <div className="panel" style={{ width: 'min(460px, 100%)' }}>
-        <div className="panel-head"><h3>SAJAG</h3><button className="close-x" onClick={onResume} aria-label={tr('resume', lang)}>×</button></div>
+        <div className="panel-head"><h3>⚙️ {tr('settings', lang)}</h3><button className="close-x" onClick={onResume} aria-label={tr('resume', lang)}>×</button></div>
         <div className="panel-body">
           <div className="field"><label>{tr('language', lang)}</label>
             <select value={lang} onChange={(e) => onLang(e.target.value as Lang)}>{LANGUAGES.map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}</select>
@@ -22,6 +22,11 @@ export function PauseMenu({ lang, onResume, onQuit, onLang }: { lang: Lang; onRe
             <label className="row"><input type="checkbox" checked={settings.music} onChange={(e) => set({ music: e.target.checked })} /> {tr('music', lang)}</label>
             <label className="row"><input type="checkbox" checked={settings.sound} onChange={(e) => set({ sound: e.target.checked })} /> {tr('sound', lang)}</label>
           </div>
+          <div className="row" style={{ marginBottom: 16 }}>
+            <label className="row"><input type="checkbox" checked={!!settings.bigText} onChange={(e) => set({ bigText: e.target.checked })} /> {tr('bigText', lang)}</label>
+            <label className="row"><input type="checkbox" checked={!!settings.calm} onChange={(e) => set({ calm: e.target.checked })} /> {tr('calmMotion', lang)}</label>
+          </div>
+          <button type="button" className="btn ghost block" style={{ marginBottom: 12 }} onClick={onFamily}>👨‍👩‍👧 {tr('familySettings', lang)}</button>
           <p className="note">{tr('controlsNote', lang)}</p>
         </div>
         <div className="panel-foot"><button className="btn ghost" onClick={onQuit}>{tr('quit', lang)}</button><button className="btn" onClick={onResume}>{tr('resume', lang)}</button></div>

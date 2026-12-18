@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import Anthropic from '@anthropic-ai/sdk';
-import { NPCS, SKILL_META, SKILLS, saathiCheck, saathiGuard, liveTemplate, saathiFeel, saathiLive, saathiRecap, saathiRewrite, saathiStory, type Api, type Lang, type Skill } from '@sajag/shared';
+import { NPCS, SKILL_META, SKILLS, saathiCheck, saathiGuard, liveTemplate, saathiFeel, saathiLive, saathiRecap, saathiRewrite, saathiScene, saathiStory, type Api, type Lang, type Skill } from '@sajag/shared';
 import { config } from '../config';
 import { HttpError, parse } from '../http';
 import { assertPlayer, requireSession } from '../auth';
-import { zAsk, zCheck, zExplain, zFeel, zLive, zRecap, zRewrite, zStory } from '../schemas';
+import { zAsk, zCheck, zExplain, zFeel, zLive, zRecap, zRewrite, zScene, zStory } from '../schemas';
 import { aiLimiter } from '../limits';
 
 const LANG_NAMES: Record<Lang, string> = {
@@ -18,7 +18,7 @@ const LANG_NAMES: Record<Lang, string> = {
 
 const AI_TIMEOUT_MS = 8000;
 const client = config.anthropicKey ? new Anthropic({ apiKey: config.anthropicKey, timeout: AI_TIMEOUT_MS, maxRetries: 1 }) : null;
-export const aiEnabled = () => client !== null || !!config.geminiKey;
+export const aiEnabled = () => client !== null || !!config.geminiKey || !!config.tokenHarborKey;
 
 function systemPrompt(ageBand: string, language: Lang, persona: string) {
   return [
@@ -84,9 +84,40 @@ async function callGemini(system: string, user: string, maxTokens = 1024): Promi
   }
 }
 
-/** Gemini when its key is set, otherwise Claude. Every call still goes through the Saathi checks. */
-const callAI = (system: string, user: string, maxTokens?: number) =>
-  config.geminiKey ? callGemini(system, user, maxTokens) : callClaude(system, user, maxTokens);
+/** Token Harbor (OpenAI-compatible chat completions). Same contract: the text, or null on any failure. */
+async function callTokenHarbor(system: string, user: string, maxTokens = 1024): Promise<string | null> {
+  try {
+    const r = await fetch(`${config.tokenHarborUrl.replace(/\/+$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${config.tokenHarborKey}` },
+      body: JSON.stringify({
+        model: config.tokenHarborModel,
+        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+        max_tokens: maxTokens,
+        temperature: 0.8,
+      }),
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+    });
+    if (!r.ok) { console.warn('AI unavailable:', r.status, (await r.text()).slice(0, 200)); return null; }
+    const d = (await r.json()) as { choices?: { message?: { content?: string | null } }[] };
+    // Some reasoning models wrap their thinking in <think> tags before the answer.
+    const text = (d.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+    return text || null;
+  } catch (e) {
+    console.warn('AI unavailable:', (e as Error).message);
+    return null;
+  }
+}
+
+/**
+ * Token Harbor first, then Gemini, then Claude: whichever keys are set, in that order, falling through to the
+ * next one when a call fails. Every call still goes through the Saathi checks.
+ */
+const callAI = async (system: string, user: string, maxTokens?: number) => {
+  if (config.tokenHarborKey) { const t = await callTokenHarbor(system, user, maxTokens); if (t) return t; }
+  if (config.geminiKey) { const t = await callGemini(system, user, maxTokens); if (t) return t; }
+  return callClaude(system, user, maxTokens);
+};
 
 // ---------- Template fallbacks (gameplay never depends on AI) ----------
 
@@ -207,6 +238,13 @@ aiRouter.post('/live', async (req, res) => {
   await assertPlayer(req.accountId!, body.playerId);
   if (!liveTemplate(body.kind)) throw new HttpError(400, 'Unknown situation', 'bad_request');
   const out: Api.LiveRes = await saathiLive(body, callAI);
+  res.json(out);
+});
+
+aiRouter.post('/scene', async (req, res) => {
+  const body: Api.SceneReq = parse(zScene, req.body);
+  await assertPlayer(req.accountId!, body.playerId);
+  const out: Api.SceneRes = await saathiScene(body, callAI);
   res.json(out);
 });
 
