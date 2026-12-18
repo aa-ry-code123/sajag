@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { tr } from '@sajag/shared';
 import { connectBackend, serverReachable } from './api';
 import { store, useStore, startHistory } from './state/store';
-import { Landing } from './pages/Landing';
 import { ExtensionPage } from './pages/ExtensionPage';
 import { Auth } from './pages/Auth';
 import { Profiles } from './pages/Profiles';
@@ -13,6 +12,7 @@ import { setAudio, setVoices } from './audio/sound';
 export function App() {
   const route = useStore((s) => s.route);
   const settings = useStore((s) => s.settings);
+  const account = useStore((s) => s.account);
   const lang = useStore((s) => s.player?.language ?? s.settings.lang);
   const [booting, setBooting] = useState(true);
 
@@ -32,17 +32,18 @@ export function App() {
   useEffect(() => { document.documentElement.classList.toggle('big-text', bigText); document.documentElement.classList.toggle('calm', calm); }, [bigText, calm]);
 
   if (booting) return <div className="loading">SAJAG<div className="bar"><i /></div></div>;
-  return <>{page(route)}<NotSyncedBanner /></>;
+  return <>{page(route, !!account)}<NotSyncedBanner /></>;
 }
 
-function page(route: string) {
+/** One site: whoever opens it lands on the login (or their profiles when already signed in), then plays. */
+function page(route: string, signedIn: boolean) {
   switch (route) {
     case 'auth': return <Auth />;
     case 'profiles': return <Profiles />;
     case 'settings': return <SettingsPage />;
     case 'game': return <GamePage />;
     case 'extension': return <ExtensionPage />;
-    default: return <Landing />;
+    default: return signedIn ? <Profiles /> : <Auth />;
   }
 }
 

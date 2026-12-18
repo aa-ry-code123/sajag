@@ -110,9 +110,6 @@ export function Auth() {
           {reg ? tr('haveAccountQ', lang) : tr('newHere', lang)}{' '}
           <button type="button" className="link" onClick={() => switchTo(reg ? 'login' : 'register')}>{reg ? tr('login', lang) : tr('ctaCreate', lang)}</button>
         </p>
-        <div className="row" style={{ justifyContent: 'center' }}>
-          <button type="button" className="link" onClick={() => store.set({ route: 'landing' })}>{tr('back', lang)}</button>
-        </div>
         {backend0.mode === 'local' && <p className="note" style={{ textAlign: 'center' }}>{tr(notSynced ? 'offlineWarn' : 'offlineMode', lang)}</p>}
       </form>
     </div>

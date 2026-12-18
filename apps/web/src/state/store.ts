@@ -33,7 +33,7 @@ function loadSettings(): Settings {
 }
 
 let state: AppState = {
-  backend: null, notSynced: false, account: null, players: [], route: 'landing', authMode: 'register', player: null, playerState: null, settings: loadSettings(),
+  backend: null, notSynced: false, account: null, players: [], route: 'landing', authMode: 'login', player: null, playerState: null, settings: loadSettings(),
 };
 const subs = new Set<() => void>();
 
