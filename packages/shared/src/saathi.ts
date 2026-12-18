@@ -309,6 +309,47 @@ export async function saathiScene(req: Omit<Api.SceneReq, 'playerId'>, complete:
   return { lines: out, source: made ? 'ai' : 'template' };
 }
 
+// ---------- endless story: a new episode every day after the finale ----------
+
+/**
+ * Plans one episode: a title, who needs the player, where, three opening lines and two endings. The model picks
+ * the person and the place only from the lists given; the phone situation inside comes from a fixed template
+ * (`kind`), so what is safe never depends on the model.
+ */
+export async function saathiEpisode(req: Omit<Api.EpisodeReq, 'playerId'>, complete: Complete): Promise<Api.EpisodeRes> {
+  const tpl = liveTemplate(req.kind);
+  if (!tpl || !req.people.length || !req.places.length) throw new Error('bad episode request');
+  const who0 = req.people[req.n % req.people.length], place0 = req.places[req.n % req.places.length];
+  const template: Api.EpisodeRes = {
+    title: `Episode ${req.n}`, who: who0, place: place0, source: 'template',
+    intro: ['Thank goodness you came! Something strange happened on my phone.', 'Everyone says you are the one who spots tricks.', 'Will you look at it with me?'],
+    good: 'You did it again! Palanpur is lucky to have you.', bad: 'Hmm, let us be more careful next time, okay?',
+  };
+  const facts = [...new Set(req.choices)].filter((id) => id in CHOICES).slice(0, 3).map((id) => CHOICES[id]);
+  const system = [
+    rules(req.ageBand, req.language),
+    'You are the head writer of Sajag, set in Palanpur, north Gujarat. The main story has ended; you write a fresh short episode every day so the adventure never stops. Make it warm, lively and a little funny, like a good TV episode for kids.',
+    'Pick WHO from the people list and WHERE from the places list, exactly as written. Write a catchy title (max 40 characters), three opening lines spoken by WHO (each max 100 characters) that set up the situation, a line WHO says if the player chooses well and one if not (each max 110 characters).',
+    'The situation is given; do not invent links, numbers, prizes or real brands. Continue naturally from the earlier episode titles if any, but never repeat one.',
+    'JSON shape: {"title":"...","who":"...","place":"...","intro":["...","...","..."],"good":"...","bad":"..."}',
+  ].join('\n');
+  const user = [
+    `Episode number: ${req.n}. Situation: ${tpl.brief}`,
+    `People: ${req.people.join(' | ')}`,
+    `Places: ${req.places.join(' | ')}`,
+    req.past.length ? `Earlier episodes: ${req.past.slice(-5).join(' | ')}` : '',
+    facts.length ? `The player earlier: ${facts.join('; ')}.` : '',
+  ].filter(Boolean).join('\n');
+  const j = parseJson(await complete(system, user, 700));
+  if (!j) return template;
+  const who = typeof j.who === 'string' && req.people.includes(j.who) ? j.who : who0;
+  const place = typeof j.place === 'string' && req.places.includes(j.place) ? j.place : place0;
+  const intro = Array.isArray(j.intro) ? (j.intro as unknown[]).slice(0, 3).map((x) => storyLine(x, 130)) : [];
+  const title = storyLine(j.title, 50), good = storyLine(j.good, 140), bad = storyLine(j.bad, 140);
+  if (!title || intro.length < 2 || intro.some((x) => !x) || !good || !bad) return template;
+  return { title, who, place, intro, good, bad, source: 'ai' };
+}
+
 // ---------- feelings check-in (EmpathyBot): kind words and one small step, never a diagnosis ----------
 
 const FEEL_TEMPLATE: Record<Api.Mood, string> = {

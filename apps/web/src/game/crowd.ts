@@ -369,6 +369,12 @@ export class Crowd {
   }
 
   get count() { return this.agents.length; }
+  /** People present within r metres (for the crowd murmur). */
+  peopleNear(x: number, z: number, r: number) {
+    let n = 0; const r2 = r * r;
+    for (const a of this.agents) if (a.present && (a.x - x) ** 2 + (a.z - z) ** 2 < r2) n++;
+    return n;
+  }
   get visible() { return this.selected.length; }
   /** The nearest person on their feet (walking or standing in a group) within r metres, for a quick hello. */
   nearestPerson(x: number, z: number, r: number): { kid: boolean; d: number } | null {

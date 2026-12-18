@@ -37,7 +37,7 @@ import { buzz, deviceKind, lowerQuality } from '../state/device';
 import type { Reel } from '../ui/reelzFeed';
 import type { EngineCtx } from '../ui/engines/common';
 import { trp } from '@sajag/shared/src/i18nPhone';
-import { trS, choiceFlag, linesFor, REAL_WEB, CHOICES, endingFor, pickLive, liveTemplate, adsForDay, townNews, type Skill as SkillT } from '@sajag/shared';
+import { trS, choiceFlag, linesFor, REAL_WEB, CHOICES, endingFor, pickLive, liveTemplate, LIVE_TEMPLATES, adsForDay, townNews, type Skill as SkillT } from '@sajag/shared';
 
 /** Grown-ups in town who may stop the player for help (street encounters). */
 /** Problems grown-ups really bring to a child who knows phones. */
@@ -45,6 +45,10 @@ const ENCOUNTER_KINDS = ['otp', 'prize', 'rumour', 'deepfake', 'overshare'];
 const ENCOUNTER_PEOPLE = ['Jasuben (neighbour)', 'Ramesh Kaka (tea stall)', 'Farida Aunty', 'Mr. Desai (shopkeeper)', 'Hetal Didi (tuition)', 'Joseph Uncle (bus depot)', 'Sardarji (auto stand)'];
 import { FlightHud } from '../ui/FlightHud';
 import * as Wallet from '../state/wallet';
+import * as Shop from '../state/shop';
+import * as Gigs from '../state/gigs';
+import type { PhoneBazaar } from '../ui/phone/Bazaar';
+import type { PhoneGigs } from '../ui/phone/Gigs';
 import { useRides, type RideEngine } from '../ui/phone/useRides';
 import { JobRunner } from '../ui/jobs/JobRunner';
 
@@ -429,7 +433,9 @@ export function GamePage() {
       // Screen time while the phone is in the player's hand (real seconds at the game's pace).
       if (uiRef.current.kind === 'phone') { const k = WB.screenKey(c.day); setFlags({ [k]: Number(flags[k] ?? 0) + 0.5 }, false); }
       // Waypoint reached?
-      if (waypointRef.current) {
+      stepEpisode(g.getPose());
+      if (Gigs.activeGig(flags)) stepGig(g.getPose());
+      else if (waypointRef.current) {
         const l = g.locations[waypointRef.current]; const p = g.getPose();
         if (l && Math.hypot(l.x - p.x, l.z - p.z) < 6) { say(fmt(tr('arrivedAt', lang), { place: l.name })); setWaypoint(null); }
       }
@@ -771,6 +777,64 @@ export function GamePage() {
     }
   }
 
+  // Overheard in town: near a crowd, now and then you catch what someone is saying (AI-written, fresh each time).
+  useEffect(() => {
+    if (!ready) return;
+    const id = window.setInterval(() => {
+      const g = gameRef.current;
+      if (!g || uiRef.current.kind !== 'play' || g.peopleAround() < 3 || Math.random() < 0.4) return;
+      const kid = Math.random() < 0.5;
+      sayFresh(kid ? 'a child in the crowd' : 'a grown-up in the crowd', '👂 ', Town.crowdLine(kid, clock.minutes, psRef.current.progress, psRef.current.world.flags));
+    }, 45000);
+    return () => window.clearInterval(id);
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- After the finale: a new AI-written episode every day, forever ----------
+  const EP_PLACES = ['old_bazaar', 'food_street', 'temple', 'chaman_bagh', 'kirti_stambh', 'mithi_vav', 'heera_bazaar', 'mall', 'hospital', 'old_city_gate', 'ground', 'game_zone', 'airstrip', 'palace'];
+  type Episode = { n: number; t: string; w: string; p: string; i: string[]; g: string; b: string; k: string; s: 'open' | 'done' };
+  const episodeOf = (f: Record<string, unknown>, day: number): Episode | null => { try { return f['ep:' + day] ? JSON.parse(String(f['ep:' + day])) as Episode : null; } catch { return null; } };
+  const epAsked = useRef(-1);
+  useEffect(() => {
+    const g = gameRef.current, f = psRef.current.world.flags;
+    if (!ready || !g || !f.ending || epAsked.current === clock.day || f['ep:' + clock.day]) return;
+    epAsked.current = clock.day;
+    const places = EP_PLACES.filter((id) => g.locations[id]);
+    const names = Object.fromEntries(places.map((id) => [g.locations[id].name, id]));
+    const n = Number(f.ep_n ?? 0) + 1;
+    const tpl = LIVE_TEMPLATES[(clock.day * 7 + n) % LIVE_TEMPLATES.length];
+    const people = [...ENCOUNTER_PEOPLE, ...NPCS.filter((x) => FRIENDS.has(x.id) || FAMILY.has(x.id)).map((x) => x.name)].slice(0, 12);
+    void backend.episode({
+      playerId: player.id, n, kind: tpl.kind, people, places: Object.keys(names), past: String(f.ep_titles ?? '').split('|').filter(Boolean),
+      choices: Object.keys(CHOICES).filter((c) => f[choiceFlag(c)]), language: lang, ageBand: player.ageBand,
+    }).then((e) => {
+      const ep: Episode = { n, t: e.title, w: e.who, p: names[e.place] ?? places[0], i: e.intro, g: e.good, b: e.bad, k: tpl.kind, s: 'open' };
+      setFlags({ ['ep:' + clock.day]: JSON.stringify(ep), ep_n: n });
+      setWaypoint(ep.p);
+      setNudge({ key: Date.now(), npc: 'saathi', text: `📖 ${ep.t}: ${ep.w} needs you at ${placeName(ep.p)}!` });
+    }).catch(() => { epAsked.current = -1; });
+  }, [ready, clock.day, ps.world.flags.ending]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Reached the episode's place: the person tells the story, then the phone situation, then how it ends. */
+  function stepEpisode(p: { x: number; z: number }) {
+    const ep = episodeOf(psRef.current.world.flags, clock.day); const g = gameRef.current;
+    if (!ep || ep.s !== 'open' || !g || uiRef.current.kind !== 'play') return;
+    const l = g.locations[ep.p];
+    if (!l || Math.hypot(l.x - p.x, l.z - p.z) > 9) return;
+    setFlags({ ['ep:' + clock.day]: JSON.stringify({ ...ep, s: 'done' }) }); setWaypoint(null);
+    const tpl = liveTemplate(ep.k)!;
+    const late = new Promise<null>((ok) => setTimeout(() => ok(null), 3500));
+    void Promise.race([backend.live({ playerId: player.id, kind: tpl.kind, place: placeName(ep.p), choices: [], day: clock.day, language: lang, ageBand: player.ageBand }).catch(() => null), late]).then((r) => {
+      const words = (id: string) => r?.choices.find((c) => c.id === id) ?? tpl.choices.find((c) => c.id === id)!;
+      openDialogue([...ep.i.map((text) => ({ speaker: ep.w, text })), { speaker: ep.w, text: `📱 "${r?.text ?? tpl.text}"` }],
+        tpl.choices.map((c) => ({ label: words(c.id).label, action: () => {
+          postEvents([{ id: uid(), playerId: player.id, ts: Date.now(), source: 'game', scenarioId: `episode:${tpl.kind}`, skill: tpl.skill, outcome: c.good ? 'correct' : 'incorrect', quality: c.good ? 1 : 0, difficulty: 2, detail: `Episode ${ep.n}: ${words(c.id).label}`.slice(0, 300) }]);
+          const titles = String(psRef.current.world.flags.ep_titles ?? '').split('|').filter(Boolean);
+          patchWorld((w) => Wallet.earn({ ...w, xp: w.xp + (c.good ? 40 : 10), flags: { ...w.flags, ep_titles: [...titles, ep.t.replace(/\|/g, ' ')].slice(-6).join('|') } }, c.good ? 30 : 5, 'reward'));
+          c.good ? sfx.fanfare() : sfx.bad();
+          openDialogue([{ speaker: ep.w, text: words(c.id).feedback }, { speaker: ep.w, text: c.good ? ep.g : ep.b }]);
+        } })), undefined);
+    });
+  }
+
   // Street encounters: once a day a grown-up in town stops the player with a real problem on their phone. Saathi writes
   // the message (the template decides what is safe); helping people is remembered and pays off at the award.
   function startEncounter(): boolean {
@@ -1070,6 +1134,59 @@ export function GamePage() {
   };
   // Palanpur Live: news from the player's own story, and the daily real-or-fake adverts.
   const adsToday = adsForDay(clock.day);
+  // ---------- Bazaar (things you buy and keep) and Gigs (deliveries around town) ----------
+  const bazaar: PhoneBazaar = {
+    flags: ps.world.flags, coins: Wallet.balance(ps.world), day: clock.day,
+    buy: (id) => {
+      const r = Shop.buy(psRef.current.world, id, absMinutes(clock));
+      if (!r.ok) { sfx.bad(); return; }
+      saveWorld(r.world); sfx.fanfare();
+      sayFresh('Saathi', '🛍️ ', `You bought the ${trp(`it_${id}` as 'it_car', 'en')}! It is yours to keep.`);
+    },
+    bring: (id) => {
+      const g = gameRef.current; if (!g) return;
+      setUi({ kind: 'play' });
+      if (!g.rentVehicle(id as 'ecycle' | 'scooter' | 'car')) say(trp('bzOutside', lang));
+    },
+    park: () => { gameRef.current?.endRental(); setUi({ kind: 'play' }); },
+    use: (id) => {
+      const it = Shop.item(id); if (!it?.use) return;
+      bumpMeters(it.use); setFlag('use:' + id, clock.day); sfx.good();
+      sayFresh('Saathi', `${it.emoji} `, `You spend a happy little while with your ${trp(`it_${id}` as 'it_car', 'en')}.`);
+    },
+  };
+  const gigOffers = useMemo(() => (game ? Gigs.offers(clock.day, clock.minutes, game.locations) : []),
+    [game, clock.day, Math.floor(clock.minutes / 60)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const gigs: PhoneGigs = {
+    flags: ps.world.flags, offers: gigOffers, active: Gigs.activeGig(ps.world.flags), placeName,
+    take: (gig) => {
+      if (Gigs.gigBlocked(gig, psRef.current.world.flags)) return;
+      setFlags(Gigs.gigFlag(gig)); setWaypoint(gig.stops[0]); setUi({ kind: 'play' }); sfx.open();
+      say(`${Gigs.GIGS[gig.k].emoji} ${fmt(trp('gigPick', lang), { place: placeName(gig.stops[0]) })}`);
+    },
+    cancel: () => { setFlags(Gigs.gigFlag(null)); setWaypoint(null); },
+  };
+  /** A gig in progress: reaching each stop moves it on; the last one pays (and tips the quick). */
+  function stepGig(p: { x: number; z: number }) {
+    const gig = Gigs.activeGig(psRef.current.world.flags); const g = gameRef.current;
+    if (!gig || !g) return;
+    const l = g.locations[gig.stops[gig.next]];
+    if (!l || Math.hypot(l.x - p.x, l.z - p.z) > Gigs.radiusOf(gig)) return;
+    const next = gig.next + 1;
+    sfx.good();
+    if (next < gig.stops.length) {
+      const moved = { ...gig, next, t0: gig.t0 ?? Date.now() };
+      setFlags(Gigs.gigFlag(moved), false); setWaypoint(gig.stops[next]);
+      if (gig.next === 0) sayFresh('a customer', `${gig.who}: `, `Here it is, please take it to ${placeName(gig.stops[gig.stops.length - 1])}. Quickly, beta!`);
+      else say(`${Gigs.GIGS[gig.k].emoji} ${fmt(trp('gigDrop', lang), { place: placeName(gig.stops[next]) })}`);
+      return;
+    }
+    const tip = Gigs.tipFor(gig, Date.now());
+    patchWorld((w) => { const e = Wallet.earn(w, gig.pay + tip, 'gig:' + gig.k, absMinutes(clock)); const { gig: _g, ...rest } = e.flags; return { ...e, flags: { ...rest, gigs_done: Number(w.flags.gigs_done ?? 0) + 1 } }; });
+    setWaypoint(null); bumpMeters({ en: -4, mo: 5 }); sfx.fanfare();
+    sayFresh('a happy customer', `${gig.who}: `, tip ? `So fast! Thank you, here is ₹${gig.pay} and a ₹${tip} tip.` : `Thank you! Here is your ₹${gig.pay}.`);
+  }
+
   const town: PhoneTown = {
     news: townNews(ps.progress, ps.world.flags, clock.day),
     ads: adsToday,
@@ -1231,7 +1348,7 @@ export function GamePage() {
             held: Number(ps.world.flags['held:' + today] ?? 0),
           }}
           ride={rides.view(ride)} channel={channel()} reelzBlock={reelzBlock()}
-          saathi={saathi} studio={studio} town={town} hidePreviews={!!ps.world.flags.ph_hide}
+          saathi={saathi} studio={studio} town={town} bazaar={bazaar} gigs={gigs} hidePreviews={!!ps.world.flags.ph_hide}
           wallet={walletView()}
           rideApp={{
             night: clock.minutes >= 21 * 60 || clock.minutes < 5 * 60, quote: rides.quote, recent: rides.recent(), receipt: rides.receipt,

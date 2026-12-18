@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import Anthropic from '@anthropic-ai/sdk';
-import { NPCS, SKILL_META, SKILLS, saathiCheck, saathiGuard, liveTemplate, saathiFeel, saathiLive, saathiRecap, saathiRewrite, saathiScene, saathiStory, type Api, type Lang, type Skill } from '@sajag/shared';
+import { NPCS, SKILL_META, SKILLS, saathiCheck, saathiGuard, liveTemplate, saathiFeel, saathiLive, saathiRecap, saathiRewrite, saathiScene, saathiEpisode, saathiStory, type Api, type Lang, type Skill } from '@sajag/shared';
 import { config } from '../config';
 import { HttpError, parse } from '../http';
 import { assertPlayer, requireSession } from '../auth';
-import { zAsk, zCheck, zExplain, zFeel, zLive, zRecap, zRewrite, zScene, zStory } from '../schemas';
+import { zAsk, zCheck, zExplain, zFeel, zLive, zRecap, zRewrite, zScene, zEpisode, zStory } from '../schemas';
 import { aiLimiter } from '../limits';
 
 const LANG_NAMES: Record<Lang, string> = {
@@ -245,6 +245,14 @@ aiRouter.post('/scene', async (req, res) => {
   const body: Api.SceneReq = parse(zScene, req.body);
   await assertPlayer(req.accountId!, body.playerId);
   const out: Api.SceneRes = await saathiScene(body, callAI);
+  res.json(out);
+});
+
+aiRouter.post('/episode', async (req, res) => {
+  const body: Api.EpisodeReq = parse(zEpisode, req.body);
+  await assertPlayer(req.accountId!, body.playerId);
+  if (!liveTemplate(body.kind)) throw new HttpError(400, 'Unknown situation', 'bad_request');
+  const out: Api.EpisodeRes = await saathiEpisode(body, callAI);
   res.json(out);
 });
 

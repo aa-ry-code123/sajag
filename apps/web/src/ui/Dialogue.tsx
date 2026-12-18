@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NPCS, SAGA_SPEAKERS, tr, type DialogueLine } from '@sajag/shared';
-import { sfx } from '../audio/sound';
+import { sfx, speak, stopSpeaking } from '../audio/sound';
 import { useLang } from '../state/store';
 
 export interface Choice { label: string; action: () => void; kind?: 'primary' | 'ghost' }
@@ -29,6 +29,14 @@ export function DialogueBox({ lines, choices, onDone, playerName }: { lines: Dia
   const line = lines[i];
   const full = line?.text ?? '';
   useEffect(() => { setShown(0); }, [i, lines]);
+  // People speak their lines (the player's own lines stay silent: that's the child's own voice).
+  useEffect(() => {
+    if (!line || line.speaker === 'player') return;
+    const npc = NPCS.find((n) => n.id === line.speaker);
+    const female = npc ? npc.look.hairStyle === 'long' || npc.look.hairStyle === 'bun' : line.speaker === 'Saathi';
+    speak(line.text, line.speaker, lang, { female, child: !!npc && (npc.look.height ?? 1) < 0.95 });
+  }, [i, lines]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => stopSpeaking(), []);
   useEffect(() => {
     if (shown >= full.length) return;
     const t = setTimeout(() => { setShown((s) => Math.min(full.length, s + 2)); if (shown % 6 === 0) sfx.talk(); }, 16);

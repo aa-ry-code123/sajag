@@ -21,6 +21,7 @@ export function PauseMenu({ lang, onResume, onQuit, onLang, onFamily }: { lang: 
           <div className="row" style={{ marginBottom: 16 }}>
             <label className="row"><input type="checkbox" checked={settings.music} onChange={(e) => set({ music: e.target.checked })} /> {tr('music', lang)}</label>
             <label className="row"><input type="checkbox" checked={settings.sound} onChange={(e) => set({ sound: e.target.checked })} /> {tr('sound', lang)}</label>
+            <label className="row"><input type="checkbox" checked={settings.voices !== false} onChange={(e) => set({ voices: e.target.checked })} /> {tr('voicesOn', lang)}</label>
           </div>
           <div className="row" style={{ marginBottom: 16 }}>
             <label className="row"><input type="checkbox" checked={!!settings.bigText} onChange={(e) => set({ bigText: e.target.checked })} /> {tr('bigText', lang)}</label>

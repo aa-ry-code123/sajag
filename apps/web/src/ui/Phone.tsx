@@ -2,15 +2,18 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Lang } from '@sajag/shared/src/types';
 import { trp, type PhoneStrKey } from '@sajag/shared/src/i18nPhone';
 import './phone.css';
+import './phone/phone.css';
 import { REELS, type Reel } from './reelzFeed';
 import {
-  IconAdult, IconBack, IconCall, IconCase, IconChannel, IconCheck, IconCross, IconGlobe, IconHeart, IconHelp, IconLock, IconMap, IconMessages,
+  IconAdult, IconBack, IconBag, IconBox, IconCall, IconCase, IconChannel, IconCheck, IconCross, IconGlobe, IconHeart, IconHelp, IconLock, IconMap, IconMessages,
   IconNavBack, IconNavDown, IconNavHome, IconPin, IconQuestion, IconReelz, IconRide, IconWalk, IconWallet, IconWarn, IconWellbeing,
   Wallpaper, clockParts, dateText, fill, initials, makeT, rupees, timeText, type IconProps,
 } from './phone/kit';
 import { RideApp, type PhoneRide, type RideQuoteView, type RideReceipt, type RideDest } from './phone/RideApp';
 import { WalletApp, type PhoneWallet } from './phone/WalletApp';
 import { TownLive, type PhoneTown } from './phone/TownLive';
+import { Bazaar, type PhoneBazaar } from './phone/Bazaar';
+import { Gigs, type PhoneGigs } from './phone/Gigs';
 import { FeelingsCheckIn, SaathiCheck, SaathiComposer, SaathiTask, StoryStudio, type PhoneSaathi, type PhoneStudio } from './phone/Saathi';
 import type { RideKind } from './phone/kit';
 
@@ -35,7 +38,7 @@ export interface PhonePlace { id: string; name: string; area: 'Home' | 'School' 
   /** The map offers a ride to this place (false inside the building you are already in). */
   auto?: boolean }
 export interface PhoneContact { id: string; name: string; role: string; color?: string; tip: string /* what they say when you "call" */ }
-export type PhoneApp = 'home' | 'messages' | 'map' | 'case' | 'calls' | 'help' | 'reelz' | 'wellbeing' | 'ride' | 'channel' | 'wallet' | 'live';
+export type PhoneApp = 'home' | 'messages' | 'map' | 'case' | 'calls' | 'help' | 'reelz' | 'wellbeing' | 'ride' | 'channel' | 'wallet' | 'live' | 'bazaar' | 'gigs';
 export interface PhoneWellbeing { screenMin: number; reelzMin: number; focus: boolean; bedtime: boolean; summary: boolean; timer: number; held: number }
 export interface PhoneChannel { subs: number; stage: number; postcards: { id: string; name: string; filmed: boolean }[] }
 /** Everything the ride app needs besides the live `ride`. */
@@ -70,6 +73,8 @@ export interface PhoneProps {
   grey?: boolean;
   wellbeing: PhoneWellbeing;
   town?: PhoneTown;
+  bazaar?: PhoneBazaar;
+  gigs?: PhoneGigs;
   ride: PhoneRide | null;
   /** Ride app wiring; without it the ride app falls back to booking an auto with onRequestRide. */
   rideApp?: PhoneRideApp;
@@ -125,8 +130,10 @@ const APP: Record<AppId, { label: PhoneStrKey; Icon: (p: IconProps) => JSX.Eleme
   case: { label: 'appCase', Icon: IconCase },
   help: { label: 'appHelp', Icon: IconHelp },
   live: { label: 'appLive', Icon: IconGlobe },
+  bazaar: { label: 'appBazaar', Icon: IconBag },
+  gigs: { label: 'appGigs', Icon: IconBox },
 };
-const GRID: AppId[] = ['map', 'reelz', 'channel', 'live', 'wellbeing', 'case', 'help'];
+const GRID: AppId[] = ['map', 'gigs', 'bazaar', 'reelz', 'channel', 'live', 'wellbeing', 'case', 'help'];
 const DOCK: AppId[] = ['messages', 'calls', 'ride', 'wallet'];
 const AREAS: PhonePlace['area'][] = ['Home', 'School', 'Town'];
 const AREA_KEY = { Home: 'areaHome', School: 'areaSchool', Town: 'areaTown' } as const;
@@ -692,10 +699,12 @@ export function Phone(props: PhoneProps) {
   else if (app === 'case') screen = CaseScreen();
   else if (app === 'calls') screen = callee ? CallScreen({ c: callee }) : CallsScreen();
   else if (app === 'live') screen = <>{header(t('appLive'))}<div className="ph-body">{props.town && <TownLive lang={lang} town={props.town} />}</div></>;
+  else if (app === 'bazaar') screen = <>{header(t('appBazaar'))}<div className="ph-body">{props.bazaar && <Bazaar lang={lang} bz={props.bazaar} />}</div></>;
+  else if (app === 'gigs') screen = <>{header(t('appGigs'))}<div className="ph-body">{props.gigs && <Gigs lang={lang} gigs={props.gigs} />}</div></>;
   else screen = HelpScreen();
 
   const tone = locked ? 'lock' : app === 'calls' && callee ? 'call' : app;
-  const lightStatus = ['lock', 'home', 'call', 'reelz', 'messages', 'calls', 'ride', 'wallet', 'channel', 'wellbeing', 'case', 'help', 'live'].includes(tone) && tone !== 'map';
+  const lightStatus = ['lock', 'home', 'call', 'reelz', 'messages', 'calls', 'ride', 'wallet', 'channel', 'wellbeing', 'case', 'help', 'live', 'bazaar', 'gigs'].includes(tone) && tone !== 'map';
 
   return (
     <div className="ph-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>

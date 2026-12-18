@@ -8,7 +8,7 @@ import { Auth } from './pages/Auth';
 import { Profiles } from './pages/Profiles';
 import { SettingsPage } from './pages/Settings';
 import { GamePage } from './pages/GamePage';
-import { setAudio } from './audio/sound';
+import { setAudio, setVoices } from './audio/sound';
 
 export function App() {
   const route = useStore((s) => s.route);
@@ -25,7 +25,7 @@ export function App() {
       setBooting(false);
     })();
   }, []);
-  useEffect(() => setAudio(settings), [settings]);
+  useEffect(() => { setAudio(settings); setVoices(settings.voices !== false); }, [settings]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const bigText = useStore((s) => !!s.settings.bigText);
   const calm = useStore((s) => !!s.settings.calm);

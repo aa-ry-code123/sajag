@@ -178,6 +178,20 @@ export const zScene = z
   })
   .strict();
 
+export const zEpisode = z
+  .object({
+    playerId: z.string().max(80),
+    n: z.number().int().min(1).max(100000),
+    kind: z.string().max(20),
+    people: z.array(z.string().max(60)).min(1).max(12),
+    places: z.array(z.string().max(60)).min(1).max(16),
+    past: z.array(z.string().max(60)).max(6),
+    choices: z.array(z.string().max(30)).max(8),
+    language: zLang,
+    ageBand: zAgeBand,
+  })
+  .strict();
+
 export const zLive = z
   .object({
     playerId: z.string().max(80),

@@ -1,7 +1,7 @@
 // Saathi's filter-model-filter pipeline, tested with fake models (no network, no database).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isValidStory, parseJson, saathiCheck, saathiFeel, saathiLive, LIVE_TEMPLATES, saathiGuard, saathiRecap, saathiRewrite, saathiScene, saathiStory, type Complete } from '@sajag/shared';
+import { isValidStory, parseJson, saathiCheck, saathiFeel, saathiLive, LIVE_TEMPLATES, saathiGuard, saathiRecap, saathiRewrite, saathiScene, saathiEpisode, saathiStory, type Complete } from '@sajag/shared';
 
 const base = { language: 'en' as const, ageBand: '11-13' as const };
 /** A fake model that records what it was sent and answers with `reply`. */
@@ -221,4 +221,25 @@ test('scenes: the player is never named to the model and script text is marked a
   await saathiScene(scene, complete);
   assert.match(seen[0].user, /the player \(a child; never write their name\)/);
   assert.match(seen[0].user, /<message>Your new phone is ready/);
+});
+
+// ---------- endless episodes ----------
+
+const ep = { ...base, n: 3, kind: 'prize', people: ['Farida Aunty', 'Ramesh Kaka (tea stall)'], places: ['Old Bazaar', 'Temple'], past: ['The Kite Mix-up'], choices: [] };
+
+test('episodes: the model may only pick people and places from the lists', async () => {
+  const good = { title: 'The Golden Cycle', who: 'Farida Aunty', place: 'Temple', intro: ['Beta, look at this!', 'A message says I won a cycle.', 'Should I pay the fee?'], good: 'Wah! You saved me money.', bad: 'Oh no, let us check next time.' };
+  const r = await saathiEpisode(ep, fake(good).complete);
+  assert.equal(r.source, 'ai');
+  assert.equal(r.place, 'Temple');
+  const off = await saathiEpisode(ep, fake({ ...good, who: 'Narendra Modi', place: 'Mumbai' }).complete);
+  assert.equal(off.who, ep.people[ep.n % 2]);
+  assert.equal(off.place, ep.places[ep.n % 2]);
+});
+
+test('episodes: links, junk or no model give the built-in episode', async () => {
+  assert.equal((await saathiEpisode(ep, none)).source, 'template');
+  const link = await saathiEpisode(ep, fake({ title: 'Win', who: 'Farida Aunty', place: 'Temple', intro: ['Go to www.win.com', 'now', 'ok'], good: 'yes', bad: 'no' }).complete);
+  assert.equal(link.source, 'template');
+  await assert.rejects(saathiEpisode({ ...ep, kind: 'nope' }, none));
 });

@@ -29,3 +29,23 @@
 .tl-ad.wrong { border-color: #f0a35b; background: #fff6ec; }
 .tl-row { display: flex; gap: 6px; flex-wrap: wrap; }
 .tl-why, .tl-note { font-size: 12.5px; color: #444; }
+
+/* Bazaar and Gigs */
+.bz-bal { font-weight: 700; margin: 0 0 8px; }
+.bz-list { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
+.bz-item { display: grid; grid-template-columns: 36px 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 14px; background: rgba(0, 0, 0, .04); }
+.bz-item.mine { background: rgba(46, 160, 120, .12); }
+.bz-item .btn + .btn, .bz-item .btn + small { grid-column: 3; }
+.bz-emoji { font-size: 26px; text-align: center; }
+.bz-name { display: grid; line-height: 1.25; }
+.bz-name small { opacity: .75; }
+.bz-warn { color: #b3262d; font-size: 12px; }
+.bz-used { opacity: .6; font-size: 12px; }
+.gg-card { border-radius: 14px; background: rgba(0, 0, 0, .04); padding: 10px 12px; margin: 8px 0; }
+.gg-card.now { background: rgba(245, 179, 1, .16); }
+.gg-card h3 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 6px; align-items: center; }
+.gg-pay { margin-left: auto; font-weight: 800; }
+.gg-card ol { margin: 0 0 6px; padding-left: 18px; font-size: 13px; }
+.gg-card li.done { opacity: .5; text-decoration: line-through; }
+.gg-card li.next { font-weight: 700; }
+.gg-card p { margin: 4px 0; font-size: 13px; }

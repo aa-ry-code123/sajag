@@ -11,7 +11,7 @@ import { Traffic, Bicycle, type OwnVehicle } from './vehicles';
 import { Plane, type FlightEvent, type FlightView } from './plane';
 import { Rides, type RideState, type RideEvent, type RideKind, type RideQuote } from './rides';
 import { nightUniform } from './parts';
-import { sfx } from '../audio/sound';
+import { ambience, bump, sfx } from '../audio/sound';
 /** Story teachers who stand at the board of their own room. */
 const ROOM_TEACHER: Record<string, string> = { maths_room: 'divyesh', science_lab: 'arjun' };
 
@@ -47,6 +47,9 @@ const BIKE_WALL_RADIUS = 0.3;
 const WALK = 3.4, RUN = 6.2, TURN_RATE = 2.7;
 /** Bicycle: about 2.2x walking. */
 const BIKE_MAX = WALK * 2.2;
+/** Brake strength (m/s²) and tyre grip (most sideways m/s² before sliding) for each ride. */
+const BRAKE: Record<OwnVehicle, number> = { normal: 5, ecycle: 6, scooter: 7.5, car: 9 };
+const GRIP: Record<OwnVehicle, number> = { normal: 6, ecycle: 6.5, scooter: 7, car: 6.2 };
 /** How each of the player's own vehicles drives: top speed, pull-away, collision size, where the rider sits. */
 const RIDE_SPEC: Record<OwnVehicle, { vmax: number; acc: number; r: number; wall: number; seatBack: number; seatY: number; lean: number; mount: number; hideRider?: boolean; cam?: number }> = {
   normal: { vmax: BIKE_MAX, acc: 2.6, r: BIKE_RADIUS, wall: BIKE_WALL_RADIUS, seatBack: 0.24, seatY: 0.97, lean: 0.045, mount: 3 },
@@ -115,6 +118,13 @@ export class Game {
   private bike!: Bicycle;
   private bikeOn = false;
   private bikeSpeed = 0;
+  private soundAcc = 0;
+  /** Vehicle physics: sideways slide speed, last forward acceleration, rider pitch, crash jolt. */
+  private slip = 0;
+  private bikeAccel = 0;
+  private pitchLag = 0;
+  private shake = 0;
+  private lastCrash = -9;
   private bikeYawRate = 0;
   private crank = 0;
   private energy = 1;
@@ -579,6 +589,8 @@ export class Game {
   npcPosition(id: string) { const n = this.npcs.find((x) => x.id === id); return n ? { x: n.actor.root.position.x, z: n.actor.root.position.z } : null; }
   getPose() { return { x: this.pos.x, z: this.pos.z, yaw: this.yaw, camYaw: this.camYaw }; }
   get locations() { return this.world.locations; }
+  /** People in the crowd within 12 m, outdoors (0 indoors). */
+  peopleAround() { return this.indoors ? 0 : this.crowd.peopleNear(this.pos.x, this.pos.z, 12); }
   get minimap() { return this.world.minimap; }
   get currentZone() { return this.zone; }
 
@@ -646,7 +658,7 @@ export class Game {
       this.bikeOn = true;
       this.pos.set(this.bike.x, 0, this.bike.z);
       this.yaw = this.bike.yaw;
-      this.bikeSpeed = 0; this.bikeYawRate = 0;
+      this.bikeSpeed = 0; this.bikeYawRate = 0; this.slip = 0;
       this.player.pose = 'bike';
       this.player.root.visible = !RIDE_SPEC[this.bike.kind].hideRider;
       this.helmet.visible = this.bike.kind === 'scooter' || this.bike.kind === 'ecycle';
@@ -946,10 +958,20 @@ export class Game {
       throttle = fwdIn > 0 ? 1 : fwdIn < 0 ? -0.3 : 0;
       steer = turnIn;
     }
-    const want = throttle * vmax;
-    const acc = (want > this.bikeSpeed && this.bikeSpeed >= 0) ? spec.acc : 6;
-    this.bikeSpeed += THREE.MathUtils.clamp(want - this.bikeSpeed, -acc * dt, acc * dt);
-    if (Math.abs(this.bikeSpeed) < 0.02 && !throttle) this.bikeSpeed = 0;
+    // Forces, not targets: the engine (or legs) pull less as speed nears the top, air drag grows with speed²,
+    // the tyres roll with a little resistance (so a vehicle coasts and slows by itself), and pressing against
+    // the direction of travel is a brake, much stronger than the engine. Reverse is slow.
+    const v0 = this.bikeSpeed;
+    const drag = (0.25 * spec.acc) / (vmax * vmax);
+    let a = -Math.sign(v0) * ((pedal ? 0.35 : 0.5) + drag * v0 * v0);
+    if (throttle > 0 && v0 > -0.2) a += spec.acc * 1.35 * throttle * Math.max(0, 1 - (v0 / vmax) ** 2);
+    else if (throttle < 0 && v0 < 0.2) a += spec.acc * 0.6 * Math.sign(throttle) * Math.max(0, 1 - (-v0 / (vmax * 0.3)) ** 2);
+    else if (throttle !== 0) a -= Math.sign(v0) * BRAKE[this.bike.kind];
+    let ns = v0 + a * dt;
+    // friction and brakes stop a vehicle, they never push it backwards
+    if (throttle === 0 || Math.sign(throttle) !== Math.sign(v0)) { if (v0 !== 0 && Math.sign(ns) !== Math.sign(v0)) ns = 0; }
+    this.bikeSpeed = Math.abs(ns) < 0.02 && !throttle ? 0 : ns;
+    this.bikeAccel = (this.bikeSpeed - v0) / Math.max(dt, 1e-4);
     // turning: rate builds up and dies down (inertia); tighter when slow, but you can't spin on the spot
     const grip = THREE.MathUtils.clamp(0.25 + Math.abs(this.bikeSpeed) / 3, 0, 1) * (1 - Math.min(0.45, Math.abs(this.bikeSpeed) / vmax * 0.45));
     this.bikeYawRate = THREE.MathUtils.damp(this.bikeYawRate, steer * 2.1 * grip * (this.bikeSpeed < -0.05 ? -1 : 1), 4.5, dt);
@@ -960,13 +982,27 @@ export class Game {
     if (Math.abs(this.bikeSpeed) > 0.4) this.bikeAssist(dt, steer);
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     const ox = this.pos.x, oz = this.pos.z;
-    this.pos.x += fx * this.bikeSpeed * dt; this.pos.z += fz * this.bikeSpeed * dt;
+    // Grip: the tyres can only pull the vehicle round a bend so hard. Past that, it slides sideways (a drift)
+    // until the tyres catch it again.
+    const latAcc = this.bikeYawRate * this.bikeSpeed, maxLat = GRIP[this.bike.kind];
+    if (Math.abs(latAcc) > maxLat) this.slip += (latAcc - Math.sign(latAcc) * maxLat) * dt;
+    this.slip = THREE.MathUtils.damp(this.slip, 0, Math.abs(this.bikeSpeed) < 2 ? 8 : 2.6, dt);
+    const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
+    this.pos.x += (fx * this.bikeSpeed + rx * this.slip) * dt; this.pos.z += (fz * this.bikeSpeed + rz * this.slip) * dt;
     this.pos.y = 0;
     this.solve(spec.r, spec.wall);
     // bumped into something: keep only the speed that still carries the bike forward (sliding along a wall
     // keeps rolling; riding straight into it stops)
-    const moved = Math.hypot(this.pos.x - ox, this.pos.z - oz), expect = Math.abs(this.bikeSpeed) * dt;
-    if (expect > 1e-4 && moved < expect * 0.95) {
+    const moved = Math.hypot(this.pos.x - ox, this.pos.z - oz), expect = Math.hypot(this.bikeSpeed, this.slip) * dt;
+    const impact = expect > 1e-4 ? (expect - moved) / dt : 0;
+    // A real crash: a thud, a jolt of the camera, and the vehicle bounces back a little.
+    if (impact > 3.2 && this.t - this.lastCrash > 0.5) {
+      this.lastCrash = this.t;
+      bump(Math.min(4, impact / 3));
+      this.shake = Math.min(0.5, impact * 0.04);
+      this.bikeSpeed = -Math.sign(this.bikeSpeed) * Math.min(2.5, impact * 0.18);
+      this.slip *= -0.3;
+    } else if (expect > 1e-4 && moved < expect * 0.95) {
       const along = ((this.pos.x - ox) * fx + (this.pos.z - oz) * fz) / dt * Math.sign(this.bikeSpeed);
       const keep = Math.max(0, Math.min(Math.abs(this.bikeSpeed), along * 1.05 + 0.3));
       this.bikeSpeed = Math.sign(this.bikeSpeed) * (Math.abs(this.bikeSpeed) + (keep - Math.abs(this.bikeSpeed)) * Math.min(1, dt * 12));
@@ -984,7 +1020,10 @@ export class Game {
     this.player.root.position.set(this.pos.x - fx * spec.seatBack, spec.seatY - 0.9 * h, this.pos.z - fz * spec.seatBack);
     this.player.root.rotation.set(0, this.yaw, 0);
     this.player.root.rotateZ(lean);
-    this.vel.set(fx * this.bikeSpeed, 0, fz * this.bikeSpeed);
+    // weight shifts back when pulling away, forward under braking
+    this.pitchLag = THREE.MathUtils.damp(this.pitchLag, THREE.MathUtils.clamp(-this.bikeAccel * 0.012, -0.08, 0.08), 6, dt);
+    this.player.root.rotateX(this.pitchLag);
+    this.vel.set(fx * this.bikeSpeed + rx * this.slip, 0, fz * this.bikeSpeed + rz * this.slip);
   }
 
   /** Flying: W/S throttle, A/D turn, ↑/Space climb, ↓/Shift descend (touch: stick turns and climbs, throttle opens). */
@@ -1230,6 +1269,10 @@ export class Game {
     const top = this.groundAt(this.camera.position.x, this.camera.position.z, Infinity);
     if (top > 0 && this.camera.position.y < top + 0.8) this.camera.position.y = top + 0.8;
     this.camera.lookAt(target);
+    if (this.shake > 0.005) {
+      this.camera.position.x += (Math.random() - 0.5) * this.shake; this.camera.position.y += (Math.random() - 0.5) * this.shake;
+      this.shake *= Math.exp(-dt * 7);
+    }
     this.camera.updateMatrixWorld();
     this.camInit = true;
   }
@@ -1373,6 +1416,18 @@ export class Game {
     this.updateFocus();
     this.updateZone();
     this.updateCamera(dt);
+    // The town's sound: people talking nearby, the player's own engine.
+    this.soundAcc += dt;
+    if (this.soundAcc > 0.35) {
+      this.soundAcc = 0;
+      const k = this.bike.kind;
+      ambience({
+        people: this.crowd.peopleNear(this.pos.x, this.pos.z, 14) + this.npcs.filter((n) => (n.actor.root.position.x - this.pos.x) ** 2 + (n.actor.root.position.z - this.pos.z) ** 2 < 100).length,
+        indoors: this.indoors,
+        engine: this.flying ? 'plane' : this.bikeOn && k !== 'normal' ? k : 'none',
+        speed: this.flying ? 12 : this.bikeSpeed,
+      });
+    }
     for (const f of this.world.animated) f(this.t);
     this.clouds.rotation.y += dt * 0.004;
     // During a ride the clock moves with the distance driven instead (about 1 game minute per 100 m).

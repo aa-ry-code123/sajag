@@ -123,6 +123,10 @@ export namespace Api {
   export interface SceneReq { playerId: string; lines: SceneLine[]; place: string; day: number; hour: number; beat?: string; choices: string[]; language: Lang; ageBand: AgeBand }
   export interface SceneRes { lines: string[]; source: 'ai' | 'template' }
 
+  // POST /api/ai/episode   (after the finale: Saathi plans a new episode each day; the safety situation comes from a template)
+  export interface EpisodeReq { playerId: string; n: number; kind: string; people: string[]; places: string[]; past: string[]; choices: string[]; language: Lang; ageBand: AgeBand }
+  export interface EpisodeRes { title: string; who: string; place: string; intro: string[]; good: string; bad: string; source: 'ai' | 'template' }
+
   // POST /api/ai/recap   (Saathi retells the player's remembered choices as a new beat starts)
   export interface RecapReq { playerId: string; beat: string; choices: string[]; language: Lang; ageBand: AgeBand; /** At the award: write the epilogue for this ending. */ ending?: string }
   export interface RecapRes { line: string; source: 'ai' | 'template' }
